@@ -3,42 +3,59 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Game Title</title>
+  <title>Eternal Realms</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="hero">
     <canvas id="sprite" width="16" height="16" aria-hidden="true"></canvas>
-    <h1>Game Title</h1>
-    <p>A 2D pixel adventure. One line about the game goes here.</p>
-    <a class="btn" href="#download">Play now</a>
+    <h1>Eternal<br>Realms</h1>
+    <p>An anime-inspired fantasy adventure.</p>
+    <a class="btn" href="play.html">Play now</a>
   </header>
 
   <main>
     <section id="about">
       <h2>About</h2>
-      <p>Describe the game: the world, the hero, what makes it fun.</p>
+      <p>Long ago, the kingdom of Aurelia ruled the sky and the earth alike. Then the Void Dragon awoke, and the ancient dragons woke with it.</p>
+      <p>Pick a class, set out from the capital, and explore the four lands around it: Elderwood Plains, Frostpeak Highlands, Ashfall Volcano and the Dark Wastes. Find hidden chests, talk to the townsfolk, and face the Inferno Dragon.</p>
     </section>
 
-    <section id="screenshots">
-      <h2>Screenshots</h2>
-      <div class="grid">
-        <!-- Put PNGs in /assets and add: <img src="assets/shot1.png" alt="..."> -->
-        <div class="placeholder">Screenshot 1</div>
-        <div class="placeholder">Screenshot 2</div>
-        <div class="placeholder">Screenshot 3</div>
-      </div>
+    <section id="classes">
+      <h2>Seven classes</h2>
+      <ul class="grid">
+        <li><b>Swordsman</b>Crescent Slash</li>
+        <li><b>Mage</b>Flame Orb</li>
+        <li><b>Assassin</b>Shadow Step</li>
+        <li><b>Archer</b>Piercing Shot</li>
+        <li><b>Berserker</b>Rage Cleave</li>
+        <li><b>Paladin</b>Holy Light</li>
+        <li><b>Dragon Knight</b>Dragon Breath</li>
+      </ul>
     </section>
 
-    <section id="download">
-      <h2>Download</h2>
-      <p>Coming soon.</p>
+    <section id="controls">
+      <h2>Controls</h2>
+      <div class="row"><span>Move</span><b>WASD / arrows</b></div>
+      <div class="row"><span>Run</span><b>Shift</b></div>
+      <div class="row"><span>Talk / open chest</span><b>E</b></div>
+      <div class="row"><span>Attack</span><b>Space</b></div>
+      <div class="row"><span>Dodge</span><b>Q</b></div>
+      <div class="row"><span>Skill</span><b>F</b></div>
+      <div class="row"><span>Menu</span><b>Esc / I</b></div>
+      <p>On a phone, on-screen buttons appear.</p>
+    </section>
+
+    <section id="play">
+      <h2>Play</h2>
+      <p>Runs in your browser. No download.</p>
+      <a class="btn" href="play.html">Start the adventure</a>
     </section>
   </main>
 
-  <footer>&copy; 2026 Game Title</footer>
+  <footer>&copy; 2026 Eternal Realms</footer>
 
   <script src="main.js"></script>
 </body>
