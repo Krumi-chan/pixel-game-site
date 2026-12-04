@@ -4,431 +4,109 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eternal Realms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F1E6FF;--ink:#241A3D;--panel:#FFFFFFEE;--accent:#E0306B;--gold:#C98A00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#150F29;--ink:#F3E9FF;--panel:#1E1538EE;--accent:#FF5C8A;--gold:#FFC83D;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#150F29;--ink:#F3E9FF;--panel:#1E1538EE;--accent:#FF5C8A;--gold:#FFC83D;color-scheme:dark}
-html,body{margin:0;height:100%;overflow:hidden;background:#120a2e}
+:root{--ink:#1a1230;--panel:#241a3df2;--cream:#ffe9c4;--gold:#ffe27a;--accent:#c58bff;--rose:#e0566b;color-scheme:dark}
 *{box-sizing:border-box}
-body{font:500 17px/1.4 "Pixelify Sans",ui-monospace,monospace;color:var(--ink)}
-canvas#cv{position:fixed;inset:0;image-rendering:pixelated}
+html,body{margin:0;height:100%;overflow:hidden;background:#241a3d;touch-action:none;user-select:none;-webkit-user-select:none}
+body{font:500 17px/1.4 "Pixelify Sans",ui-monospace,monospace;color:var(--cream)}
+canvas#cv{position:fixed;inset:0;image-rendering:pixelated;cursor:crosshair}
 [hidden]{display:none!important}
-.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;text-align:center;overflow:auto}
-.box{background:var(--panel);border:4px solid var(--ink);border-radius:10px;box-shadow:5px 5px 0 var(--ink);padding:16px}
-h1{margin:0;font-size:clamp(46px,13vw,104px);line-height:.95;color:#FFE9A8;text-shadow:4px 4px 0 #3b1450,0 0 30px #ff9a5c}
-.tag{color:#FFE9A8;margin:0;text-shadow:2px 2px 0 #3b1450}
-.btn{font:inherit;font-weight:700;font-size:19px;color:#fff;background:var(--accent);border:4px solid var(--ink);border-radius:8px;padding:10px 18px;cursor:pointer;box-shadow:4px 4px 0 var(--ink)}
-.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
-.btn.ghost{background:var(--panel);color:var(--ink)}
-:focus-visible{outline:4px solid #FFC83D;outline-offset:3px}
-#story{max-width:560px;min-height:5em;font-size:22px;color:var(--ink)}
-.cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:8px;width:100%;max-width:820px}
-.card{font:inherit;color:var(--ink);background:var(--panel);border:4px solid var(--ink);border-radius:8px;padding:6px;cursor:pointer;font-size:14px}
-.card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent)}
-.card canvas{display:block;margin:0 auto;width:64px;height:84px}
-.card b{display:block;font-size:16px}
-input{font:inherit;font-size:20px;text-align:center;color:var(--ink);background:var(--bg);border:4px solid var(--ink);border-radius:8px;padding:8px;width:240px}
-.sw{display:inline-block;width:30px;height:30px;border:3px solid var(--ink);border-radius:6px;margin:2px;cursor:pointer;padding:0}
-.sw[aria-pressed="true"]{outline:3px solid var(--accent)}
-#info{max-width:560px;font-size:15px}
-#hud{position:fixed;left:10px;top:calc(10px + env(safe-area-inset-top,0px));padding:8px 12px;font-size:15px;min-width:190px;pointer-events:none}
-.bar{height:10px;border:2px solid var(--ink);margin:3px 0;background:#0006}
-.bar i{display:block;height:100%}
-#topr{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top,0px));display:flex;gap:8px;align-items:center}
-#zone{position:fixed;left:50%;top:18%;transform:translateX(-50%);font-size:clamp(22px,5vw,38px);color:#FFE9A8;text-shadow:3px 3px 0 #000;opacity:0;transition:opacity .6s;pointer-events:none;text-align:center}
-#dlg{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(600px,94vw)}
-#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);color:#FFE9A8;text-shadow:2px 2px 0 #000;font-size:20px;pointer-events:none;text-align:center}
-#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0008;padding:12px}
-#menu .box{width:min(560px,100%);max-height:90vh;overflow:auto}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.tabs .btn{padding:6px 12px;font-size:16px;box-shadow:2px 2px 0 var(--ink)}
-.row{display:flex;justify-content:space-between;border-bottom:2px dashed #8884;padding:2px 0}
-#pad{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,54px);gap:6px}
-#pad button,#act{font:inherit;font-size:22px;width:54px;height:54px;border:3px solid var(--ink);border-radius:50%;background:var(--panel);color:var(--ink)}
-#act{position:fixed;right:16px;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:70px;height:70px;background:var(--accent);color:#fff;font-size:18px}
-#boss{position:fixed;left:50%;top:calc(104px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(420px,72vw);text-align:center;padding:6px 10px;pointer-events:none}
-#boss .bar{height:14px}
-#cb{position:fixed;right:16px;bottom:calc(104px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(2,58px);gap:8px}
-#cb button{font:inherit;font-size:20px;width:58px;height:58px;border:3px solid var(--ink);border-radius:50%;background:var(--accent);color:#fff}
-@media (prefers-reduced-motion:reduce){#zone{transition:none}}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;overflow:auto}
+.box{background:var(--panel);border:3px solid #0f0a1e;border-radius:14px;box-shadow:0 0 0 3px #4a3a6a,0 10px 30px #0008;padding:16px 18px}
+h1{margin:0;font-size:clamp(50px,12vw,118px);line-height:.9;color:var(--cream);text-shadow:0 5px 0 #6a3a8a,0 10px 0 #2a1a40,0 0 40px #c58bff88;letter-spacing:2px}
+h1 span{display:block;font-size:.42em;color:var(--gold);letter-spacing:10px;text-shadow:0 3px 0 #6a3a2a}
+h3{margin:0 0 8px}
+.tag{margin:0;color:#e8dcff;text-shadow:0 2px 0 #0008}
+.menu{display:flex;flex-direction:column;gap:10px;min-width:260px}
+.btn{font:inherit;font-weight:700;font-size:19px;color:#fff;background:linear-gradient(#9a6ad8,#7a4ab8);border:3px solid #0f0a1e;border-radius:10px;padding:9px 18px;cursor:pointer;box-shadow:inset 0 -4px 0 #0004,0 4px 0 #0f0a1e;transition:transform .06s}
+.btn:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.btn:active{transform:translateY(3px);box-shadow:inset 0 -2px 0 #0004,0 1px 0 #0f0a1e}
+.btn.ghost{background:#3a2c5a;color:var(--cream)}
+.btn.small{font-size:15px;padding:5px 12px}
+.btn[disabled]{opacity:.45;cursor:default;filter:grayscale(.6)}
+.btn small{display:block;font-size:12px;font-weight:500;opacity:.85}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+#loading{font-size:14px;color:#d8c8f0;min-height:1.4em}
+#story{max-width:600px;min-height:5em;font-size:22px}
+.cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;width:100%;max-width:860px}
+.card{font:inherit;color:var(--cream);background:var(--panel);border:3px solid #0f0a1e;border-radius:10px;padding:6px;cursor:pointer;font-size:14px;box-shadow:0 3px 0 #0f0a1e}
+.card[aria-pressed="true"]{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac),0 0 18px var(--ac)}
+.card canvas{display:block;margin:0 auto;width:72px;height:84px;image-rendering:pixelated}
+.card b{display:block;font-size:15px}.card small{opacity:.75}
+#nm{font:inherit;font-size:20px;text-align:center;color:var(--cream);background:#1a1230;border:3px solid #4a3a6a;border-radius:10px;padding:8px;width:240px;user-select:text;-webkit-user-select:text}
+.sw{display:inline-block;width:28px;height:28px;border:3px solid #0f0a1e;border-radius:8px;margin:2px;cursor:pointer;padding:0}
+.sw[aria-pressed="true"]{outline:3px solid var(--gold)}
+#info{max-width:620px;font-size:15px}.dim{opacity:.72}
+#toast{position:fixed;left:50%;top:22%;transform:translate(-50%,10px);max-width:min(680px,92vw);color:var(--cream);background:var(--panel);border:3px solid #0f0a1e;border-radius:10px;padding:8px 14px;font-size:16px;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s,transform .25s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0f0a1eb0;padding:12px}
+.overlay .box{width:min(600px,100%);max-height:90vh;overflow:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs .btn{padding:5px 12px;font-size:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:2px dashed #ffffff1c;padding:5px 0}
+.good{display:flex;align-items:center;gap:12px;border-bottom:2px dashed #ffffff1c;padding:7px 0}.good span{flex:1}
+.good canvas{width:40px;height:40px;image-rendering:pixelated;background:#1a1230;border-radius:8px;border:2px solid #4a3a6a}
+.keys{display:grid;gap:6px}.krow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+kbd{display:inline-block;min-width:30px;text-align:center;font:inherit;font-weight:700;font-size:14px;color:var(--ink);background:linear-gradient(#fff6e0,#e8d4b0);border:2px solid #0f0a1e;border-bottom-width:5px;border-radius:7px;padding:2px 8px;margin:1px}
+input[type=range]{width:180px;accent-color:#c58bff}
+#death h2{font-size:56px;margin:0;color:#ff8a9a;text-shadow:0 4px 0 #3a1a2a}
+#touch{position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;left:18px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:140px;height:140px;border-radius:50%;background:#ffffff14;border:3px solid #ffffff40;pointer-events:auto;display:flex;align-items:center;justify-content:center}
+#knob{width:60px;height:60px;border-radius:50%;background:#ffe9c4aa;border:3px solid #1a1230}
+#tbtns{position:absolute;right:14px;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,64px);gap:8px;pointer-events:auto}
+#tbtns button,#tMenu{font:inherit;font-weight:700;font-size:13px;width:64px;height:64px;border-radius:50%;border:3px solid #1a1230;background:#9a6ad8dd;color:#fff}
+#tbtns [data-a=attack]{background:#e0566bdd}#tbtns [data-a=ult]{background:#ffe27add;color:#1a1230}
+#tpots{position:absolute;left:14px;top:130px;display:flex;gap:6px;pointer-events:auto}
+#tpots button{font:inherit;font-weight:700;font-size:12px;width:44px;height:44px;border-radius:10px;border:3px solid #1a1230;background:#241a3ddd;color:#fff}#tpots [data-a=hp]{background:#e0566bcc}#tpots [data-a=mp]{background:#5a8ae0cc}
+#tMenu{position:absolute;right:14px;top:270px;width:52px;height:52px;pointer-events:auto;background:#241a3ddd}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
 
-<section id="title" class="scr"><h1>ETERNAL<br>REALMS</h1><p class="tag">An anime-inspired fantasy adventure</p><button class="btn" id="bStart">Begin your journey</button></section>
-<section id="intro" class="scr" hidden><div class="box"><p id="story"></p></div><div><button class="btn" id="bNext">Continue</button> <button class="btn ghost" id="bSkip">Skip</button></div></section>
-<section id="create" class="scr" hidden>
-  <div class="box"><input id="nm" maxlength="14" placeholder="Hero name" aria-label="Hero name" autocomplete="off">
-  <p style="margin:8px 0 0">Hair <span id="hairSw"></span></p><p style="margin:0">Outfit <span id="outSw"></span></p></div>
-  <div class="cls" id="cls"></div>
-  <div class="box" id="info"></div>
-  <button class="btn" id="bPlay">Enter the world</button>
+<section id="title" class="scr">
+  <h1>ETERNAL<span>REALMS</span></h1>
+  <p class="tag">Four guardians. Four lands. One plaza at the heart of it all.</p>
+  <div class="menu">
+    <button class="btn" id="bCont" data-sfx hidden>Continue</button>
+    <button class="btn" id="bNew" data-sfx>New Game</button>
+    <button class="btn ghost" id="bHow" data-sfx>Controls</button>
+    <button class="btn ghost" id="bSet" data-sfx>Settings</button>
+  </div>
+  <p id="loading"></p>
 </section>
 
-<div id="hud" class="box" hidden></div>
-<div id="topr" hidden><span id="clock" class="box" style="padding:4px 10px">☀️</span><button class="btn" id="bMenu">☰ Menu</button></div>
-<div id="zone"></div><div id="toast"></div>
-<div id="dlg" class="box" hidden></div>
-<div id="menu" hidden><div class="box"><div class="tabs" id="tabs"></div><div id="mbody"></div><p style="text-align:right;margin:10px 0 0"><button class="btn ghost" id="bClose">Close (Esc)</button></p></div></div>
-<div id="pad" hidden><span></span><button data-k="arrowup" aria-label="Up">▲</button><span></span><button data-k="arrowleft" aria-label="Left">◀</button><button data-k="arrowdown" aria-label="Down">▼</button><button data-k="arrowright" aria-label="Right">▶</button></div>
-<button id="act" hidden>Talk</button>
-<div id="boss" class="box" hidden><b>🔥 Inferno Dragon</b><div class="bar"><i id="bb" style="background:#e0463c;width:100%"></i></div></div>
-<div id="cb" hidden><button id="bA" aria-label="Attack">⚔️</button><button id="bD" aria-label="Dodge">💨</button><button id="bS" aria-label="Skill">✨</button><button id="bP" aria-label="Parry">🛡️</button></div>
+<section id="intro" class="scr" hidden><div class="box"><p id="story"></p></div><div><button class="btn" id="bNext" data-sfx>Continue</button> <button class="btn ghost" id="bSkip" data-sfx>Skip</button></div></section>
 
-<script src="world/kit.js"></script>
-<script src="world/map.js"></script>
-<script src="world.js"></script>
-<script>
-const $=s=>document.querySelector(s),cv=$("#cv"),cx=cv.getContext("2d");
-const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
-const CLS=[
-{n:"Swordsman",w:"sword",ac:"#4aa3ff",s:[120,50,14,10,10],wn:"Iron Longsword",k:"Crescent Slash",u:"Blade Storm"},
-{n:"Mage",w:"staff",ac:"#b06bff",s:[80,120,18,5,9],wn:"Oak Staff",k:"Flame Orb",u:"Meteor Fall"},
-{n:"Assassin",w:"dagger",ac:"#7a7a8c",s:[90,70,16,6,13],wn:"Night Dagger",k:"Shadow Step",u:"Thousand Cuts"},
-{n:"Archer",w:"bow",ac:"#4ec46a",s:[95,80,15,7,11],wn:"Hunter Bow",k:"Piercing Shot",u:"Rain of Arrows"},
-{n:"Berserker",w:"axe",ac:"#ff5c4a",s:[140,40,19,6,9],wn:"Rusted Greataxe",k:"Rage Cleave",u:"Blood Fury"},
-{n:"Paladin",w:"mace",ac:"#ffd24a",s:[135,70,11,14,8],wn:"Blessed Mace and Shield",k:"Holy Light",u:"Divine Judgment"},
-{n:"Dragon Knight",w:"spear",ac:"#ff8a3a",s:[125,60,16,11,10],wn:"Drake Lance",k:"Dragon Breath",u:"Wyrm Descent"}];
-const HAIR=["#2b1b17","#f2d16b","#e0306b","#3a86ff","#e8e8f0","#8b3dff"],OUT=["#3a86ff","#c1272d","#2eaa6a","#7b3fbf","#2b2b3a","#e0a800"];
-let me={name:"Hero",ci:0,hair:HAIR[0],out:OUT[0],cape:true,aura:false,gold:0,hp:100,mp:50,mhp:100,mmp:50,title:"Newcomer"};
-let mode="title",T=0,last=performance.now(),S=3,Z=2;
-function rs(){cv.width=innerWidth;cv.height=innerHeight;S=Math.max(2,Math.round(Math.min(innerWidth,innerHeight)/210));Z=Math.max(2,Math.round(Math.min(innerWidth,innerHeight)/300));cx.imageSmoothingEnabled=false}
-addEventListener("resize",rs);rs();
+<section id="create" class="scr" hidden>
+  <h3 style="font-size:28px;color:var(--cream)">Create your hero</h3>
+  <div class="box"><input id="nm" type="text" maxlength="14" placeholder="Hero name" aria-label="Hero name" autocomplete="off">
+    <p style="margin:8px 0 0">Hair <span id="hairSw"></span></p><p style="margin:0">Outfit <span id="outSw"></span></p></div>
+  <div class="cls" id="cls"></div>
+  <div class="box" id="info"></div>
+  <button class="btn" id="bPlay" data-sfx>Enter the realm</button>
+</section>
 
-/* ---------- Character drawing ---------- */
-function drawChar(c,x,y,dir,st,o,tm){
-  x=Math.round(x);y=Math.round(y);
-  const w=st?Math.round(Math.sin(tm*12)*2):0,b=st?-Math.abs(Math.round(Math.sin(tm*12))):(Math.sin(tm*2)>0?-1:0);
-  const R=(col,px,py,ww,hh)=>{c.fillStyle=col;c.fillRect(x+px,y+py,ww,hh)};
-  const hx=dir===2?-8:7,by=-12+b;
-  if(o.aura){c.globalAlpha=.25+.1*Math.sin(tm*4);c.fillStyle=o.ac;c.beginPath();c.arc(x,y-11,14,0,7);c.fill();c.globalAlpha=1}
-  R("rgba(0,0,0,.3)",-6,-2,12,3);
-  const wp=()=>{switch(o.w){
-    case"sword":R("#d8dde6",hx,by-14,2,13);R("#c9a227",hx-1,by-2,4,2);R("#6b4423",hx,by,2,3);break;
-    case"staff":R("#6b4423",hx,by-16,2,20);R(o.ac,hx-1,by-19,4,4);break;
-    case"dagger":R("#d8dde6",hx,by-6,2,6);R("#6b4423",hx,by,2,3);break;
-    case"bow":R("#8b5a2b",hx,by-12,2,3);R("#8b5a2b",hx+1,by-9,2,12);R("#8b5a2b",hx,by+3,2,3);R("#eee",hx+3,by-9,1,12);break;
-    case"axe":R("#6b4423",hx,by-14,2,17);R("#b7bcc8",hx-3,by-14,6,6);break;
-    case"mace":{R("#6b4423",hx,by-10,2,12);R("#f2d16b",hx-2,by-14,6,5);const sx=dir===2?5:-9;R("#e8e8f0",sx,by-6,4,8);R("#c9a227",sx+1,by-4,2,4);break}
-    case"spear":R("#6b4423",hx,by-20,2,24);R("#d8dde6",hx-1,by-24,4,5);break}};
-  if(dir===1)wp();
-  if(o.cape&&dir!==1){if(dir===0){R("#0006",-6,-14+b,1,9);R(o.ac,5,-14+b,1,9)}else R(o.ac,dir===2?2:-6,-14+b,4,10)}
-  R("#2a2540",-4,-7+(w>0?-1:0),3,7);R("#2a2540",1,-7+(w<0?-1:0),3,7);
-  R("#4a3a2a",-4,-1+(w>0?-1:0),3,1);R("#4a3a2a",1,-1+(w<0?-1:0),3,1);
-  R(o.out,-5,-15+b,10,9);R("#00000040",-5,-9+b,10,1);
-  R("#f2c7a0",-7,-14+b,2,6);R("#f2c7a0",5,-14+b,2,6);
-  if(o.cape&&dir===1)R(o.ac,-5,-15+b,10,11);
-  R("#f2c7a0",-4,-23+b,8,8);
-  R(o.hair,-5,-24+b,10,4);R(o.hair,-5,-21+b,1,4);R(o.hair,4,-21+b,1,4);R(o.hair,-3,-26+b,2,2);R(o.hair,1,-27+b,2,3);
-  if(dir===1)R(o.hair,-5,-24+b,10,10);
-  else{const e=dir===0?[-2,1]:[dir===2?-3:2];e.forEach(ex=>R("#222",ex,-19+b,1,2))}
-  if(dir!==1)wp();
-}
-const look=(ci)=>({hair:me.hair,out:me.out,cape:me.cape,aura:me.aura,w:CLS[ci].w,ac:CLS[ci].ac});
+<div id="hudDom" hidden></div>
+<div id="toast"></div>
+<div id="menu" class="overlay" hidden><div class="box"><div class="tabs" id="tabs"></div><div id="mbody"></div>
+  <div class="row" style="border:0;margin-top:12px"><span><button class="btn ghost small" id="mSave">Save</button> <button class="btn ghost small" id="mQuit">Save &amp; quit to title</button></span><button class="btn" id="bClose">Resume (Esc)</button></div></div></div>
+<div id="shop" class="overlay" hidden><div class="box"></div></div>
+<div id="death" class="overlay" hidden><div class="box" style="text-align:center"><h2>You fell</h2><p>The realm is not done with you. You wake in Aurelia Plaza and drop 15% of your gold.</p><button class="btn" id="bRise">Rise again</button></div></div>
+<div id="touch" hidden>
+  <div id="stick"><div id="knob"></div></div>
+  <div id="tbtns"><button data-a="skill">Skill</button><button data-a="fire">Fire</button><button data-a="ult">ULT</button><button data-a="parry">Parry</button><button data-a="jump">Jump</button><button data-a="dash">Dash</button><span></span><button data-a="interact">Use</button><button data-a="attack">Attack</button></div>
+  <button id="tMenu" aria-label="Menu">☰</button>
+  <div id="tpots"><button data-a="hp" aria-label="Health potion">HP</button><button data-a="mp" aria-label="Mana potion">MP</button><button data-a="elixir" aria-label="Elixir">EL</button></div>
+</div>
 
-/* ---------- Sky / title background ---------- */
-function dragon(x,y,s,t){
-  cx.save();cx.translate(x,y);cx.scale(s,s);cx.fillStyle="#0b0618";
-  const f=Math.sin(t*4)*.9;
-  cx.beginPath();cx.ellipse(0,0,26,8,0,0,7);cx.fill();
-  cx.beginPath();cx.ellipse(30,-4,8,5,.3,0,7);cx.fill();
-  cx.beginPath();cx.moveTo(-24,0);cx.lineTo(-58,8);cx.lineTo(-24,5);cx.fill();
-  [[-1,1],[1,.8]].forEach(([k,sc])=>{cx.beginPath();cx.moveTo(-6+k*6,-4);cx.lineTo(-28+k*14,-34*f*sc-4);cx.lineTo(18+k*10,-30*f*sc-2);cx.lineTo(10,-3);cx.fill()});
-  cx.restore();
-}
-function drawSky(t){
-  const w=cv.width,h=cv.height,u=h/60;
-  cx.setTransform(1,0,0,1,0,0);
-  const g=cx.createLinearGradient(0,0,0,h);g.addColorStop(0,"#120a2e");g.addColorStop(.6,"#5b2a6e");g.addColorStop(1,"#ff9a5c");
-  cx.fillStyle=g;cx.fillRect(0,0,w,h);
-  cx.fillStyle="#fff";
-  for(let i=0;i<80;i++){cx.globalAlpha=.3+.7*Math.abs(Math.sin(t*2+i));cx.fillRect((i*97%100)/100*w,(i*53%55)/100*h,2,2)}
-  cx.globalAlpha=1;cx.fillStyle="#fff4d6";cx.beginPath();cx.arc(w*.8,h*.2,h*.07,0,7);cx.fill();
-  cx.fillStyle="#2a1650";cx.beginPath();cx.moveTo(0,h);cx.lineTo(0,h*.7);cx.lineTo(w*.15,h*.55);cx.lineTo(w*.3,h*.72);cx.lineTo(w*.5,h*.5);cx.lineTo(w*.7,h*.72);cx.lineTo(w*.85,h*.56);cx.lineTo(w,h*.7);cx.lineTo(w,h);cx.fill();
-  const bx=w/2,by=h*.86;cx.fillStyle="#1a0f33";
-  [[-8,-10,16,10],[-11,-16,4,16],[7,-16,4,16],[-2.5,-22,5,22],[-14,-8,3,8],[11,-8,3,8]].forEach(a=>cx.fillRect(bx+a[0]*u,by+a[1]*u,a[2]*u,a[3]*u));
-  [[-11,-16,4],[7,-16,4],[-2.5,-22,5]].forEach(a=>{cx.beginPath();cx.moveTo(bx+a[0]*u-.5*u,by+a[1]*u);cx.lineTo(bx+(a[0]+a[2]/2)*u,by+(a[1]-4)*u);cx.lineTo(bx+(a[0]+a[2])*u+.5*u,by+a[1]*u);cx.fill()});
-  cx.fillStyle="#ffd27a";[[-1,-18],[-10,-13],[8,-13],[-5,-7],[3,-7]].forEach(a=>cx.fillRect(bx+a[0]*u,by+a[1]*u,u*1.2,u*1.6));
-  cx.fillStyle="#0d0720";cx.fillRect(0,by,w,h-by);
-  dragon(((t*70)%(w+300))-150,h*.2+Math.sin(t)*14,h/240,t);
-  dragon(w-((t*45+300)%(w+300))+150,h*.34+Math.sin(t*.7)*10,h/360,t+1);
-}
-
-/* ---------- World: see world.js (engine), world/map.js (layout) and world/kit.js (art index) ---------- */
-const keys={};
-addEventListener("keydown",e=>{const k=e.key.toLowerCase();keys[k]=true;
-  if(mode!=="game")return;
-  if(k==="escape"||k==="i")toggleMenu();
-  if(k==="e"){e.preventDefault();interact()}
-  if(k===" "||k==="j"){e.preventDefault();if(dlg)interact()}
-  if(k==="q")buf.dodge=.12;
-  if(k==="k")buf.parry=.12;
-  if(k==="f")skill();
-  if(k.startsWith("arrow"))e.preventDefault()});
-addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
-let parts=[],dayT=.75,dlg=null,menuOpen=false;
-
-function update(dt){
-  dayT=(dayT+dt/100)%1;combat(dt);
-  if(!dlg&&!menuOpen&&!(P.dash>0)){
-    let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
-    P.mv=!!(dx||dy);
-    if(P.mv){
-      if(dx&&!dy)P.dir=dx<0?2:3;else if(dy&&!dx)P.dir=dy<0?1:0;
-      const l=Math.hypot(dx,dy),sp=(keys.shift?95:62)*(CLS[me.ci].s[4]/10)*dt;
-      const nx=P.x+dx/l*sp,ny=P.y+dy/l*sp;
-      if(!blocked(nx,P.y))P.x=nx;if(!blocked(P.x,ny))P.y=ny;
-    }
-  }else P.mv=false;
-  const z=REG[I(Math.min(W-1,Math.max(0,Math.floor(P.x/TS))),Math.min(H-1,Math.max(0,Math.floor(P.y/TS))))];
-  if(z!==P.zone){P.zone=z;const zz=$("#zone");zz.textContent=ZN[z];zz.style.opacity=1;clearTimeout(update.zt);update.zt=setTimeout(()=>zz.style.opacity=0,2200)}
-  while(parts.length<60)parts.push({x:Math.random()*cv.width,y:Math.random()*cv.height,v:Math.random()+.4});
-  parts.forEach(p=>{
-    if(z===1){p.y+=p.v*70*dt;p.x+=Math.sin(T+p.v*9)*14*dt}else if(z===2){p.y-=p.v*50*dt;p.x+=Math.sin(T*2+p.v*9)*10*dt}else if(z===3){p.x+=p.v*25*dt;p.y+=Math.sin(T+p.v*7)*6*dt}else if(z===5){p.x+=Math.sin(T*.7+p.v*9)*18*dt;p.y+=Math.cos(T*.6+p.v*7)*14*dt}
-    if(p.y>cv.height)p.y=0;if(p.y<0)p.y=cv.height;if(p.x>cv.width)p.x=0;if(p.x<0)p.x=cv.width;
-  });
-  const near=nearest();
-  $("#act").hidden=!near||!matchMedia("(pointer:coarse)").matches||dlg||menuOpen;$("#act").textContent=!near?"":near.poi?"Look":near.open===undefined?"Talk":"Open";
-  $("#clock").textContent=Math.sin(dayT*6.283)>0.15?"🌙":"☀️";
-}
-function nearest(){
-  let best=null,bd=26;
-  NPCS.forEach(n=>{const d=Math.hypot(P.x-n.px,P.y-n.py);if(d<bd){bd=d;best=n}});
-  CHESTS.forEach(c=>{const d=Math.hypot(P.x-c.x,P.y-c.y);if(!c.open&&d<bd){bd=d;best=c}});
-  POIS.forEach(p=>{const d=Math.hypot(P.x-p.px,P.y-p.py);if(d<bd){bd=d;best=p}});
-  return best;
-}
-function toast(t){const e=$("#toast");e.textContent=t;clearTimeout(toast.t);toast.t=setTimeout(()=>e.textContent="",2200)}
-function interact(){
-  if(menuOpen)return;
-  if(dlg){dlg.i++;if(dlg.i>=dlg.n.l.length){dlg=null;$("#dlg").hidden=true}else showDlg();return}
-  const n=nearest();if(!n)return;
-  if(n.open===undefined){dlg={n,i:0};showDlg();if(n.heal&&me.mhp){me.hp=me.mhp;me.mp=me.mmp}}
-  else{n.open=true;const g=rnd(...n.r);me.gold+=g;toast("Chest opened! +"+g+" gold");hud()}
-}
-function showDlg(){$("#dlg").hidden=false;$("#dlg").innerHTML="<b style='color:var(--accent)'>"+dlg.n.n+"</b><p style='margin:6px 0'>"+dlg.n.l[dlg.i]+"</p><small>Press E to continue</small>"}
-
-function drawWorld(){
-  // Z: world zoom. One world pixel is one art pixel; the camera follows the player and stays inside the map.
-  const vw=Math.ceil(cv.width/Z),vh=Math.ceil(cv.height/Z),mw=W*TS,mh=H*TS;
-  const clamp=(v,size,max)=>size>=max?Math.round((max-size)/2):Math.max(0,Math.min(max-size,v));
-  const sa=shk>0?Math.min(3,shk*12):0;
-  const camx=clamp(Math.round(P.x)-Math.floor(vw/2),vw,mw)+Math.round(Math.sin(T*97)*sa),camy=clamp(Math.round(P.y)-8-Math.floor(vh/2),vh,mh)+Math.round(Math.cos(T*83)*sa);
-  drawWorld.cam=[camx,camy];
-  cx.setTransform(Z,0,0,Z,-camx*Z,-camy*Z);cx.imageSmoothingEnabled=false;
-  cx.fillStyle="#120a2e";cx.fillRect(camx,camy,vw,vh);
-  const x0=Math.max(0,Math.floor(camx/TS)),x1=Math.min(W-1,Math.floor((camx+vw)/TS)),y0=Math.max(0,Math.floor(camy/TS)),y1=Math.min(H-1,Math.floor((camy+vh)/TS));
-  drawGround(x0,y0,x1,y1,T);
-  const ents=worldEnts(x0,y0,x1,y1,T,[
-    ...NPCS.map(n=>({y:n.py,d:()=>{drawChar(cx,n.px,n.py,P.y>n.py+6?0:P.x<n.px?2:3,false,{hair:n.hair,out:n.out,cape:false,aura:false,w:n.w,ac:n.ac},T)}})),
-    {y:P.y,d:()=>{trail.forEach(t=>{cx.globalAlpha=t.t/.15*.4;drawChar(cx,t.x,t.y,t.d,false,look(me.ci),T)});cx.globalAlpha=1;drawChar(cx,P.x,P.y,P.dir,P.mv,look(me.ci),T);drawSwing()}},
-    {y:DR.y,d:drawDragon},
-    ...POIS.map(p=>({y:p.py,d:()=>{const a=.5+.5*Math.sin(T*3+p.px);cx.globalAlpha=a;cx.fillStyle="#ffe9a8";cx.fillRect(p.px-1,p.py-26,2,2);cx.fillRect(p.px-3,p.py-25,6,1);cx.globalAlpha=1}}))]);
-  ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
-  drawFx();
-  cx.setTransform(1,0,0,1,0,0);
-  const n=nearest();
-  if(n&&!dlg){const sx=((n.px??n.x)-camx)*Z,sy=((n.py??n.y)-camy-34)*Z;cx.font="bold 16px 'Pixelify Sans',monospace";cx.textAlign="center";cx.fillStyle="#FFE9A8";cx.strokeStyle="#000";cx.lineWidth=4;
-    const t=n.poi?"E: Look":n.open===undefined?"E: Talk":"E: Open";cx.strokeText(t,sx,sy);cx.fillText(t,sx,sy)}
-  const a=.55*Math.max(0,Math.sin(dayT*6.283));
-  if(a>0){cx.fillStyle="rgba(10,10,70,"+a+")";cx.fillRect(0,0,cv.width,cv.height)}
-  const z=P.zone;
-  if(z===1||z===2){cx.fillStyle=z===1?"#fff":"#ffa040";parts.forEach(p=>cx.fillRect(p.x,p.y,3,3))}
-  if(z===3){cx.fillStyle="#b06bff";cx.globalAlpha=.18;parts.forEach(p=>cx.fillRect(p.x,p.y,40*p.v,10*p.v));cx.globalAlpha=1}
-  if(z===5){cx.fillStyle="#e0ff8a";parts.forEach((p,i)=>{if(i%3)return;cx.globalAlpha=.5+.5*Math.sin(T*4+p.v*20);cx.fillRect(p.x,p.y,3,3)});cx.globalAlpha=1}
-}
-
-/* ---------- UI ---------- */
-function hud(){const c=CLS[me.ci];$("#hud").innerHTML="<b>"+me.name+"</b> · Lv 1 "+c.n+"<div class='bar'><i style='width:100%;background:#e0463c'></i></div><div class='bar'><i style='width:100%;background:#3a86ff'></i></div>🪙 "+me.gold}
-function toggleMenu(f){menuOpen=f===undefined?!menuOpen:f;$("#menu").hidden=!menuOpen;if(menuOpen)tab("Status")}
-const TABS=["Status","Equipment","Cosmetics","Map"];
-function tab(t){
-  $("#tabs").innerHTML=TABS.map(x=>`<button class="btn ${x===t?"":"ghost"}" data-t="${x}">${x}</button>`).join("");
-  $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
-  const c=CLS[me.ci],m=$("#mbody"),S5=["HP","MP","ATK","DEF","SPD"];
-  if(t==="Status")m.innerHTML="<h3 style='margin:0 0 6px'>"+me.name+" the "+c.n+"</h3><div class='row'><span>Title</span><span>"+me.title+"</span></div>"+S5.map((s,i)=>`<div class="row"><span>${s}</span><b>${c.s[i]}</b></div>`).join("")+"<div class='row'><span>Gold</span><b>"+me.gold+"</b></div><div class='row'><span>Skill</span><b>"+c.k+"</b></div><div class='row'><span>Ultimate</span><b>"+c.u+"</b></div>";
-  if(t==="Equipment")m.innerHTML="<div class='row'><span>Weapon</span><b>"+c.wn+" <small>(Common +0)</small></b></div><div class='row'><span>Armour</span><b>Traveler’s Garb</b></div><div class='row'><span>Artifact slots</span><b>Empty</b></div><p><small>Upgrades, rarity tiers and loot arrive in the next stage.</small></p>";
-  if(t==="Cosmetics"){
-    m.innerHTML="<p>Hair "+sw(HAIR,"h")+"</p><p>Outfit "+sw(OUT,"o")+"</p><button class='btn ghost' id='cp'>Cape: "+(me.cape?"On":"Off")+"</button> <button class='btn ghost' id='au'>Aura: "+(me.aura?"On":"Off")+"</button>";
-    m.querySelectorAll(".sw").forEach(b=>b.onclick=()=>{me[b.dataset.k==="h"?"hair":"out"]=b.dataset.c;tab("Cosmetics")});
-    $("#cp").onclick=()=>{me.cape=!me.cape;tab("Cosmetics")};$("#au").onclick=()=>{me.aura=!me.aura;tab("Cosmetics")};
-  }
-  if(t==="Map"){
-    m.innerHTML="<canvas id='mm' width='"+W+"' height='"+H+"' style='width:min(432px,100%);image-rendering:pixelated;display:block;margin:auto;border:3px solid var(--ink)'></canvas><p style='text-align:center'><small>Frostpeak north · Ashfall Volcano east · Dark Wastes south · Whispering Forest west · Aurelia in the middle. Gold dots are places to explore.</small></p>";
-    const g=$("#mm").getContext("2d");
-    g.drawImage(worldMinimap(),0,0);
-    g.fillStyle="#f00";g.fillRect(P.x/TS-2,P.y/TS-2,4,4);
-  }
-}
-const sw=(arr,k)=>arr.map(c=>`<button class="sw" style="background:${c}" data-k="${k}" data-c="${c}" aria-label="Color ${c}" aria-pressed="${(k==="h"?me.hair:me.out)===c}"></button>`).join("");
-
-/* ---------- Flow ---------- */
-function show(id){["title","intro","create"].forEach(s=>$("#"+s).hidden=s!==id)}
-const STORY=["Long ago, the kingdom of Aurelia ruled the sky and the earth alike.","Then the Void Dragon awoke, and the ancient dragons woke with it.","Now seven paths lead to the Celestial Tower. Yours begins today."];
-let si=0,ti=null;
-function type(){clearInterval(ti);const s=STORY[si];let i=0;$("#story").textContent="";ti=setInterval(()=>{$("#story").textContent=s.slice(0,++i);if(i>=s.length)clearInterval(ti)},32)}
-$("#bStart").onclick=()=>{mode="intro";show("intro");si=0;type()};
-$("#bNext").onclick=()=>{if($("#story").textContent.length<STORY[si].length){clearInterval(ti);$("#story").textContent=STORY[si];return}if(++si>=STORY.length)toCreate();else type()};
-$("#bSkip").onclick=toCreate;
-function toCreate(){clearInterval(ti);mode="create";show("create")}
-function buildCreate(){
-  $("#hairSw").innerHTML=sw(HAIR,"h");$("#outSw").innerHTML=sw(OUT,"o");
-  $("#cls").innerHTML=CLS.map((c,i)=>`<button class="card" data-i="${i}" aria-pressed="${i===me.ci}"><canvas width="64" height="84"></canvas><b>${c.n}</b>${c.k}</button>`).join("");
-  document.querySelectorAll("#cls .card").forEach(b=>b.onclick=()=>{me.ci=+b.dataset.i;buildCreate()});
-  document.querySelectorAll("#create .sw").forEach(b=>b.onclick=()=>{me[b.dataset.k==="h"?"hair":"out"]=b.dataset.c;buildCreate()});
-  const c=CLS[me.ci];$("#info").innerHTML="<b>"+c.n+"</b> · Weapon: "+c.wn+"<br>HP "+c.s[0]+" · MP "+c.s[1]+" · ATK "+c.s[2]+" · DEF "+c.s[3]+" · SPD "+c.s[4]+"<br>Skill: "+c.k+" · Ultimate: "+c.u;
-}
-buildCreate();
-function previews(){
-  document.querySelectorAll("#cls canvas").forEach((cv2,i)=>{const c=cv2.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,64,84);c.imageSmoothingEnabled=false;c.setTransform(3,0,0,3,0,0);
-    drawChar(c,10.5,26,0,i===me.ci,look(i),T)});
-}
-$("#bPlay").onclick=()=>{
-  me.name=$("#nm").value.trim()||"Hero";me.gold=0;initCombat();
-  mode="game";show("");["title","intro","create"].forEach(s=>$("#"+s).hidden=true);
-  ["hud","topr"].forEach(s=>$("#"+s).hidden=false);
-  if(matchMedia("(pointer:coarse)").matches){$("#pad").hidden=false;$("#cb").hidden=false}
-  hud();toast("Walk with WASD or arrows · Shift to run · E to interact");
-};
-$("#bMenu").onclick=()=>toggleMenu();$("#bClose").onclick=()=>toggleMenu(false);
-$("#act").onclick=interact;
-document.querySelectorAll("#pad button").forEach(b=>{const k=b.dataset.k;
-  b.addEventListener("pointerdown",e=>{e.preventDefault();keys[k]=true});
-  ["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
-
-/* ---------- Combat ---------- */
-const AT={sword:{cd:.35,rng:38,m:1.5},dagger:{cd:.22,rng:30,m:1.1},axe:{cd:.6,rng:38,m:2.4},mace:{cd:.45,rng:34,m:1.6},spear:{cd:.4,rng:54,m:1.5},bow:{cd:.4,rng:0,m:1.5},staff:{cd:.5,rng:0,m:1.8}};
-const DV=[[0,1],[0,-1],[-1,0],[1,0]];
-const DR={x:ARENA.x,y:ARENA.y,hx:ARENA.x,hy:ARENA.y,hp:500,max:500,on:false,cd:2,n:0,tel:0,kind:"",flash:0,face:-1,dead:0,ph:1};
-let shk=0,atkCd=0,swing=0,dodgeCd=0,skillCd=0,iframes=0,ring=0,projs=[],fl=[],hudKey="";
-// Dash and parry tuning: dash .16s burst, .3s cooldown; parry .15s window, .45s cooldown on a miss
-const DASH=.16,buf={dodge:0,parry:0};let trail=[],parryT=0,parryCd=0,parryFx=0,hitstop=0;
-P.dash=0;P.dv=[0,1];
-function resetDragon(){Object.assign(DR,{x:DR.hx,y:DR.hy,hp:DR.max,on:false,cd:2,n:0,tel:0,kind:"",dead:0,ph:1});projs=[]}
-function initCombat(){const s=CLS[me.ci].s;me.mhp=s[0];me.mmp=s[1];me.hp=s[0];me.mp=s[1];resetDragon()}
-function fx(x,y,s,c){fl.push({x,y,s,c,t:0})}
-function hurtDragon(d,k){if(DR.dead>0)return;DR.hp-=d;DR.flash=.12;DR.on=true;fx(DR.x,DR.y-52,(k?"CRIT ":"")+d,k?"#ffd24a":"#fff");
-  if(DR.hp<=0){DR.hp=0;DR.dead=60;projs=projs.filter(p=>p.f);me.gold+=500;me.title="Dragon Slayer";toast("Inferno Dragon slain! +500 gold · Title: Dragon Slayer");shk=.6}}
-function hurtPlayer(d){if(iframes>0)return;me.hp-=d;iframes=.6;shk=.25;fx(P.x,P.y-34,"-"+d,"#ff5c5c");
-  if(me.hp<=0){toast("You were defeated… waking in Aurelia");P.x=SPAWN.x;P.y=SPAWN.y;me.hp=me.mhp;me.mp=me.mmp;resetDragon();iframes=1.5}}
-function attack(){
-  if(mode!=="game"||dlg||menuOpen||atkCd>0)return;
-  const c=CLS[me.ci],a=AT[c.w],atk=c.s[2];atkCd=a.cd;swing=.2;
-  const dm=()=>{const k=Math.random()<(c.w==="dagger"?.3:.15);return[Math.round(atk*a.m*(.85+Math.random()*.3)*(k?2:1)),k]};
-  const v=DV[P.dir];
-  if(a.rng)setTimeout(()=>{if(DR.dead>0)return;const dx=DR.x-P.x,dy=DR.y-20-(P.y-10);
-    if(Math.hypot(dx,dy)<a.rng+26&&dx*v[0]+dy*v[1]>-10){const[x,k]=dm();hurtDragon(x,k)}},90);
-  else projs.push({x:P.x,y:P.y-12,vx:v[0]*210,vy:v[1]*210,t:1.1,f:1,col:c.ac,d:dm()});
-}
-function dodge(){
-  if(mode!=="game"||dlg||menuOpen||dodgeCd>0)return;
-  let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
-  if(!dx&&!dy)[dx,dy]=DV[P.dir];
-  const l=Math.hypot(dx,dy);P.dv=[dx/l,dy/l];
-  P.dash=DASH;dodgeCd=.3;iframes=Math.max(iframes,.12); // invincible for the first 3/4 of the dash
-}
-function parry(){if(mode!=="game"||dlg||menuOpen||parryCd>0)return;parryT=.15;parryCd=.45}
-function parried(x,y){parryCd=Math.min(parryCd,.1);dodgeCd=0;hitstop=.08;parryFx=.2;shk=.15;iframes=Math.max(iframes,.2);fx(x,y,"PARRY","#FFE9A8")}
-function skill(){
-  if(mode!=="game"||dlg||menuOpen||skillCd>0||me.mp<30)return;
-  const c=CLS[me.ci],r=AT[c.w].rng?80:100;me.mp-=30;skillCd=6;ring=.45;shk=.2;toast(c.k+"!");
-  if(DR.dead<=0&&Math.hypot(DR.x-P.x,DR.y-20-(P.y-10))<r+26)hurtDragon(Math.round(c.s[2]*4*(.9+Math.random()*.2)),true);
-  if(c.n==="Paladin"){me.hp=Math.min(me.mhp,me.hp+30);fx(P.x,P.y-34,"+30","#6fe39a")}
-}
-function combat(dt){
-  if(mode!=="game")return;
-  atkCd-=dt;swing-=dt;dodgeCd-=dt;skillCd-=dt;iframes-=dt;shk-=dt;ring-=dt;DR.flash-=dt;
-  parryT-=dt;parryCd-=dt;parryFx-=dt;buf.dodge-=dt;buf.parry-=dt;
-  if(buf.dodge>0&&dodgeCd<=0){buf.dodge=0;dodge()}
-  if(buf.parry>0&&parryCd<=0){buf.parry=0;parry()}
-  trail=trail.filter(t=>(t.t-=dt)>0);
-  me.mp=Math.min(me.mmp,me.mp+4*dt);me.hp=Math.min(me.mhp,me.hp+.6*dt);
-  if(P.dash>0&&dt>0){const u=1-P.dash/DASH,s=(420-300*u*u)*dt; // fast start, eases down to run speed
-    P.dash-=dt;const nx=P.x+P.dv[0]*s,ny=P.y+P.dv[1]*s;if(!blocked(nx,P.y))P.x=nx;if(!blocked(P.x,ny))P.y=ny;
-    trail.push({x:P.x,y:P.y,d:P.dir,t:.15});P.mv=true}
-  if((keys.j||keys[" "])&&!dlg)attack();
-  if(DR.dead>0){DR.dead-=dt;if(DR.dead<=0)resetDragon()}
-  else{
-    const dx=P.x-DR.x,dy=P.y-DR.y,d=Math.hypot(dx,dy)||1;
-    if(!DR.on&&d<190){DR.on=true;toast("🔥 The Inferno Dragon awakens!")}
-    if(DR.on&&d>420)DR.on=false;
-    if(!DR.on){DR.hp=Math.min(DR.max,DR.hp+25*dt);DR.x+=(DR.hx-DR.x)*dt;DR.y+=(DR.hy-DR.y)*dt;DR.tel=0}
-    else{
-      DR.face=dx<0?-1:1;DR.ph=DR.hp<DR.max/2?2:1;
-      if(DR.tel<=0){
-        const want=d>130?1:d<80?-.6:0,sp=(DR.ph===2?55:40)*dt;DR.x+=dx/d*want*sp;DR.y+=dy/d*want*sp;DR.cd-=dt;
-        if(DR.cd<=0){DR.n++;DR.kind=DR.n%3===0?"ring":"shot";DR.tel=DR.kind==="ring"?.9:.55;DR.cd=DR.ph===2?1.5:2.2}
-      }else{
-        DR.tel-=dt;
-        if(DR.tel<=0){
-          if(DR.kind==="ring"){const n=DR.ph===2?14:10;for(let i=0;i<n;i++){const a=i/n*6.283+DR.n;projs.push({x:DR.x,y:DR.y-8,vx:Math.cos(a)*90,vy:Math.sin(a)*90,t:3,f:0})}}
-          else{const ox=DR.x+DR.face*22,oy=DR.y-26,a0=Math.atan2(P.y-10-oy,P.x-ox),sp=DR.ph===2?150:120;(DR.ph===2?[-.3,0,.3]:[0]).forEach(o=>projs.push({x:ox,y:oy,vx:Math.cos(a0+o)*sp,vy:Math.sin(a0+o)*sp,t:3,f:0}))}
-          shk=.12;
-        }
-      }
-      if(d<24){if(parryT>0){parried(P.x,P.y-34);parryT=0;DR.tel=0;DR.cd=1.2;hurtDragon(20,true);P.dv=[dx/d,dy/d];P.dash=DASH;hitstop=.1}else hurtPlayer(8)}
-    }
-  }
-  projs=projs.filter(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt;
-    if(p.f){if(DR.dead<=0&&Math.hypot(p.x-DR.x,p.y-(DR.y-20))<30){hurtDragon(p.d[0],p.d[1]);return false}}
-    else{const pd=Math.hypot(p.x-P.x,p.y-(P.y-10));
-      if(parryT>0&&pd<16){const a=Math.atan2(DR.y-20-p.y,DR.x-p.x);Object.assign(p,{f:1,vx:Math.cos(a)*260,vy:Math.sin(a)*260,t:2,col:"#FFE9A8",d:[CLS[me.ci].s[2]*3,true]});parried(P.x,P.y-34);return true}
-      if(pd<9){hurtPlayer(14);return false}}
-    return p.t>0});
-  fl=fl.filter(f=>(f.t+=dt)<.9);
-  $("#boss").hidden=!(DR.on&&DR.dead<=0);$("#bb").style.width=DR.hp/DR.max*100+"%";
-  const k=Math.ceil(me.hp)+"|"+Math.floor(me.mp)+"|"+me.gold+"|"+Math.ceil(skillCd)+"|"+Math.ceil(dodgeCd);
-  if(k!==hudKey){hudKey=k;hud()}
-}
-hud=function(){const c=CLS[me.ci];$("#hud").innerHTML="<b>"+me.name+"</b> · Lv 1 "+c.n+"<div class='bar'><i style='width:"+Math.max(0,me.hp/me.mhp*100)+"%;background:#e0463c'></i></div><div class='bar'><i style='width:"+me.mp/me.mmp*100+"%;background:#3a86ff'></i></div>🪙 "+me.gold+"<br><small>Space attack · Q dodge"+(dodgeCd>0?" ("+Math.ceil(dodgeCd)+")":"")+" · K parry · F "+c.k+(skillCd>0?" ("+Math.ceil(skillCd)+")":me.mp<30?" (low MP)":"")+"</small>"};
-function drawSwing(){
-  const c=CLS[me.ci],r=AT[c.w].rng;if(swing<=0||!r)return;
-  const v=DV[P.dir],a=Math.atan2(v[1],v[0]),p=1-swing/.2;
-  cx.save();cx.translate(P.x,P.y-10);cx.strokeStyle=c.ac;cx.globalAlpha=.85*(1-p*.6);cx.lineWidth=4;cx.beginPath();cx.arc(0,0,r*.8,a-1.1,a-1.1+2.2*Math.min(1,p*1.6));cx.stroke();cx.restore();
-}
-function drawFx(){
-  if(DR.tel>0&&DR.dead<=0){
-    if(DR.kind==="ring"){const k=1-DR.tel/.9;cx.fillStyle="rgba(255,70,30,"+(.15+.2*Math.sin(T*30)**2)+")";cx.beginPath();cx.arc(DR.x,DR.y,20+k*30,0,7);cx.fill()}
-    else{cx.strokeStyle="rgba(255,90,40,.6)";cx.lineWidth=1;cx.beginPath();cx.moveTo(DR.x+DR.face*22,DR.y-26);cx.lineTo(P.x,P.y-10);cx.stroke()}
-  }
-  projs.forEach(p=>{cx.fillStyle=p.f?p.col:"#ff7a1a";cx.beginPath();cx.arc(p.x,p.y,p.f?3:5,0,7);cx.fill();if(!p.f){cx.fillStyle="#ffe14a";cx.beginPath();cx.arc(p.x,p.y,2.5,0,7);cx.fill()}});
-  if(parryT>0){cx.strokeStyle="#fff";cx.globalAlpha=.8;cx.lineWidth=2;cx.beginPath();cx.arc(P.x,P.y-10,13,0,7);cx.stroke();cx.globalAlpha=1}
-  if(parryFx>0){const k=1-parryFx/.2;cx.strokeStyle="#FFE9A8";cx.globalAlpha=1-k;cx.lineWidth=3;cx.beginPath();cx.arc(P.x,P.y-10,10+k*24,0,7);cx.stroke();cx.globalAlpha=1}
-  if(ring>0){const c=CLS[me.ci],k=1-ring/.45;cx.strokeStyle=c.ac;cx.globalAlpha=1-k;cx.lineWidth=3;cx.beginPath();cx.arc(P.x,P.y-10,10+k*(AT[c.w].rng?80:100),0,7);cx.stroke();cx.globalAlpha=1}
-  cx.font="bold 9px 'Pixelify Sans',monospace";cx.textAlign="center";cx.lineWidth=2;cx.strokeStyle="#000";
-  fl.forEach(f=>{cx.fillStyle=f.c;const y=f.y-f.t*28;cx.strokeText(f.s,f.x,y);cx.fillText(f.s,f.x,y)});
-}
-function drawDragon(){
-  if(DR.dead>0)return;
-  const fp=Math.sin(T*5)*.6,x=Math.round(DR.x),y=Math.round(DR.y+Math.sin(T*2)*3-14);
-  const base=DR.flash>0?"#fff":DR.ph===2?"#e0302a":"#c0392b",dk=DR.flash>0?"#fff":"#7a1f1a";
-  const R=(c,a,b,w,h)=>{cx.fillStyle=c;cx.fillRect(a,b,w,h)};
-  cx.save();cx.translate(x,y);cx.scale(DR.face,1);
-  R("rgba(0,0,0,.3)",-24,12,48,5);
-  cx.fillStyle=DR.flash>0?"#fff":"#6e1713";cx.beginPath();cx.moveTo(-4,-14);cx.lineTo(-36,-54-fp*24);cx.lineTo(-12,-34);cx.lineTo(8,-14);cx.fill();
-  R(base,-40,-2,16,6);R(base,-48,2,10,4);R("#ffb347",-52,3,4,3);
-  R(base,-26,-16,44,26);R("#f0a04b",-22,0,36,8);R(dk,-16,-14,4,4);R(dk,-4,-14,4,4);R(dk,8,-14,4,4);
-  R(dk,-20,10,8,6);R(dk,6,10,8,6);
-  R(base,14,-26,12,16);R(base,18,-36,22,14);R(base,36,-32,8,8);R(dk,28,-24,14,4);
-  R(dk,20,-42,3,8);R(dk,28,-42,3,8);R("#ffe14a",30,-34,4,3);R(dk,41,-31,2,2);
-  cx.fillStyle=DR.flash>0?"#fff":"#8b1e1a";cx.beginPath();cx.moveTo(2,-16);cx.lineTo(-20,-62-fp*30);cx.lineTo(6,-40);cx.lineTo(18,-16);cx.fill();
-  if(DR.tel>0&&DR.kind==="shot"){cx.fillStyle="#ffb347";cx.beginPath();cx.arc(44,-27,3+(1-DR.tel/.55)*6,0,7);cx.fill()}
-  cx.restore();
-}
-$("#bA").addEventListener("pointerdown",e=>{e.preventDefault();keys.j=true});
-["pointerup","pointerleave","pointercancel"].forEach(ev=>$("#bA").addEventListener(ev,()=>keys.j=false));
-$("#bD").onclick=dodge;$("#bS").onclick=skill;$("#bP").onclick=parry;
-
-function loop(now){
-  let dt=Math.min(.05,(now-last)/1000);last=now;
-  if(hitstop>0){hitstop-=dt;dt=0}
-  T+=dt;
-  if(mode==="game"){update(dt);drawWorld()}else{drawSky(T);if(mode==="create")previews()}
-  requestAnimationFrame(loop);
-}
-requestAnimationFrame(loop);
-</script>
+<script src="world/terrain.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/foes.js"></script>
+<script src="js/ui.js"></script>
 </body>
 </html>
