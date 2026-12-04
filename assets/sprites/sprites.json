@@ -1,0 +1,458 @@
+{
+  "dragon": {
+    "file": "assets/sprites/dragon.png",
+    "fw": 128,
+    "fh": 112,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "special": {
+        "row": 3,
+        "frames": 4,
+        "ms": 140
+      }
+    },
+    "anchor": [
+      63,
+      107
+    ]
+  },
+  "yeti": {
+    "file": "assets/sprites/yeti.png",
+    "fw": 96,
+    "fh": 96,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "special": {
+        "row": 3,
+        "frames": 4,
+        "ms": 140
+      }
+    },
+    "anchor": [
+      47,
+      93
+    ]
+  },
+  "sandworm": {
+    "file": "assets/sprites/sandworm.png",
+    "fw": 80,
+    "fh": 112,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "special": {
+        "row": 3,
+        "frames": 4,
+        "ms": 140
+      }
+    },
+    "anchor": [
+      38,
+      111
+    ]
+  },
+  "mushroom": {
+    "file": "assets/sprites/mushroom.png",
+    "fw": 96,
+    "fh": 96,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "special": {
+        "row": 3,
+        "frames": 4,
+        "ms": 140
+      }
+    },
+    "anchor": [
+      48,
+      95
+    ]
+  },
+  "slime": {
+    "file": "assets/sprites/slime.png",
+    "fw": 32,
+    "fh": 32,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      16,
+      30
+    ]
+  },
+  "sproutling": {
+    "file": "assets/sprites/sproutling.png",
+    "fw": 32,
+    "fh": 32,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      16,
+      30
+    ]
+  },
+  "cactling": {
+    "file": "assets/sprites/cactling.png",
+    "fw": 32,
+    "fh": 32,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      16,
+      30
+    ]
+  },
+  "frostwolf": {
+    "file": "assets/sprites/frostwolf.png",
+    "fw": 40,
+    "fh": 32,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      19,
+      30
+    ]
+  },
+  "icesprite": {
+    "file": "assets/sprites/icesprite.png",
+    "fw": 32,
+    "fh": 32,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      16,
+      30
+    ]
+  },
+  "scorpion": {
+    "file": "assets/sprites/scorpion.png",
+    "fw": 40,
+    "fh": 32,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      21,
+      29
+    ]
+  },
+  "skeleton": {
+    "file": "assets/sprites/skeleton.png",
+    "fw": 32,
+    "fh": 40,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      17,
+      38
+    ]
+  },
+  "emberimp": {
+    "file": "assets/sprites/emberimp.png",
+    "fw": 32,
+    "fh": 32,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      15,
+      30
+    ]
+  },
+  "merchant": {
+    "file": "assets/sprites/merchant.png",
+    "fw": 32,
+    "fh": 40,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      }
+    },
+    "anchor": [
+      15,
+      39
+    ]
+  },
+  "blacksmith": {
+    "file": "assets/sprites/blacksmith.png",
+    "fw": 32,
+    "fh": 40,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      }
+    },
+    "anchor": [
+      16,
+      38
+    ]
+  },
+  "itemSheet": {
+    "file": "assets/sprites/items.png",
+    "fw": 16,
+    "fh": 16,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 10,
+        "ms": 160
+      }
+    },
+    "anchor": [
+      8,
+      8
+    ]
+  },
+  "items": [
+    "hp-potion",
+    "mp-potion",
+    "elixir",
+    "bomb",
+    "iron-sword",
+    "steel-armor",
+    "swift-boots",
+    "ruby-ring",
+    "gold-coin",
+    "heart"
+  ],
+  "fireball": {
+    "file": "assets/sprites/fireball.png",
+    "fw": 16,
+    "fh": 16,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 80
+      }
+    },
+    "anchor": [
+      8,
+      8
+    ]
+  },
+  "arrow": {
+    "file": "assets/sprites/arrow.png",
+    "fw": 16,
+    "fh": 5,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "ms": 160
+      }
+    },
+    "anchor": [
+      8,
+      2
+    ]
+  },
+  "iceshard": {
+    "file": "assets/sprites/iceshard.png",
+    "fw": 12,
+    "fh": 12,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "ms": 160
+      }
+    },
+    "anchor": [
+      6,
+      6
+    ]
+  },
+  "spore": {
+    "file": "assets/sprites/spore.png",
+    "fw": 8,
+    "fh": 8,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 2,
+        "ms": 200
+      }
+    },
+    "anchor": [
+      4,
+      4
+    ]
+  }
+}
