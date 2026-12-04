@@ -6,7 +6,8 @@ Shared by two people, each using their own Claude on their own device. Both Clau
 
 - Plain HTML, CSS and JS. No framework, no build step. The site works by opening `index.html`.
 - Files: `index.html` (landing page), `style.css` (landing look), `main.js` (landing sprite), `assets/` (images).
-- `play.html` is the game itself, Eternal Realms: one self-contained file (HTML, CSS and JS inside). The landing page links to it.
+- `play.html` is the game itself, Eternal Realms (UI, player, combat, dragon). The landing page links to it.
+- `world.js` is the world map: terrain, props, buildings, places to explore, chests, NPCs, collision and their drawing. `play.html` loads it first. Both are plain scripts that share top-level names, so never declare the same name in both. Map layout and progress: `WORLD.md`.
 - Landing colors live in the `:root` variables in `style.css` and match the game. Reuse them; don't add new hex colors in other places.
 
 ## Pixel art rules
