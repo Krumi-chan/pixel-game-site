@@ -77,6 +77,8 @@ input{font:inherit;font-size:20px;text-align:center;color:var(--ink);background:
 <div id="boss" class="box" hidden><b>🔥 Inferno Dragon</b><div class="bar"><i id="bb" style="background:#e0463c;width:100%"></i></div></div>
 <div id="cb" hidden><button id="bA" aria-label="Attack">⚔️</button><button id="bD" aria-label="Dodge">💨</button><button id="bS" aria-label="Skill">✨</button><button id="bP" aria-label="Parry">🛡️</button></div>
 
+<script src="world/kit.js"></script>
+<script src="world/map.js"></script>
 <script src="world.js"></script>
 <script>
 const $=s=>document.querySelector(s),cv=$("#cv"),cx=cv.getContext("2d");
@@ -91,8 +93,8 @@ const CLS=[
 {n:"Dragon Knight",w:"spear",ac:"#ff8a3a",s:[125,60,16,11,10],wn:"Drake Lance",k:"Dragon Breath",u:"Wyrm Descent"}];
 const HAIR=["#2b1b17","#f2d16b","#e0306b","#3a86ff","#e8e8f0","#8b3dff"],OUT=["#3a86ff","#c1272d","#2eaa6a","#7b3fbf","#2b2b3a","#e0a800"];
 let me={name:"Hero",ci:0,hair:HAIR[0],out:OUT[0],cape:true,aura:false,gold:0,hp:100,mp:50,mhp:100,mmp:50,title:"Newcomer"};
-let mode="title",T=0,last=performance.now(),S=3;
-function rs(){cv.width=innerWidth;cv.height=innerHeight;S=Math.max(2,Math.round(Math.min(innerWidth,innerHeight)/210));cx.imageSmoothingEnabled=false}
+let mode="title",T=0,last=performance.now(),S=3,Z=2;
+function rs(){cv.width=innerWidth;cv.height=innerHeight;S=Math.max(2,Math.round(Math.min(innerWidth,innerHeight)/210));Z=Math.max(2,Math.round(Math.min(innerWidth,innerHeight)/300));cx.imageSmoothingEnabled=false}
 addEventListener("resize",rs);rs();
 
 /* ---------- Character drawing ---------- */
@@ -154,7 +156,7 @@ function drawSky(t){
   dragon(w-((t*45+300)%(w+300))+150,h*.34+Math.sin(t*.7)*10,h/360,t+1);
 }
 
-/* ---------- World: see world.js (map, props, structures, collision, drawing) ---------- */
+/* ---------- World: see world.js (engine), world/map.js (layout) and world/kit.js (art index) ---------- */
 const keys={};
 addEventListener("keydown",e=>{const k=e.key.toLowerCase();keys[k]=true;
   if(mode!=="game")return;
@@ -209,25 +211,26 @@ function interact(){
 function showDlg(){$("#dlg").hidden=false;$("#dlg").innerHTML="<b style='color:var(--accent)'>"+dlg.n.n+"</b><p style='margin:6px 0'>"+dlg.n.l[dlg.i]+"</p><small>Press E to continue</small>"}
 
 function drawWorld(){
-  const vw=cv.width/S,vh=cv.height/S;
-  const sa=shk>0?Math.min(3,shk*12):0,camx=Math.round(P.x)-Math.floor(vw/2)+Math.round(Math.sin(T*97)*sa),camy=Math.round(P.y)-8-Math.floor(vh/2)+Math.round(Math.cos(T*83)*sa);
-  cx.setTransform(S,0,0,S,-camx*S,-camy*S);cx.imageSmoothingEnabled=false;
+  // Z: world zoom. One world pixel is one art pixel; the camera follows the player and stays inside the map.
+  const vw=Math.ceil(cv.width/Z),vh=Math.ceil(cv.height/Z),mw=W*TS,mh=H*TS;
+  const clamp=(v,size,max)=>size>=max?Math.round((max-size)/2):Math.max(0,Math.min(max-size,v));
+  const sa=shk>0?Math.min(3,shk*12):0;
+  const camx=clamp(Math.round(P.x)-Math.floor(vw/2),vw,mw)+Math.round(Math.sin(T*97)*sa),camy=clamp(Math.round(P.y)-8-Math.floor(vh/2),vh,mh)+Math.round(Math.cos(T*83)*sa);
+  drawWorld.cam=[camx,camy];
+  cx.setTransform(Z,0,0,Z,-camx*Z,-camy*Z);cx.imageSmoothingEnabled=false;
   cx.fillStyle="#120a2e";cx.fillRect(camx,camy,vw,vh);
-  const x0=Math.max(0,Math.floor(camx/TS)),x1=Math.min(W-1,Math.ceil((camx+vw)/TS)),y0=Math.max(0,Math.floor(camy/TS)-1),y1=Math.min(H-1,Math.ceil((camy+vh)/TS)+2);
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawTile(x,y);
-  const y2=Math.min(H-1,y1+16); // tall structures and trees below the view still reach up into it
-  const ents=[...NPCS.map(n=>({y:n.py,d:()=>{drawChar(cx,n.px,n.py,P.y>n.py+6?0:P.x<n.px?2:3,false,{hair:n.hair,out:n.out,cape:false,aura:false,w:n.w,ac:n.ac},T)}})),
-    ...CHESTS.map(c=>({y:c.y,d:()=>{cx.fillStyle=c.open?"#5a3a1e":"#8a5a2b";cx.fillRect(c.x-6,c.y-8,12,8);cx.fillStyle=c.open?"#3a2410":"#ffd24a";cx.fillRect(c.x-6,c.y-5,12,2);cx.fillRect(c.x-1,c.y-6,2,4)}})),
-    {y:P.y,d:()=>{trail.forEach(t=>{cx.globalAlpha=t.t/.15*.4;drawChar(cx,t.x,t.y,t.d,false,look(me.ci),T)});cx.globalAlpha=1;drawChar(cx,P.x,P.y,P.dir,P.mv,look(me.ci),T);drawSwing()}},{y:DR.y,d:drawDragon},{y:y2*TS,d:drawFx},
-    ...STRS.filter(s=>s.x*TS<camx+vw+32&&(s.x+s.w)*TS>camx-32&&(s.y+s.h)*TS>camy&&s.y*TS<camy+vh+96).map(s=>({y:(s.y+s.h)*TS-1,d:()=>drawStruct(s)})),
-    ...POIS.map(p=>({y:p.py,d:()=>{const a=.5+.5*Math.sin(T*3+p.px);cx.globalAlpha=a;cx.fillStyle="#ffe9a8";cx.fillRect(p.px-1,p.py-22,2,2);cx.fillRect(p.px-3,p.py-21,6,0.5);cx.globalAlpha=1}}))];
-  for(let y=y0;y<=y2;y++){
-    for(let x=x0;x<=x1;x++){const o=O[I(x,y)];if(o)drawObj(o,x,y)}
-    ents.filter(e=>Math.floor(e.y/TS)===y).forEach(e=>e.d());
-  }
+  const x0=Math.max(0,Math.floor(camx/TS)),x1=Math.min(W-1,Math.floor((camx+vw)/TS)),y0=Math.max(0,Math.floor(camy/TS)),y1=Math.min(H-1,Math.floor((camy+vh)/TS));
+  drawGround(x0,y0,x1,y1,T);
+  const ents=worldEnts(x0,y0,x1,y1,T,[
+    ...NPCS.map(n=>({y:n.py,d:()=>{drawChar(cx,n.px,n.py,P.y>n.py+6?0:P.x<n.px?2:3,false,{hair:n.hair,out:n.out,cape:false,aura:false,w:n.w,ac:n.ac},T)}})),
+    {y:P.y,d:()=>{trail.forEach(t=>{cx.globalAlpha=t.t/.15*.4;drawChar(cx,t.x,t.y,t.d,false,look(me.ci),T)});cx.globalAlpha=1;drawChar(cx,P.x,P.y,P.dir,P.mv,look(me.ci),T);drawSwing()}},
+    {y:DR.y,d:drawDragon},
+    ...POIS.map(p=>({y:p.py,d:()=>{const a=.5+.5*Math.sin(T*3+p.px);cx.globalAlpha=a;cx.fillStyle="#ffe9a8";cx.fillRect(p.px-1,p.py-26,2,2);cx.fillRect(p.px-3,p.py-25,6,1);cx.globalAlpha=1}}))]);
+  ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
+  drawFx();
   cx.setTransform(1,0,0,1,0,0);
   const n=nearest();
-  if(n&&!dlg){const sx=(n.px||n.x)*0+((n.px??n.x)-camx)*S,sy=((n.py??n.y)-camy-30)*S;cx.font="bold 16px 'Pixelify Sans',monospace";cx.textAlign="center";cx.fillStyle="#FFE9A8";cx.strokeStyle="#000";cx.lineWidth=4;
+  if(n&&!dlg){const sx=((n.px??n.x)-camx)*Z,sy=((n.py??n.y)-camy-34)*Z;cx.font="bold 16px 'Pixelify Sans',monospace";cx.textAlign="center";cx.fillStyle="#FFE9A8";cx.strokeStyle="#000";cx.lineWidth=4;
     const t=n.poi?"E: Look":n.open===undefined?"E: Talk":"E: Open";cx.strokeText(t,sx,sy);cx.fillText(t,sx,sy)}
   const a=.55*Math.max(0,Math.sin(dayT*6.283));
   if(a>0){cx.fillStyle="rgba(10,10,70,"+a+")";cx.fillRect(0,0,cv.width,cv.height)}
@@ -253,7 +256,7 @@ function tab(t){
     $("#cp").onclick=()=>{me.cape=!me.cape;tab("Cosmetics")};$("#au").onclick=()=>{me.aura=!me.aura;tab("Cosmetics")};
   }
   if(t==="Map"){
-    m.innerHTML="<canvas id='mm' width='160' height='120' style='width:min(320px,100%);image-rendering:pixelated;display:block;margin:auto;border:3px solid var(--ink)'></canvas><p style='text-align:center'><small>Frostpeak north · Ashfall Volcano east · Dark Wastes south · Whispering Forest west · Aurelia in the middle. Gold dots are places to explore.</small></p>";
+    m.innerHTML="<canvas id='mm' width='"+W+"' height='"+H+"' style='width:min(432px,100%);image-rendering:pixelated;display:block;margin:auto;border:3px solid var(--ink)'></canvas><p style='text-align:center'><small>Frostpeak north · Ashfall Volcano east · Dark Wastes south · Whispering Forest west · Aurelia in the middle. Gold dots are places to explore.</small></p>";
     const g=$("#mm").getContext("2d");
     g.drawImage(worldMinimap(),0,0);
     g.fillStyle="#f00";g.fillRect(P.x/TS-2,P.y/TS-2,4,4);
