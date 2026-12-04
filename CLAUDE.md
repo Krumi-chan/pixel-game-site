@@ -5,8 +5,9 @@ Shared by two people, each using their own Claude on their own device. Both Clau
 ## Stack
 
 - Plain HTML, CSS and JS. No framework, no build step. The site works by opening `index.html`.
-- Files: `index.html` (content), `style.css` (look), `main.js` (small scripts), `assets/` (images).
-- Colors live in the `:root` variables in `style.css`. Reuse them; don't add new hex colors in other places.
+- Files: `index.html` (landing page), `style.css` (landing look), `main.js` (landing sprite), `assets/` (images).
+- `play.html` is the game itself, Eternal Realms: one self-contained file (HTML, CSS and JS inside). The landing page links to it.
+- Landing colors live in the `:root` variables in `style.css` and match the game. Reuse them; don't add new hex colors in other places.
 
 ## Pixel art rules
 
