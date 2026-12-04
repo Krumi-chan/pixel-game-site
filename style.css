@@ -1,0 +1,73 @@
+:root {
+  --bg: #1a1c2c;
+  --panel: #333c57;
+  --text: #f4f4f4;
+  --accent: #ffcd75;
+  --accent-2: #38b764;
+  --px: 4px; /* one "pixel" for borders and shadows */
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Press Start 2P", monospace;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+/* Keep pixel art crisp when scaled */
+img, canvas { image-rendering: pixelated; }
+
+.hero {
+  text-align: center;
+  padding: 64px 16px;
+}
+
+#sprite {
+  width: 128px;
+  height: 128px;
+}
+
+h1 { color: var(--accent); font-size: 32px; margin: 24px 0 8px; }
+h2 { color: var(--accent); font-size: 20px; }
+
+.btn {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 12px 24px;
+  background: var(--accent-2);
+  color: var(--bg);
+  text-decoration: none;
+  box-shadow: var(--px) var(--px) 0 #000;
+}
+.btn:active { transform: translate(var(--px), var(--px)); box-shadow: none; }
+
+main { max-width: 900px; margin: 0 auto; padding: 0 16px; }
+
+section {
+  background: var(--panel);
+  margin: 32px 0;
+  padding: 24px;
+  border: var(--px) solid #000;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+.grid img { width: 100%; display: block; }
+
+.placeholder {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border: var(--px) dashed var(--text);
+  font-size: 10px;
+}
+
+footer { text-align: center; padding: 32px; font-size: 10px; opacity: 0.6; }
