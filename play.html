@@ -75,7 +75,7 @@ input{font:inherit;font-size:20px;text-align:center;color:var(--ink);background:
 <div id="pad" hidden><span></span><button data-k="arrowup" aria-label="Up">▲</button><span></span><button data-k="arrowleft" aria-label="Left">◀</button><button data-k="arrowdown" aria-label="Down">▼</button><button data-k="arrowright" aria-label="Right">▶</button></div>
 <button id="act" hidden>Talk</button>
 <div id="boss" class="box" hidden><b>🔥 Inferno Dragon</b><div class="bar"><i id="bb" style="background:#e0463c;width:100%"></i></div></div>
-<div id="cb" hidden><button id="bA" aria-label="Attack">⚔️</button><button id="bD" aria-label="Dodge">💨</button><button id="bS" aria-label="Skill">✨</button></div>
+<div id="cb" hidden><button id="bA" aria-label="Attack">⚔️</button><button id="bD" aria-label="Dodge">💨</button><button id="bS" aria-label="Skill">✨</button><button id="bP" aria-label="Parry">🛡️</button></div>
 
 <script>
 const $=s=>document.querySelector(s),cv=$("#cv"),cx=cv.getContext("2d");
@@ -174,7 +174,7 @@ const CHESTS=[[28,35],[10,30],[32,8],[54,32],[32,56],[14,12]].map(([x,y])=>{for(
 const NPCS=[
 {n:"Garron the Blacksmith",x:30,y:31,out:"#7a3b1e",hair:"#333",ac:"#ff8a3a",w:"axe",l:["Hah! Fresh face. I forge the finest steel in Aurelia.","Bring me dragon scales and I’ll make you a legend.","(Weapon upgrades are coming in the next update!)"]},
 {n:"Mira the Merchant",x:36,y:31,out:"#2eaa6a",hair:"#e0306b",ac:"#ffd24a",w:"staff",l:["Potions, relics, fine silks! Everything a hero needs.","Rare costumes are said to drop from the deepest dungeons."]},
-{n:"Elder Aldric",x:32,y:29,out:"#e8e8f0",hair:"#e8e8f0",ac:"#4aa3ff",w:"staff",l:["The Void Dragon stirs beyond the Celestial Tower.","Seven dungeons guard its path: fire, frost, shadow and more.","An Inferno Dragon nests in Ashfall Volcano, far to the east. Fight with Space, dodge with Q, use your skill with F.","Explore the four lands, young one. Chests hide in far places."]},
+{n:"Elder Aldric",x:32,y:29,out:"#e8e8f0",hair:"#e8e8f0",ac:"#4aa3ff",w:"staff",l:["The Void Dragon stirs beyond the Celestial Tower.","Seven dungeons guard its path: fire, frost, shadow and more.","An Inferno Dragon nests in Ashfall Volcano, far to the east. Fight with Space, dodge with Q, parry its fireballs with K, use your skill with F.","Explore the four lands, young one. Chests hide in far places."]},
 {n:"Captain Lyra",x:32,y:37,out:"#c1272d",hair:"#f2d16b",ac:"#ff5c4a",w:"spear",l:["Halt! Oh, an adventurer. Welcome to the capital.","Stay clear of the Dark Wastes until you’re stronger."]}
 ].map(n=>({...n,px:n.x*TS+8,py:n.y*TS+14,i:0}));
 const solid=(x,y)=>x<0||y<0||x>=W||y>=H||[1,2,3,4,5,6,7].includes(OB(x,y));
@@ -189,7 +189,8 @@ addEventListener("keydown",e=>{const k=e.key.toLowerCase();keys[k]=true;
   if(k==="escape"||k==="i")toggleMenu();
   if(k==="e"){e.preventDefault();interact()}
   if(k===" "||k==="j"){e.preventDefault();if(dlg)interact()}
-  if(k==="q")dodge();
+  if(k==="q")buf.dodge=.12;
+  if(k==="k")buf.parry=.12;
   if(k==="f")skill();
   if(k.startsWith("arrow"))e.preventDefault()});
 addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
@@ -256,14 +257,14 @@ function object(o,x,y,b){
 }
 function drawWorld(){
   const vw=cv.width/S,vh=cv.height/S;
-  const camx=Math.round(P.x-vw/2+(shk>0?rnd(-2,2):0)),camy=Math.round(P.y-vh/2-8+(shk>0?rnd(-2,2):0));
+  const sa=shk>0?Math.min(3,shk*12):0,camx=Math.round(P.x)-Math.floor(vw/2)+Math.round(Math.sin(T*97)*sa),camy=Math.round(P.y)-8-Math.floor(vh/2)+Math.round(Math.cos(T*83)*sa);
   cx.setTransform(S,0,0,S,-camx*S,-camy*S);cx.imageSmoothingEnabled=false;
   cx.fillStyle="#120a2e";cx.fillRect(camx,camy,vw,vh);
   const x0=Math.max(0,Math.floor(camx/TS)),x1=Math.min(W-1,Math.ceil((camx+vw)/TS)),y0=Math.max(0,Math.floor(camy/TS)-1),y1=Math.min(H-1,Math.ceil((camy+vh)/TS)+2);
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)tile(x,y,x*TS,y*TS);
   const ents=[...NPCS.map(n=>({y:n.py,d:()=>{drawChar(cx,n.px,n.py,P.y>n.py+6?0:P.x<n.px?2:3,false,{hair:n.hair,out:n.out,cape:false,aura:false,w:n.w,ac:n.ac},T)}})),
     ...CHESTS.map(c=>({y:c.y,d:()=>{cx.fillStyle=c.open?"#5a3a1e":"#8a5a2b";cx.fillRect(c.x-6,c.y-8,12,8);cx.fillStyle=c.open?"#3a2410":"#ffd24a";cx.fillRect(c.x-6,c.y-5,12,2);cx.fillRect(c.x-1,c.y-6,2,4)}})),
-    {y:P.y,d:()=>{drawChar(cx,P.x,P.y,P.dir,P.mv,look(me.ci),T);drawSwing()}},{y:DR.y,d:drawDragon},{y:y1*TS,d:drawFx}];
+    {y:P.y,d:()=>{trail.forEach(t=>{cx.globalAlpha=t.t/.15*.4;drawChar(cx,t.x,t.y,t.d,false,look(me.ci),T)});cx.globalAlpha=1;drawChar(cx,P.x,P.y,P.dir,P.mv,look(me.ci),T);drawSwing()}},{y:DR.y,d:drawDragon},{y:y1*TS,d:drawFx}];
   for(let y=y0;y<=y1;y++){
     for(let x=x0;x<=x1;x++){const o=OB(x,y);if(o)object(o,x*TS,y*TS,biome(x,y))}
     ents.filter(e=>Math.floor(e.y/TS)===y).forEach(e=>e.d());
@@ -341,6 +342,8 @@ const AT={sword:{cd:.35,rng:38,m:1.5},dagger:{cd:.22,rng:30,m:1.1},axe:{cd:.6,rn
 const DV=[[0,1],[0,-1],[-1,0],[1,0]];
 const DR={x:56*TS,y:24*TS,hx:56*TS,hy:24*TS,hp:500,max:500,on:false,cd:2,n:0,tel:0,kind:"",flash:0,face:-1,dead:0,ph:1};
 let shk=0,atkCd=0,swing=0,dodgeCd=0,skillCd=0,iframes=0,ring=0,projs=[],fl=[],hudKey="";
+// Dash and parry tuning: dash .16s burst, .3s cooldown; parry .15s window, .45s cooldown on a miss
+const DASH=.16,buf={dodge:0,parry:0};let trail=[],parryT=0,parryCd=0,parryFx=0,hitstop=0;
 P.dash=0;P.dv=[0,1];
 function resetDragon(){Object.assign(DR,{x:DR.hx,y:DR.hy,hp:DR.max,on:false,cd:2,n:0,tel:0,kind:"",dead:0,ph:1});projs=[]}
 function initCombat(){const s=CLS[me.ci].s;me.mhp=s[0];me.mmp=s[1];me.hp=s[0];me.mp=s[1];resetDragon()}
@@ -358,7 +361,15 @@ function attack(){
     if(Math.hypot(dx,dy)<a.rng+26&&dx*v[0]+dy*v[1]>-10){const[x,k]=dm();hurtDragon(x,k)}},90);
   else projs.push({x:P.x,y:P.y-12,vx:v[0]*210,vy:v[1]*210,t:1.1,f:1,col:c.ac,d:dm()});
 }
-function dodge(){if(mode!=="game"||dlg||menuOpen||dodgeCd>0)return;dodgeCd=.8;P.dash=.18;iframes=Math.max(iframes,.35);P.dv=DV[P.dir]}
+function dodge(){
+  if(mode!=="game"||dlg||menuOpen||dodgeCd>0)return;
+  let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+  if(!dx&&!dy)[dx,dy]=DV[P.dir];
+  const l=Math.hypot(dx,dy);P.dv=[dx/l,dy/l];
+  P.dash=DASH;dodgeCd=.3;iframes=Math.max(iframes,.12); // invincible for the first 3/4 of the dash
+}
+function parry(){if(mode!=="game"||dlg||menuOpen||parryCd>0)return;parryT=.15;parryCd=.45}
+function parried(x,y){parryCd=Math.min(parryCd,.1);dodgeCd=0;hitstop=.08;parryFx=.2;shk=.15;iframes=Math.max(iframes,.2);fx(x,y,"PARRY","#FFE9A8")}
 function skill(){
   if(mode!=="game"||dlg||menuOpen||skillCd>0||me.mp<30)return;
   const c=CLS[me.ci],r=AT[c.w].rng?80:100;me.mp-=30;skillCd=6;ring=.45;shk=.2;toast(c.k+"!");
@@ -368,8 +379,14 @@ function skill(){
 function combat(dt){
   if(mode!=="game")return;
   atkCd-=dt;swing-=dt;dodgeCd-=dt;skillCd-=dt;iframes-=dt;shk-=dt;ring-=dt;DR.flash-=dt;
+  parryT-=dt;parryCd-=dt;parryFx-=dt;buf.dodge-=dt;buf.parry-=dt;
+  if(buf.dodge>0&&dodgeCd<=0){buf.dodge=0;dodge()}
+  if(buf.parry>0&&parryCd<=0){buf.parry=0;parry()}
+  trail=trail.filter(t=>(t.t-=dt)>0);
   me.mp=Math.min(me.mmp,me.mp+4*dt);me.hp=Math.min(me.mhp,me.hp+.6*dt);
-  if(P.dash>0){P.dash-=dt;const s=300*dt,nx=P.x+P.dv[0]*s,ny=P.y+P.dv[1]*s;if(!blocked(nx,P.y))P.x=nx;if(!blocked(P.x,ny))P.y=ny;P.mv=true}
+  if(P.dash>0&&dt>0){const u=1-P.dash/DASH,s=(420-300*u*u)*dt; // fast start, eases down to run speed
+    P.dash-=dt;const nx=P.x+P.dv[0]*s,ny=P.y+P.dv[1]*s;if(!blocked(nx,P.y))P.x=nx;if(!blocked(P.x,ny))P.y=ny;
+    trail.push({x:P.x,y:P.y,d:P.dir,t:.15});P.mv=true}
   if((keys.j||keys[" "])&&!dlg)attack();
   if(DR.dead>0){DR.dead-=dt;if(DR.dead<=0)resetDragon()}
   else{
@@ -390,19 +407,21 @@ function combat(dt){
           shk=.12;
         }
       }
-      if(d<24)hurtPlayer(8);
+      if(d<24){if(parryT>0){parried(P.x,P.y-34);parryT=0;DR.tel=0;DR.cd=1.2;hurtDragon(20,true);P.dv=[dx/d,dy/d];P.dash=DASH;hitstop=.1}else hurtPlayer(8)}
     }
   }
   projs=projs.filter(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.t-=dt;
     if(p.f){if(DR.dead<=0&&Math.hypot(p.x-DR.x,p.y-(DR.y-20))<30){hurtDragon(p.d[0],p.d[1]);return false}}
-    else if(Math.hypot(p.x-P.x,p.y-(P.y-10))<9){hurtPlayer(14);return false}
+    else{const pd=Math.hypot(p.x-P.x,p.y-(P.y-10));
+      if(parryT>0&&pd<16){const a=Math.atan2(DR.y-20-p.y,DR.x-p.x);Object.assign(p,{f:1,vx:Math.cos(a)*260,vy:Math.sin(a)*260,t:2,col:"#FFE9A8",d:[CLS[me.ci].s[2]*3,true]});parried(P.x,P.y-34);return true}
+      if(pd<9){hurtPlayer(14);return false}}
     return p.t>0});
   fl=fl.filter(f=>(f.t+=dt)<.9);
   $("#boss").hidden=!(DR.on&&DR.dead<=0);$("#bb").style.width=DR.hp/DR.max*100+"%";
   const k=Math.ceil(me.hp)+"|"+Math.floor(me.mp)+"|"+me.gold+"|"+Math.ceil(skillCd)+"|"+Math.ceil(dodgeCd);
   if(k!==hudKey){hudKey=k;hud()}
 }
-hud=function(){const c=CLS[me.ci];$("#hud").innerHTML="<b>"+me.name+"</b> · Lv 1 "+c.n+"<div class='bar'><i style='width:"+Math.max(0,me.hp/me.mhp*100)+"%;background:#e0463c'></i></div><div class='bar'><i style='width:"+me.mp/me.mmp*100+"%;background:#3a86ff'></i></div>🪙 "+me.gold+"<br><small>Space attack · Q dodge"+(dodgeCd>0?" ("+Math.ceil(dodgeCd)+")":"")+" · F "+c.k+(skillCd>0?" ("+Math.ceil(skillCd)+")":me.mp<30?" (low MP)":"")+"</small>"};
+hud=function(){const c=CLS[me.ci];$("#hud").innerHTML="<b>"+me.name+"</b> · Lv 1 "+c.n+"<div class='bar'><i style='width:"+Math.max(0,me.hp/me.mhp*100)+"%;background:#e0463c'></i></div><div class='bar'><i style='width:"+me.mp/me.mmp*100+"%;background:#3a86ff'></i></div>🪙 "+me.gold+"<br><small>Space attack · Q dodge"+(dodgeCd>0?" ("+Math.ceil(dodgeCd)+")":"")+" · K parry · F "+c.k+(skillCd>0?" ("+Math.ceil(skillCd)+")":me.mp<30?" (low MP)":"")+"</small>"};
 function drawSwing(){
   const c=CLS[me.ci],r=AT[c.w].rng;if(swing<=0||!r)return;
   const v=DV[P.dir],a=Math.atan2(v[1],v[0]),p=1-swing/.2;
@@ -414,6 +433,8 @@ function drawFx(){
     else{cx.strokeStyle="rgba(255,90,40,.6)";cx.lineWidth=1;cx.beginPath();cx.moveTo(DR.x+DR.face*22,DR.y-26);cx.lineTo(P.x,P.y-10);cx.stroke()}
   }
   projs.forEach(p=>{cx.fillStyle=p.f?p.col:"#ff7a1a";cx.beginPath();cx.arc(p.x,p.y,p.f?3:5,0,7);cx.fill();if(!p.f){cx.fillStyle="#ffe14a";cx.beginPath();cx.arc(p.x,p.y,2.5,0,7);cx.fill()}});
+  if(parryT>0){cx.strokeStyle="#fff";cx.globalAlpha=.8;cx.lineWidth=2;cx.beginPath();cx.arc(P.x,P.y-10,13,0,7);cx.stroke();cx.globalAlpha=1}
+  if(parryFx>0){const k=1-parryFx/.2;cx.strokeStyle="#FFE9A8";cx.globalAlpha=1-k;cx.lineWidth=3;cx.beginPath();cx.arc(P.x,P.y-10,10+k*24,0,7);cx.stroke();cx.globalAlpha=1}
   if(ring>0){const c=CLS[me.ci],k=1-ring/.45;cx.strokeStyle=c.ac;cx.globalAlpha=1-k;cx.lineWidth=3;cx.beginPath();cx.arc(P.x,P.y-10,10+k*(AT[c.w].rng?80:100),0,7);cx.stroke();cx.globalAlpha=1}
   cx.font="bold 9px 'Pixelify Sans',monospace";cx.textAlign="center";cx.lineWidth=2;cx.strokeStyle="#000";
   fl.forEach(f=>{cx.fillStyle=f.c;const y=f.y-f.t*28;cx.strokeText(f.s,f.x,y);cx.fillText(f.s,f.x,y)});
@@ -437,10 +458,12 @@ function drawDragon(){
 }
 $("#bA").addEventListener("pointerdown",e=>{e.preventDefault();keys.j=true});
 ["pointerup","pointerleave","pointercancel"].forEach(ev=>$("#bA").addEventListener(ev,()=>keys.j=false));
-$("#bD").onclick=dodge;$("#bS").onclick=skill;
+$("#bD").onclick=dodge;$("#bS").onclick=skill;$("#bP").onclick=parry;
 
 function loop(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
+  let dt=Math.min(.05,(now-last)/1000);last=now;
+  if(hitstop>0){hitstop-=dt;dt=0}
+  T+=dt;
   if(mode==="game"){update(dt);drawWorld()}else{drawSky(T);if(mode==="create")previews()}
   requestAnimationFrame(loop);
 }
