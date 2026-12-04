@@ -1,13 +1,15 @@
-/* Eternal Realms overworld engine: draws and collides the map in world/map.js with the art in assets/world/.
+/* Eternal Realms overworld engine: draws and collides the map in world/map.js.
+   Ground: assets/ground (textured terraces kit). Buildings, trees and props: assets/world.
    Loaded after world/kit.js and world/map.js, before the main script in play.html.
    1 tile = 32 world pixels = 128 atlas pixels, so 1 world pixel = 1 art pixel.
 
-   Terrain codes (one character per tile in MAP.terrain)
-     ground:  g grass  f forest floor  s snow  a ash  x wasteland  m meadow  o moss  b basalt  d dark earth
-              z plaza  h wheat  l farmland  n arena stone
-     edged:   c cobble  p dirt path  q forest path  S snow path  A ash path  X waste path      (walkable)
-              I ice (walkable)  w/W water  L lava  R ravine  V void                          (blocked)
-   Edged cells blend into the ground around them with the kit's 13-piece edge sets. */
+   Terrain codes (one character per tile in MAP.terrain), see MATC below:
+     g grass  m meadow  f forest floor  s snow  I ice  r volcanic rock  a ash  x sand  d badlands
+     z plaza  c cobble road  p dirt path  S snow path  A ash path  X sand path        (walkable)
+     w water  L lava  V chasm                                                          (blocked)
+   Ground is drawn on a dual grid: each tile sits between four cells, picks a mask by which corners
+   hold its material (NW+2NE+4SW+8SE) and fills it with the material's texture at world coordinates.
+   Height comes from MAP.elevations: raised platforms with rims, 2-row cliff faces and stairs. */
 
 const W=MAP.w,H=MAP.h,TS=32;
 const I=(x,y)=>y*W+x,IN=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
@@ -20,98 +22,110 @@ for(let y=0;y<H;y++)for(let x=0;x<W;x++){REG[I(x,y)]=+MAP.region[y][x];TER[I(x,y
 const IMG=KIT.sheets.map(f=>{const im=new Image();im.src="assets/world/"+f;return im});
 // draw a whole asset with its top-left at world pixel (px,py)
 function art(id,px,py){const a=KIT.a[id],im=IMG[a[0]];if(!im.complete)return;cx.drawImage(im,a[1],a[2],a[3],a[4],px,py,a[5]*TS,a[6]*TS)}
-// draw part of a 1x1 tile asset: (sx,sy,sw,sh) in world pixels inside the tile
-function artPart(id,px,py,sx,sy,sw,sh){const a=KIT.a[id],im=IMG[a[0]];if(!im.complete)return;cx.drawImage(im,a[1]+sx*4,a[2]+sy*4,sw*4,sh*4,px+sx,py+sy,sw,sh)}
 const frame=(anim,t)=>{const A=KIT.anim[anim];return A.f[Math.floor(t*1000/A.ms)%A.f.length]};
 
-/* ---------- Terrain ---------- */
-const BASEMAT={g:"grass",f:"forest",s:"snow",a:"ash",x:"waste",m:"meadow",o:"moss",b:"basalt",d:"dark-earth",z:"plaza",h:"wheat",l:"farmland",n:"arena"};
-const EDGE={c:"grass-to-cobble",p:"grass-to-dirt",q:"forest-to-forest-path",S:"snow-to-snow-path",A:"ash-to-ash-path",X:"waste-to-waste-path",
-  I:"snow-to-ice",w:"grass-to-water",W:"forest-to-water",L:"ash-to-lava",R:"snow-to-ravine",V:"waste-to-void"};
-// cells of one class join without a border: all path types join each other and the plaza
-const CLASS={c:"road",p:"road",q:"road",S:"road",A:"road",X:"road",z:"road",w:"water",W:"water",I:"ice",L:"lava",R:"ravine",V:"void"};
-const ANIMIN={water:"water",lava:"lava"};
-const BLOCKT=new Set(["w","W","L","R","V"]);
-// pick a ground variant: the first texture most often, its variants for detail
-function variant(mat,x,y){const v=KIT.mats[mat];if(!v)return null;const h=hs(x*73+11,y*151+7);
-  return v.length===4?v[h<.7?0:h<.8?1:h<.9?2:3]:v[h<.75?0:1]}
-// mask bits: outside bands N S W E, then outside corner notches NW NE SW SE (concave corners)
-const STD={5:0,1:1,9:2,4:3,0:4,8:5,6:6,2:7,10:8,16:9,32:10,64:11,128:12};
-function edgeMask(x,y,cl){
-  const ins=(dx,dy)=>{const X=x+dx,Y=y+dy;return !IN(X,Y)||CLASS[TER[I(X,Y)]]===cl};
-  const n=ins(0,-1),s=ins(0,1),w=ins(-1,0),e=ins(1,0);let m=0;
-  if(!n)m|=1;if(!s)m|=2;if(!w)m|=4;if(!e)m|=8;
-  if(n&&w&&!ins(-1,-1))m|=16;if(n&&e&&!ins(1,-1))m|=32;if(s&&w&&!ins(-1,1))m|=64;if(s&&e&&!ins(1,1))m|=128;
-  return m;
+/* ---------- Ground (assets/ground: dual-grid masks and trims over world-aligned textures) ---------- */
+// layout code -> ground material
+const MATC={V:"chasm",L:"lava",w:"water",I:"ice",z:"plaza",c:"cobble-road",p:"dirt-path",S:"snow-path",A:"ash-path",X:"sand-path",
+  d:"badlands",x:"sand",a:"ash",r:"volcanic-rock",s:"snow",f:"forest-floor",g:"grass",m:"meadow"};
+const ORD=GKIT.order,RANK={};ORD.forEach((m,i)=>RANK[m]=i);
+const LIQ=RANK.water,ICE=RANK.ice;   // ranks 0..LIQ are chasm, lava, water: drawn live under the static ground
+const BLOCKT=new Set(["w","L","V"]);
+const RK=new Uint8Array(W*H);for(let i=0;i<W*H;i++)RK[i]=RANK[MATC[TER[i]]];
+const rk=(x,y)=>RK[I(Math.min(W-1,Math.max(0,x)),Math.min(H-1,Math.max(0,y)))];
+// load every ground sheet once at 1 logical px per pixel (the kit is an exact 4x export)
+const GIMG={};let gWait=0;
+function gload(f,tile2){
+  if(!f||GIMG[f])return;GIMG[f]=null;gWait++;const im=new Image();
+  im.onload=()=>{const w=im.width/4,h=im.height/4,c=document.createElement("canvas");c.width=w*(tile2?2:1);c.height=h*(tile2?2:1);
+    const g=c.getContext("2d");g.imageSmoothingEnabled=false;
+    for(let j=0;j<(tile2?2:1);j++)for(let i=0;i<(tile2?2:1);i++)g.drawImage(im,i*w,j*h,w,h);
+    GIMG[f]=c;gWait--};
+  im.src="assets/ground/"+f;
 }
-const MASK=new Uint8Array(W*H);
-for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=TER[I(x,y)];if(EDGE[c])MASK[I(x,y)]=edgeMask(x,y,CLASS[c])}
-function drawTerrain(x,y,t){
-  const i=I(x,y),c=TER[i],px=x*TS,py=y*TS;
-  if(BASEMAT[c]){art(variant(BASEMAT[c],x,y),px,py);return}
-  const set=KIT.edges[EDGE[c]],m=MASK[i],anim=ANIMIN[set.i],inner=m?set.a[4]:(variant(set.i,x,y)||set.a[4]);
-  // one of the 13 stored shapes
-  if(!anim&&STD[m]!==undefined){art(m?set.a[STD[m]]:inner,px,py);return}
-  const fill=anim?frame(anim,t):inner;
-  if(!m){art(fill,px,py);return}
-  // composed mask (narrow paths, several concave corners, water and lava shores):
-  // each 16 px quarter comes from the stored shape that matches its two sides,
-  // so every shore keeps the kit's edge art; open quarters show the (animated) inside
-  const A=set.a,h=TS/2,qd=(sx,sy,v,hz,cv,sv,hv,nv)=>artPart(v&&hz?cv:v?sv:hz?hv:m&nv?A[STD[nv]]:fill,px,py,sx,sy,h,h);
-  qd(0,0,m&1,m&4,A[0],A[1],A[3],16);   // north-west quarter
-  qd(h,0,m&1,m&8,A[2],A[1],A[5],32);   // north-east
-  qd(0,h,m&2,m&4,A[6],A[7],A[3],64);   // south-west
-  qd(h,h,m&2,m&8,A[8],A[7],A[5],128);  // south-east
-  if(anim)bank(px,py,m);
-}
-// 2.5D depth for sunken water and lava: the bank's shadow falls on the north and west sides,
-// a light rim catches the south and east; drawn inside the 8 px shore band
-function bank(px,py,m){
-  const B=8,x0=px+(m&4?B:0),x1=px+TS-(m&8?B:0),y0=py+(m&1?B:0),y1=py+TS-(m&2?B:0);
-  cx.fillStyle="rgba(16,8,28,.32)";
-  if(m&1)cx.fillRect(x0,y0,x1-x0,4);
-  if(m&4)cx.fillRect(x0,y0+(m&1?4:0),2,y1-y0-(m&1?4:0));
-  cx.fillStyle="rgba(255,255,240,.22)";
-  if(m&2)cx.fillRect(x0,y1-1,x1-x0,1);
-  if(m&8)cx.fillRect(x1-1,y0,1,y1-y0);
-}
+for(const m in GKIT.mats){const M=GKIT.mats[m];gload(M.base,1);(M.frames||[]).forEach(f=>gload(f,1));
+  for(const v of[M.soft,M.bank])if(v){gload(v[0]);gload(v[1])}}
+for(const s of GKIT.stickers)gload(s[0]);for(const k in GKIT.cliffs)gload(GKIT.cliffs[k]);gload(GKIT.falls);
+const gFrame=(m,t)=>{const M=GKIT.mats[m];return M.frames?M.frames[Math.floor(t*1000/M.ms)%M.frames.length]:M.base};
+const mod=(v,n)=>((v%n)+n)%n;
 
-/* ---------- Cliffs: plateau rims, two-row walls, stairs, waterfalls and lava falls ---------- */
-const CLIFF=new Array(W*H).fill(null); // asset id, "fall", "lavafall" or "skip"
-const COL=new Uint8Array(W*H);
-for(const[x0,y0,w,h,stairs,setId]of MAP.plateaus){
-  const S=KIT.cliffs[setId],x1=x0+w-1,y1=y0+h-1;
+/* ---------- Elevation: platforms, rims, cliff faces, stairs ---------- */
+// LV: height level per cell, -1 on stairs (they join the levels above and below). COL: blocked cells.
+const LV=new Int8Array(W*H),COL=new Uint8Array(W*H);
+const CLIFF=new Array(W*H).fill(null);   // [cliff set, tile index 0..15] or [set, 6, "post"] (rim cut open for stairs)
+const FALL=new Array(W*H).fill(null);    // "water" or "lava" falling over a cliff face
+const PLATS=MAP.elevations.platforms;
+for(const p of PLATS){const[x0,y0,w,h]=p.rect_tiles;for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++)if(IN(x,y))LV[I(x,y)]=p.level}
+for(const p of PLATS){
+  const[x0,y0,w,h]=p.rect_tiles,x1=x0+w-1,y1=y0+h-1,st=p.stairs_columns;
   for(let y=y0;y<=y1+2;y++)for(let x=x0;x<=x1;x++){
-    if(!IN(x,y))continue;const i=I(x,y),c=TER[i],st=stairs.includes(x);let id;
+    if(!IN(x,y))continue;const i=I(x,y),c=TER[i];
     if(y<=y1){
+      if(!(y===y0||y===y1||x===x0||x===x1))continue;
+      if(BLOCKT.has(c))continue;                          // a stream or lava flow runs over the rim
       const top=y===y0,bot=y===y1,l=x===x0,r=x===x1;
-      if(!(top||bot||l||r))continue;
-      if(BLOCKT.has(c))continue;                      // a stream or lava flow runs over the rim
-      id=top?(l?S[0]:r?S[2]:S[1]):bot?(l?S[5]:r?S[7]:S[6]):l?S[3]:S[4];
-      if(!(bot&&st))COL[i]=1;                         // rims block, except the top of the stairs
+      CLIFF[i]=[p.set,top?(l?0:r?2:1):bot?(l?5:r?7:6):l?3:4,bot&&st.includes(x)&&!l&&!r?"post":0];
     }else{
-      const up=y===y1+1;
-      if(c==="w"||c==="W")id="fall";
-      else if(c==="L")id=up?"lavafall":"skip";
-      else id=st?S[up?14:15]:up?(x===x0?S[8]:x===x1?S[10]:S[9]):(x===x0?S[11]:x===x1?S[13]:S[12]);
-      COL[i]=st?0:1;
+      const up=y===y1+1,s=st.includes(x);
+      CLIFF[i]=[p.set,s?(up?14:15):up?(x===x0?8:x===x1?10:9):(x===x0?11:x===x1?13:12)];
+      if(c==="w")FALL[i]="waterfall";else if(c==="L")FALL[i]="lava-fall";
+      if(s){LV[i]=-1;COL[i]=0}else COL[i]=1;
     }
-    CLIFF[i]=id;
   }
 }
-function drawCliff(x,y,t){
-  const id=CLIFF[I(x,y)];if(!id||id==="skip")return;
-  if(id==="fall")art(frame("waterfall",t),x*TS,y*TS);
-  else if(id==="lavafall")art(frame("lava-fall",t),x*TS,y*TS);
-  else art(id,x*TS,y*TS);
+// draw one dual-grid tile (between cells i-1..i, j-1..j) into g, at world (i*TS-16, j*TS-16) minus (ox, oy)
+let TMP=null;
+function dualTile(g,i,j,ox,oy){
+  const c=[rk(i-1,j-1),rk(i,j-1),rk(i-1,j),rk(i,j)],wx=i*TS-16,wy=j*TS-16,dx=wx-ox,dy=wy-oy;
+  const lo=Math.min(...c),sx=mod(wx,128),sy=mod(wy,128);
+  for(let R=Math.max(lo,ICE);R<ORD.length;R++){
+    if(!c.includes(R))continue;
+    const M=GKIT.mats[ORD[R]],idx=(c[0]>=R)|(c[1]>=R)<<1|(c[2]>=R)<<2|(c[3]>=R)<<3;
+    if(idx===15){g.drawImage(GIMG[M.base],sx,sy,TS,TS,dx,dy,TS,TS);continue}
+    const below=c.some(v=>v<R&&v<=ICE),v=(below?M.bank||M.soft:M.soft||M.bank),mx=(idx&3)*TS,my=(idx>>2)*TS;
+    if(!TMP){TMP=document.createElement("canvas");TMP.width=TMP.height=TS}
+    const t=TMP.getContext("2d");t.globalCompositeOperation="copy";t.drawImage(GIMG[v[0]],mx,my,TS,TS,0,0,TS,TS);
+    t.globalCompositeOperation="source-in";t.drawImage(GIMG[M.base],sx,sy,TS,TS,0,0,TS,TS);
+    g.drawImage(TMP,dx,dy);g.drawImage(GIMG[v[1]],mx,my,TS,TS,dx,dy,TS,TS);
+  }
+}
+// stickers: about one per 9 cells, only inside an even patch of one material, never on cliffs
+const STK=[];
+for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+  const i=I(x,y),m=MATC[TER[i]];if(CLIFF[i]||hs(x*7+3,y*13+1)>.11)continue;
+  let even=true;for(let j=-1;j<=1&&even;j++)for(let k=-1;k<=1;k++)if(TER[I(x+k,y+j)]!==TER[i]||CLIFF[I(x+k,y+j)]){even=false;break}
+  if(!even)continue;const ok=GKIT.stickers.filter(s=>s[3].includes(m));
+  if(ok.length)STK.push([x,y,ok[Math.floor(hs(x,y*3+5)*ok.length)]]);
+}
+// the static ground is rendered once per 16x16-tile chunk
+const CH=16,CHUNK={};
+function chunk(cx_,cy_){
+  const k=cx_+","+cy_;if(CHUNK[k])return CHUNK[k];if(gWait)return null;
+  const c=document.createElement("canvas");c.width=c.height=CH*TS;const g=c.getContext("2d"),ox=cx_*CH*TS,oy=cy_*CH*TS;
+  for(let j=cy_*CH;j<=cy_*CH+CH;j++)for(let i=cx_*CH;i<=cx_*CH+CH;i++)dualTile(g,i,j,ox,oy);
+  for(const[x,y,s]of STK)if(x>=cx_*CH-1&&x<=cx_*CH+CH&&y>=cy_*CH-1&&y<=cy_*CH+CH)g.drawImage(GIMG[s[0]],s[1]*TS,s[2]*TS,TS,TS,x*TS-ox,y*TS-oy,TS,TS);
+  for(let y=cy_*CH;y<cy_*CH+CH&&y<H;y++)for(let x=cx_*CH;x<cx_*CH+CH&&x<W;x++){
+    const cl=CLIFF[I(x,y)];if(!cl)continue;const im=GIMG[GKIT.cliffs[cl[0]]],sx=(cl[1]&3)*TS,sy=(cl[1]>>2)*TS,dx=x*TS-ox,dy=y*TS-oy;
+    if(cl[2]==="post"){g.drawImage(im,sx,sy,3,TS,dx,dy,3,TS);g.drawImage(im,sx+TS-3,sy,3,TS,dx+TS-3,dy,3,TS)}  // rim opened for the stairs
+    else g.drawImage(im,sx,sy,TS,TS,dx,dy,TS,TS);
+  }
+  return CHUNK[k]=c;
 }
 
 /* ---------- Objects ---------- */
-const FLAT=/bridge|rail-|stepping-stones|water-lily|roots/;
+const FLAT=/bridge|rail-|stepping-stones|water-lily|roots|-tiles-/;
 const ANIMOF={};for(const k in KIT.anim)ANIMOF[KIT.anim[k].f[0]]=k;
 const OBJS=MAP.objects.map(([id,x,y])=>{const a=KIT.a[id];return{id,x,y,tw:a[5],th:a[6],flat:FLAT.test(id),anim:ANIMOF[id]||null}});
 const FOOTS=o=>MAP.footprints[o.id]||KIT.a[o.id][7];
-for(const o of OBJS)for(const[dx,dy]of FOOTS(o))if(IN(o.x+dx,o.y+dy))COL[I(o.x+dx,o.y+dy)]=1;
+// trees, rocks, bushes and crystals block only at their trunk or base (a small box), not their whole tiles
+const SOFT=/oak|blossom-tree|dark-tree|pine|charred-tree|dead-tree|giant-mushroom|rock|bush|crystal|brambles|stump/;
+const HB={};   // cell index -> hit boxes [x0, y0, x1, y1] in world pixels
+for(const o of OBJS){
+  if(!FOOTS(o).length)continue;
+  if(SOFT.test(o.id)){const w=o.tw>1?14:20,cxp=o.x*TS+o.tw*TS/2,b=(o.y+o.th)*TS-2,r=[cxp-w/2,b-10,cxp+w/2,b];
+    const k=I(Math.floor(cxp/TS),Math.floor((b-1)/TS));(HB[k]=HB[k]||[]).push(r);continue}
+  for(const[dx,dy]of FOOTS(o))if(IN(o.x+dx,o.y+dy))COL[I(o.x+dx,o.y+dy)]=1;
+}
 // buckets by the row an object stands on, for culling and depth sorting
 const FLATROW=[],SORTROW=[];for(let y=0;y<=H;y++){FLATROW.push([]);SORTROW.push([])}
 for(const o of OBJS)(o.flat?FLATROW[o.y]:SORTROW[Math.min(H-1,o.y+o.th-1)]).push(o);
@@ -148,16 +162,32 @@ const SPAWN={x:MAP.spawn[0]*TS+16,y:MAP.spawn[1]*TS+24};
 const ARENA={x:MAP.arena[0]*TS+16,y:MAP.arena[1]*TS+16};
 const P={x:SPAWN.x,y:SPAWN.y,dir:0,mv:false,zone:-1};
 const solid=(x,y)=>!IN(x,y)||COL[I(x,y)]===1;
+// the player only walks between cells of its own height level; stairs (-1) join the levels
 function blocked(px,py){
-  for(const[dx,dy]of[[-5,-3],[5,-3],[-5,0],[5,0]])if(solid(Math.floor((px+dx)/TS),Math.floor((py+dy)/TS)))return true;
+  const here=LV[I(Math.floor(P.x/TS),Math.floor((P.y-1)/TS))];
+  for(const[dx,dy]of[[-5,-3],[5,-3],[-5,0],[5,0]]){const x=Math.floor((px+dx)/TS),y=Math.floor((py+dy)/TS);
+    if(solid(x,y))return true;const l=LV[I(x,y)];if(here>=0&&l>=0&&l!==here)return true}
+  const tx=Math.floor(px/TS),ty=Math.floor(py/TS);
+  for(let j=ty-1;j<=ty+1;j++)for(let i=tx-1;i<=tx+1;i++)for(const r of HB[I(i,j)]||[])
+    if(px+5>r[0]&&px-5<r[2]&&py>r[1]&&py-3<r[3])return true;
   return NPCS.some(n=>Math.hypot(px-n.px,py-n.py)<10);
 }
 
 /* ---------- Frame drawing, called by play.html ---------- */
 // ground layer: terrain, cliffs, flat decorations, then shadows, for the visible tiles x0..x1, y0..y1
 function drawGround(x0,y0,x1,y1,t){
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawTerrain(x,y,t);
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawCliff(x,y,t);
+  // live layer: chasm, lava and water fill every dual tile that has one of them in a corner
+  for(let j=y0;j<=y1+1;j++)for(let i=x0;i<=x1+1;i++){
+    const lo=Math.min(rk(i-1,j-1),rk(i,j-1),rk(i-1,j),rk(i,j));if(lo>LIQ)continue;
+    const im=GIMG[gFrame(ORD[lo],t)];if(im)cx.drawImage(im,mod(i*TS-16,128),mod(j*TS-16,128),TS,TS,i*TS-16,j*TS-16,TS,TS);
+  }
+  // static layer: ground, banks, stickers, rims, cliff faces and stairs
+  for(let cy_=Math.floor(y0/CH);cy_<=Math.floor((y1+1)/CH);cy_++)for(let cx_=Math.floor(x0/CH);cx_<=Math.floor((x1+1)/CH);cx_++){
+    const c=chunk(cx_,cy_);if(c)cx.drawImage(c,cx_*CH*TS,cy_*CH*TS);
+  }
+  // waterfalls and lava falls run down both rows of a cliff face, one shared frame
+  const fi=GIMG[GKIT.falls],f=Math.floor(t*1000/160)%4;
+  if(fi)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const k=FALL[I(x,y)];if(k)cx.drawImage(fi,f*TS,k==="lava-fall"?TS:0,TS,TS,x*TS,y*TS,TS,TS)}
   for(let y=Math.max(0,y0-1);y<=y1;y++)for(const o of FLATROW[y])drawObject(o,t);
   for(let y=y0;y<=Math.min(H-1,y1+1);y++)for(const o of SORTROW[y])if(o.x+o.tw>=x0&&o.x<=x1+1)drawShadow(o);
 }
@@ -173,14 +203,14 @@ function worldEnts(x0,y0,x1,y1,t,out){
 }
 
 /* ---------- Minimap ---------- */
-const MMC={g:"#5d9a3c",f:"#3f6b2e",s:"#e9e4ef",a:"#4d3a4a",x:"#8e5a52",m:"#7fb04a",o:"#4f7a30",b:"#3a2f3c",d:"#6a4246",z:"#c9b08c",h:"#d9b24a",l:"#7a4e2e",n:"#6a5560",
-  c:"#b9a090",p:"#c98a4a",q:"#b88048",S:"#c99a8a",A:"#a07a6a",X:"#c08878",I:"#7fd6d0",w:"#2a6f9a",W:"#2a6f9a",L:"#ff6a1a",R:"#241a3a",V:"#3a2266"};
+const MMC={g:"#5e7f48",m:"#6f8a4c",f:"#4d6a3e",s:"#c9d6db",I:"#9cc4cf",r:"#6e5060",a:"#7a6470",x:"#c09a62",d:"#9a7458",z:"#8a7c84",c:"#7c6e78",
+  p:"#b07c56",S:"#a8a4a8",A:"#9a7058",X:"#b08a5e",w:"#2f6a80",L:"#ff6a1a",V:"#241a2e"};
 let MINI=null;
 function worldMinimap(){
   if(MINI)return MINI;
   const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=I(x,y),cl=CLIFF[i];
-    g.fillStyle=cl&&cl!=="fall"&&cl!=="lavafall"&&cl!=="skip"?"#2a1e3a":COL[i]&&!BLOCKT.has(TER[i])?"#1f3322":MMC[TER[i]];g.fillRect(x,y,1,1)}
+    g.fillStyle=cl&&cl[1]>=8&&!FALL[i]?"#2a1e3a":COL[i]&&!BLOCKT.has(TER[i])?"#1f3322":MMC[TER[i]];g.fillRect(x,y,1,1)}
   g.fillStyle="#ffd24a";for(const p of POIS)g.fillRect(p.px/TS|0,p.py/TS|0,1,1);
   return MINI=c;
 }
