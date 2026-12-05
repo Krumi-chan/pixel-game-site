@@ -163,7 +163,7 @@ const BCFG = {
     }
   },
   dragon: {
-    scale: .75, r: 54, h: 150, wcol: "rgba(255,170,110,.9)", hw: 38, hh: 14, spd: 78, keep: 170, rest: 1.1, chain: [2, 2, 3], phases: [.66, .33], pace: 1.2,
+    scale: .75, r: 54, h: 150, wcol: "rgba(255,170,110,.9)", hw: 38, hh: 14, spd: 78, keep: 170, rest: 1.0, chain: [2, 3, 3], phases: [.66, .33], pace: 1.2,
     ms: { dormant: 650, idle: 200, move: 140 },
     atk: {
       claw: { t: [.3, .3, .1, .12, .8], rng: [0, 170], cd: 2, w: 3, hit: { r: 64, dmg: 1.1 }, strike: (b, a) => { fxFront(b, a, "fx-smear"); snd("swing-heavy", { rate: .7 }) } },
@@ -179,7 +179,7 @@ const BCFG = {
     onPhase: (b, n) => { if (n === 3) for (let i = 0; i < 4; i++) { const q = i * 1.57 + .4; bpool(b, b.hx + Math.cos(q) * 200, b.hy + Math.sin(q) * 130, "fx-meteor-hit", 56, 30, b.atk * .4, { fill: "rgba(255,110,50,.4)", cols: ["#ffb86a", "#ff7a3a"], bfx: null }) } }
   },
   boar: {
-    scale: .625, r: 50, h: 100, wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, keep: 120, rest: 1.0, chain: [2, 3, 3], phases: [.66, .33], pace: 1.3,
+    scale: .625, r: 50, h: 100, wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, keep: 120, rest: 1.0, chain: [2, 3, 3], phases: [.66, .33], pace: 1.4,
     ms: { dormant: 650, idle: 200, move: 110 },
     atk: {
       gore: { t: [.25, .25, .1, .12, .7], rng: [0, 150], cd: 2, w: 3, hit: { r: 60, dmg: 1.1 }, strike: (b, a) => { fxFront(b, a, "fx-smear", { ms: 45 }); snd("swing-heavy", { rate: .9 }) } },
@@ -203,7 +203,7 @@ const BCFG = {
     }
   },
   scarab: {
-    scale: .6875, r: 50, h: 120, wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, keep: 140, rest: 1.0, chain: [2, 3, 3], phases: [.66, .33], pace: 1.35,
+    scale: .6875, r: 50, h: 120, wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, keep: 140, rest: 1.0, chain: [2, 2, 3], phases: [.66, .33], pace: 1.35,
     ms: { dormant: 700, idle: 190, move: 120 },
     atk: {
       thrust: { t: [.3, .25, .1, .12, .8], rng: [0, 160], cd: 2, w: 3, hit: { r: 58, dmg: 1.1 }, strike: (b, a) => { fxFront(b, a, "fx-smear", { ms: 50 }); snd("swing-heavy", { rate: 1.1 }) } },
