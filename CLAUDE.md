@@ -14,6 +14,7 @@ Shared by two people, each using their own Claude on their own device. Both Clau
   - `js/audio.js`: music and sound effects (`assets/audio/`, all CC0, see `assets/audio/CREDITS.md`).
 - The map is 16 painted sections in `assets/map/` (8192 x 8192 px, 256 x 256 tiles of 32 px). Collision is the generated grid in `world/terrain.js`. How it is built and edited: `WORLD.md`.
 - Sprites live in `assets/sprites/` with `sprites.json`. They are drawn in code by `tools/sprites/` with the Codixel skill.
+- The player hero is a sprite atlas (`assets/sprites/hero.png` + `hero.json`) built from the painted sheet `assets/hero-raw/hero-all.webp` by `tools/hero/build.js`. The hero look is fixed (no hair or outfit choice). NPCs are still drawn in code by `drawChar`.
 - Ideas for what to add next: `SUGGESTIONS.md`.
 - Landing colors live in the `:root` variables in `style.css` and match the game. Reuse them; don't add new hex colors in other places.
 
