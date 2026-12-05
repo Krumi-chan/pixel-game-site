@@ -1,14 +1,15 @@
-"""Build the game's map data from the map handoff package.
+"""Build the game's map data from the Eternal-Realms-8192-World package.
 
-Usage: python3 tools/terrain/build.py <claude-map-handoff folder> [--debug]
+Usage: python3 tools/terrain/build.py <Eternal-Realms-8192-World folder> [--debug]
 
-Reads the handoff's map.png, surfaces.bin (traced L0/L1/L2 floors and ramps) and map.json.
+Reads the package's reference/source-map.png (the 1254 px source art), data/gameplay/surfaces.bin
+(traced L0/L1/L2 floors and ramps, source pixels) and data/gameplay/map.json.
 The traced surfaces are corrected against the artwork, never the other way round:
   - painted water, lava and cliff faces become blocked (255),
   - painted floor the tracing left blocked gets the level of the nearest traced floor,
   - two biomes never touch: where they would, the pixels become blocked,
   - the four bridges and the eight ramps stay as traced; the plaza is its paving, walled except at the bridges.
-Writes assets/map/map.png, assets/map/liquid.png, world/surfaces.js and world/terrain.js.
+Writes the 64 sections assets/map/R1C1..R8C8.png (copied unchanged from tiles-1024/), assets/map/liquid.png, world/surfaces.js and world/terrain.js.
 Run it from the repo root. Needs numpy and Pillow.
 """
 import sys, json, shutil
@@ -20,10 +21,10 @@ from PIL import Image, ImageDraw
 H = Path(sys.argv[1]).expanduser()
 OUT = Path(__file__).resolve().parents[2]
 W = 1254
-meta = json.loads((H / 'data/map.json').read_text())
-art = Image.open(H / 'assets/map.png').convert('RGB')
+meta = json.loads((H / 'data/gameplay/map.json').read_text())
+art = Image.open(H / 'reference/source-map.png').convert('RGB')
 im = np.asarray(art).astype(np.float32)
-z0 = np.frombuffer((H / 'data/surfaces.bin').read_bytes(), np.uint8).reshape(W, W)
+z0 = np.frombuffer((H / 'data/gameplay/surfaces.bin').read_bytes(), np.uint8).reshape(W, W)
 corr = json.loads((Path(__file__).parent / 'corrections.json').read_text())
 
 def poly(points, grow=0):
@@ -178,7 +179,7 @@ for f in corr['level']:                                     # hand fixes for lev
 
 # ---- 5. Outputs ----
 (OUT / 'assets/map').mkdir(parents=True, exist_ok=True)
-shutil.copy2(H / 'assets/map.png', OUT / 'assets/map/map.png')
+for t in H.glob('tiles-1024/R[1-8]C[1-8].png'): shutil.copy2(t, OUT / 'assets/map' / t.name)
 liq = np.zeros((W, W, 3), np.uint8)
 liq[..., 2] = np.where(water & ~hub, 255, 0); liq[..., 0] = np.where(lava & ~hub, 255, 0)
 Image.fromarray(liq).save(OUT / 'assets/map/liquid.png', optimize=True)

@@ -97,9 +97,9 @@ for (let y = 1; y < 255; y++) for (let x = 1; x < 255; x++) {
   else if (c === "L" && (x * 7 + y * 13) % 9 === 0) LAVA_EDGE.push([x, y]);
 }
 
-/* ---------- Map image: the original 1254 px painting, drawn KS times larger without smoothing ---------- */
-const MAPIMG = new Image(), LOAD = { n: 0, total: 2 };
-MAPIMG.onload = () => LOAD.n++; MAPIMG.src = "assets/map/map.png";
+/* ---------- Map image: 8 x 8 sections R1C1..R8C8, each 1024 px drawn 1:1 at x = (col-1)*1024, y = (row-1)*1024, no smoothing ---------- */
+const MAPT = [], LOAD = { n: 0, total: 65 };
+for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const im = new Image(); im.onload = () => LOAD.n++; im.src = `assets/map/R${r + 1}C${c + 1}.png`; MAPT.push(im) }
 const LQ = { water: null, lava: null };
 {
   const im = new Image();
@@ -113,9 +113,9 @@ const LQ = { water: null, lava: null };
   im.src = "assets/map/liquid.png";
 }
 function drawMap(cx0, cy0, vw, vh) {
-  if (!MAPIMG.complete) return;
-  const x0 = Math.max(0, cx0), y0 = Math.max(0, cy0), x1 = Math.min(MW, cx0 + vw), y1 = Math.min(MH, cy0 + vh);
-  if (x1 > x0 && y1 > y0) cx.drawImage(MAPIMG, x0 / KS, y0 / KS, (x1 - x0) / KS, (y1 - y0) / KS, x0, y0, x1 - x0, y1 - y0);
+  cx.imageSmoothingEnabled = false;
+  const c0 = Math.max(0, Math.floor(cx0 / 1024)), c1 = Math.min(7, Math.floor((cx0 + vw) / 1024)), r0 = Math.max(0, Math.floor(cy0 / 1024)), r1 = Math.min(7, Math.floor((cy0 + vh) / 1024));
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const im = MAPT[r * 8 + c]; if (im.complete && im.naturalWidth) cx.drawImage(im, c * 1024, r * 1024) }
 }
 
 /* ---------- Animated water, lava, falls ---------- */

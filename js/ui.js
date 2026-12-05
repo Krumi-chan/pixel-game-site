@@ -160,7 +160,7 @@ function ambient(dt, vx, vy, vw, vh) {
 
 /* ---------- HUD (drawn on the canvas in screen pixels) ---------- */
 let MINI = null;
-function buildMini() { if (MINI || !MAPIMG.complete) return; MINI = document.createElement("canvas"); MINI.width = MINI.height = 512; const g = MINI.getContext("2d"); g.imageSmoothingEnabled = true; g.drawImage(MAPIMG, 0, 0, 512, 512) }
+function buildMini() { if (MINI || MAPT.some(im => !im.complete)) return; MINI = document.createElement("canvas"); MINI.width = MINI.height = 512; const g = MINI.getContext("2d"); g.imageSmoothingEnabled = true; MAPT.forEach((im, i) => g.drawImage(im, (i % 8) * 64, (i / 8 | 0) * 64, 64, 64)) }
 function rr(x, y, w, h, r, fill, stroke, lw) { cx.beginPath(); cx.roundRect(x, y, w, h, r); if (fill) { cx.fillStyle = fill; cx.fill() } if (stroke) { cx.lineWidth = lw || 3; cx.strokeStyle = stroke; cx.stroke() } }
 function txt(s, x, y, size, col, al, stroke) { cx.font = `bold ${size}px "Pixelify Sans",monospace`; cx.textAlign = al || "left"; if (stroke !== false) { cx.lineWidth = Math.max(3, size / 5); cx.strokeStyle = "#1a1230"; cx.strokeText(s, x, y) } cx.fillStyle = col; cx.fillText(s, x, y) }
 function bar(x, y, w, h, k, col, ghost) { rr(x, y, w, h, 4, "#1a1230cc", "#1a1230", 2); if (ghost !== undefined && ghost > k) { cx.fillStyle = "#fff6"; cx.fillRect(x + 2, y + 2, (w - 4) * ghost, h - 4) } cx.fillStyle = col; cx.fillRect(x + 2, y + 2, (w - 4) * clamp(k, 0, 1), h - 4); cx.fillStyle = "#ffffff30"; cx.fillRect(x + 2, y + 2, (w - 4) * clamp(k, 0, 1), (h - 4) / 3) }
