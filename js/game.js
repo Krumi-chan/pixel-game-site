@@ -25,6 +25,13 @@ const WPN = {
 // Melee timing shared by all melee weapons: lock is the lockout added by a too-early press, grace the time after
 // recovery in which a press still chains the combo.
 const MEL = { lock: .15, grace: .1 };
+// Hold to charge (melee): charging shows after start s of holding; half and full are the hold times for each level.
+// mult is the damage of the charged slash against a tapped first hit; counter/heal are the charged parry's damage
+// and the Paladin's heal (share of max HP) for each level.
+const CHG = { start: .2, half: .6, full: 1.2, mult: [1, 1.8, 3], wind: .07, rng: 1.15, arc: 1.4, kb: [0, 170, 240], stop: [0, .1, .15], counter: [0, 2.2, 3.5], heal: [0, .06, .12] };
+// Effects from js/fx.js (weapon-fx) when it is loaded; drawCharge keeps its own glow when it is not.
+const fxOn = () => typeof (window.FX || FX).play === "function";
+const fxPlay = (n, x, y, o) => { if (fxOn()) (window.FX || FX).play(n, x, y, o) };
 const xpNeed = l => Math.round(40 * l ** 1.55);
 const me = { name: "Hero", ci: 0, lvl: 1, xp: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 };
 // Levelling works like Blox Fruits: each level gives a small base boost plus 3 stat points to spend.
@@ -43,7 +50,7 @@ function stats() {
     spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1) * (1 + agi), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
   };
 }
-const P = { x: 4096, y: 4128, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, windT: 0, queued: 0, mash: 0, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
+const P = { x: 4096, y: 4128, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, windT: 0, queued: 0, mash: 0, held: 0, chg: 0, chgT: 0, chgOn: false, rel: 0, swingLv: 0, chgLv: 0, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
 const PROJ = [], HAZ = [], LOOT = [], GHOST = [];
 
 /* ---------- Damage ---------- */
@@ -75,9 +82,23 @@ function doParry(src, perfect) {
   sparks(x, y, perfect ? 26 : 16, ["#ffffff", "#ffe9a8", "#ffd86b"], 520); glow(x, y, perfect ? 120 : 80, "rgba(255,240,190,.9)", .3);
   for (let i = 0; i < 4; i++) part({ x, y, life: .25, size: 3, col: "#ffffff", kind: "spark", vx: Math.cos(i * 1.57 + .78) * 900, vy: Math.sin(i * 1.57 + .78) * 900, drag: 12, add: 1 });
   popText(x, y - 30, perfect ? "PERFECT PARRY!" : "PARRY!", "#ffe27a", true); snd("parry", { vol: 1.2 });
+  const lv = P.chg; if (lv) { P.chg = 0; P.rel = 0; P.chgT = 0 } // a stored charge is spent on the counter
   if (src && src.onParry) src.onParry(perfect);
-  if (perfect && me.ci === 0 && src && src.hp > 0 && !src.dead) riposte(src); // Swordsman: Riposte
-  if (perfect && me.ci === 5) { const h = Math.round(stats().mhp * .08); me.hp = Math.min(stats().mhp, me.hp + h); popText(P.x, P.y - 80, "+" + h, "#7dffb0", true) }
+  if (lv && src && src.hp > 0 && !src.dead) chargedCounter(src, lv, perfect);
+  else if (perfect && me.ci === 0 && src && src.hp > 0 && !src.dead) riposte(src); // Swordsman: Riposte
+  const heal = (perfect && me.ci === 5 ? .08 : 0) + (me.ci === 5 ? CHG.heal[lv] : 0); // Paladin: parries heal, charged ones more
+  if (heal) { const h = Math.round(stats().mhp * heal); me.hp = Math.min(stats().mhp, me.hp + h); popText(P.x, P.y - 80, "+" + h, "#7dffb0", true) }
+  return lv;
+}
+// Charged parry: dash to the attacker and cut with the stored charge; the attacker staggers longer. A Swordsman's perfect one is a charged Riposte and cuts deeper.
+function chargedCounter(e, lv, perfect) {
+  const a = Math.atan2(e.y - P.y, e.x - P.x), d = Math.max(0, dist(P.x, P.y, e.x, e.y) - (e.r || 16) - 24), col = CLS[me.ci].ac;
+  for (let i = 0; i < 5; i++) GHOST.push({ x: P.x + Math.cos(a) * d * i / 5, y: P.y + Math.sin(a) * d * i / 5, z: P.z, dir: P.dir, f: P.lastF, t: .25 });
+  moveEnt(P, Math.cos(a) * d, Math.sin(a) * d); P.aim = a; P.swingAt = T;
+  e.stagger = Math.max(e.stagger || 0, 1.6 + .6 * lv); if (!e.boss) { e.st = "rec"; e.t = e.stagger }
+  snd("charged-slash"); snd("swing-heavy", { rate: .8 });
+  setTimeout(() => { if (e.dead) return; const y = e.y - (e.h || 40) / 2; slashFx(e.x, y, a, 100, 3.8, "#ffffff", .35, 20); slashFx(e.x, y, a + 1.2, 90, 3, col, .35, 14); ring(e.x, y, 6, 90 + 30 * lv, "#ffe27a", .35, 5); fxPlay("charge-full", e.x, y, { ang: a, flip: Math.cos(a) < 0, scale: 1 });
+    dealDmg(e, CHG.counter[lv] * (perfect ? me.ci === 0 ? 1.8 : 1.3 : 1), { kb: 200, ang: a, stop: .14, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, lv > 1 ? "CHARGED COUNTER!" : "COUNTER!", "#ffe27a", true) }, 60);
 }
 function riposte(e) {
   const a = Math.atan2(e.y - P.y, e.x - P.x), d = Math.max(0, dist(P.x, P.y, e.x, e.y) - (e.r || 16) - 24);
@@ -87,7 +108,7 @@ function riposte(e) {
 }
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; return d };
 function playerDie() {
-  P.dead = true; P.deadAt = T; me.hp = 0; snd("player-death"); slowmo(1, .25); flash(.6, "#000"); burst(P.x, P.y - 30, 40, ["#ffffff", "#4a7fd0", "#c58bff"], 260, 1.2, 6);
+  P.dead = true; P.deadAt = T; me.hp = 0; P.held = P.chg = P.chgT = P.rel = 0; P.chgOn = false; snd("player-death"); slowmo(1, .25); flash(.6, "#000"); burst(P.x, P.y - 30, 40, ["#ffffff", "#4a7fd0", "#c58bff"], 260, 1.2, 6);
   setTimeout(() => { if (window.UI) UI.death() }, 1300);
 }
 function respawn() {
@@ -151,7 +172,7 @@ function updPlayer(dt) {
   const il = Math.hypot(ix, iy); if (il > 1) { ix /= il; iy /= il }
   const was = P.mv; P.mv = il > .1; if (was && !P.mv && P.z === 0) P.stopAt = T;
   if (P.mv && !MOUSE.used) P.aim = Math.atan2(iy, ix);
-  const slow = (P.fireCh >= 0 || P.bowCh >= 0 ? .55 : 1) * (P.atkT > 0 ? .45 : 1) * (P.breath > 0 ? .5 : 1);
+  const slow = (P.fireCh >= 0 || P.bowCh >= 0 ? .55 : 1) * (P.atkT > 0 ? .45 : 1) * (P.breath > 0 ? .5 : 1) * (P.chgOn ? .5 : 1);
   const sp = 175 * st.spd * slow, k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * dt);
   if (P.dash > 0) { const u = 1 - P.dash / .15; const s = 900 * (1 - u * u * .7); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; if (Math.random() < .9) GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, f: P.lastF, t: .22 }) }
   else if (P.hop) { P.vx *= .98; P.vy = Math.max(P.vy, 160) }
@@ -230,42 +251,68 @@ const dustCols = () => ({ s: ["#ffffff", "#dfefff"], d: ["#f1d3a0", "#d9b07a"], 
 function footDust() { part({ x: P.x + rand(-6, 6), y: P.y, vx: rand(-15, 15), vy: rand(-25, -5), life: .35, size: 4, col: pick(dustCols()) }); snd("footstep", { vol: .25 }) }
 
 // Melee input: a press swings, chains in the combo window, or is dropped with a lockout when too early.
+// Holding the button charges; the level reached stays stored through rolls and hits until it is released or spent.
 function meleeInput(dt, st, wp) {
-  const press = P.buf.atk; delete P.buf.atk; // melee never buffers: a press counts only at the moment it lands
+  const press = P.buf.atk, down = act("attack") || MOUSE.l; delete P.buf.atk; // melee never buffers: a press counts only at the moment it lands
   if (press && !P.cuts) {
     if (P.z > 0) { if (P.atkCd <= 0 && P.dash <= 0) { P.plunge = true; P.vz = Math.min(P.vz, -500) } }
-    else if (P.atkCd <= 0 && P.windT <= 0 && P.dash <= 0) startSwing(wp, P.comboT > 0 && !P.mash);
-    else if (P.atkCd <= wp.win && !P.mash) P.queued = 1; // timed press: the next combo hit starts as recovery ends
-    else if (!P.queued && !P.mash) { P.mash = 1; P.atkCd += MEL.lock } // too early: dropped, short lockout, combo broken
+    else {
+      P.held = 1; P.chgT = 0;
+      if (P.atkCd <= 0 && P.windT <= 0 && P.dash <= 0) startSwing(wp, P.comboT > 0 && !P.mash);
+      else if (P.atkCd <= wp.win && !P.mash) P.queued = 1; // timed press: the next combo hit starts as recovery ends
+      else if (!P.queued && !P.mash) { P.mash = 1; P.atkCd += MEL.lock } // too early: dropped, short lockout, combo broken
+    }
   }
+  if (P.held) {
+    if (!down) { P.held = 0; P.chgOn = false; P.chgT = 0; if (P.chg) P.rel = 1 } // released mid-roll: fires when the roll ends
+    else {
+      if (P.dash <= 0) P.chgT += dt; // charging pauses during a roll; the stored level stays
+      if (!P.chgOn && P.chgT >= CHG.start) { P.chgOn = true; P.fxT = 0; snd("sword-charge", { vol: .7 }) }
+      const lv = P.chgT >= CHG.full ? 2 : P.chgT >= CHG.half ? 1 : 0;
+      if (lv > P.chg) chargeUp(lv);
+    }
+  }
+  if ((P.chgOn || P.chg) && (P.fxT = (P.fxT || 0) - dt) <= 0) { P.fxT = .4; fxPlay("charge-loop", P.handX ?? P.x, P.handY ?? P.y - 28, { ang: P.aim, flip: Math.cos(P.aim) < 0, scale: P.chg > 1 ? 1.3 : 1 }) }
+  if (P.rel && P.dash <= 0 && P.atkCd <= 0 && P.windT <= 0 && !P.cuts) chargedRelease(wp);
   if (P.queued && P.atkCd <= 0 && P.windT <= 0 && P.dash <= 0 && !P.cuts) { P.queued = 0; startSwing(wp, true) }
   if (P.windT > 0 && (P.windT -= dt) <= 0) meleeSwing(st, wp);
 }
+function chargeUp(lv) {
+  P.chg = lv; const x = P.handX ?? P.x, y = P.handY ?? P.y - 28;
+  if (lv > 1) { snd("sword-charged"); flash(.18, "#fff6d8"); ring(x, y, 4, 46, "#ffffff", .3, 4); sparks(x, y, 14, ["#ffffff", "#ffe9a8", CLS[me.ci].ac], 320); fxPlay("charge-full", x, y, { ang: P.aim, flip: Math.cos(P.aim) < 0, scale: 1 }) }
+  else { snd("sword-charge", { rate: 1.25, vol: .7 }); ring(x, y, 4, 30, "#ffe9a8", .25, 3) }
+}
+// Charged slash: the stored level becomes a wide, heavy finisher.
+function chargedRelease(wp) {
+  P.swingLv = P.chg; P.rel = 0; P.chg = 0; P.queued = 0; P.mash = 0; P.combo = 2; P.comboT = 0;
+  P.windT = CHG.wind; P.atkCd = CHG.wind + wp.rec[2];
+}
 // Commits to a swing: wind-up, then the hit, then recovery with no new swing.
 function startSwing(wp, chain) {
-  P.combo = chain ? (P.combo + 1) % 3 : 0; P.mash = 0; P.queued = 0;
+  P.combo = chain ? (P.combo + 1) % 3 : 0; P.mash = 0; P.queued = 0; P.swingLv = 0;
   P.windT = wp.wind; P.atkCd = wp.wind + wp.rec[P.combo]; P.comboT = P.atkCd + MEL.grace;
 }
 function meleeSwing(st, wp) {
-  const fin = P.combo === 2, dashStrike = P.dashEnd > 0;
-  P.atkT = .16; P.swingAt = T; P.hitSet = new Set(); P.swingM = wp.m[P.combo] * (dashStrike ? 1.3 : 1); P.fin = fin;
+  const lv = P.swingLv || 0, fin = P.combo === 2, dashStrike = P.dashEnd > 0;
+  P.atkT = .16; P.swingAt = T; P.hitSet = new Set(); P.swingM = (lv ? wp.m[0] * CHG.mult[lv] : wp.m[P.combo]) * (dashStrike ? 1.3 : 1); P.fin = fin; P.chgLv = lv; P.swingLv = 0;
   P.aim = assist(P.aim, wp.rng + 60, .5);
-  const lunge = fin ? 34 : 18; moveEnt(P, Math.cos(P.aim) * lunge, Math.sin(P.aim) * lunge, P.z > 0, 0);
+  const lunge = lv ? 20 + 8 * lv : fin ? 34 : 18; moveEnt(P, Math.cos(P.aim) * lunge, Math.sin(P.aim) * lunge, P.z > 0, 0);
   const cx0 = P.x, cy0 = P.y - 26, side = P.combo === 1 ? -1 : 1, col = CLS[me.ci].ac;
   slashFx(cx0, cy0, P.aim + side * .1, wp.rng, wp.arc * (fin ? 1.25 : 1), col, fin ? .28 : .2, fin ? 16 : 11);
   if (fin) slashFx(cx0, cy0, P.aim, wp.rng * .7, wp.arc, "rgba(255,255,255,.8)", .2, 6);
   for (let i = 0; i < 5; i++) { const a = P.aim + rand(-wp.arc / 2, wp.arc / 2); part({ x: cx0 + Math.cos(a) * wp.rng * .8, y: cy0 + Math.sin(a) * wp.rng * .8, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: .25, size: 3, col: "#ffffff", add: 1 }) }
-  snd(fin ? "swing-heavy" : "swing", { rate: 1 + P.combo * .08 }); shake(fin ? .08 : .03);
+  if (lv) { slashFx(cx0, cy0, P.aim, wp.rng * CHG.rng, wp.arc * CHG.arc, "#ffffff", .3, 10 + 6 * lv); ring(cx0, cy0, 6, wp.rng * CHG.rng, col, .25, 4); shake(.12 * lv); snd("charged-slash"); snd("swing-heavy", { rate: .8 }) }
+  else { snd(fin ? "swing-heavy" : "swing", { rate: 1 + P.combo * .08 }); shake(fin ? .08 : .03) }
 }
 function meleeHits(st, wp) {
   if (!P.hitSet) return;
-  const fin = P.fin, rng = wp.rng * (fin ? 1.15 : 1), arc = wp.arc * (fin ? 1.25 : 1);
+  const fin = P.fin, lv = P.chgLv, rng = wp.rng * (fin ? 1.15 : 1) * (lv ? CHG.rng : 1), arc = wp.arc * (fin ? 1.25 : 1) * (lv ? CHG.arc : 1);
   for (const e of allFoes()) {
     if (e.dead || P.hitSet.has(e)) continue;
     const ex = e.x, ey = e.y - (e.h || 40) / 2, d = dist(P.x, P.y - 26, ex, ey);
     if (d > rng + (e.r || 16)) continue;
     if (Math.abs(angDiff(Math.atan2(ey - (P.y - 26), ex - P.x), P.aim)) > arc / 2 + (e.r || 16) / Math.max(d, 1)) continue;
-    P.hitSet.add(e); dealDmg(e, P.swingM, { kb: fin ? 110 : 45, ang: P.aim, stop: fin ? .09 : .045 });
+    P.hitSet.add(e); dealDmg(e, P.swingM, { kb: lv ? CHG.kb[lv] : fin ? 110 : 45, ang: P.aim, stop: lv ? CHG.stop[lv] : fin ? .09 : .045 });
   }
   // The slash itself deflects enemy projectiles it touches.
   for (const p of PROJ) {
@@ -279,7 +326,7 @@ function reflectProj(p, perfect) {
   const tgt = p.from && !p.from.dead ? p.from : null, sp = Math.hypot(p.vx, p.vy) * 1.6 + 120;
   const a = tgt ? Math.atan2(tgt.y - (tgt.h || 40) / 2 - p.y, tgt.x - p.x) : Math.atan2(-p.vy, -p.vx);
   p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.mine = true; p.mult = (p.dmgMult || 1) * (perfect ? 4 : 2.5); p.life = 2.5; p.tint = "#ffe27a"; p.hits = new Set();
-  doParry({ x: p.x, y: p.y + 28 }, perfect);
+  const lv = doParry({ x: p.x, y: p.y + 28 }, perfect); if (lv) { p.mult *= 1 + .6 * lv; p.tint = "#ffffff" } // a charged parry sends it back harder
 }
 
 /* ---------- Ranged attacks ---------- */
@@ -611,7 +658,7 @@ function heroFrame() {
   if (P.windT > 0) return f("charge", d, 0, 1); // melee wind-up
   if (age("swingAt") < .22) return f("attack", d, heroProg(heroAnim("attack", d).a, age("swingAt") / .22));
   if (P.breath > 0) return f("cast", d, 2);
-  if (P.fireCh >= 0 || P.bowCh >= 0) return f("charge", d, Math.floor(T * 6) % 2, 1);
+  if (P.fireCh >= 0 || P.bowCh >= 0 || P.chgOn) return f("charge", d, Math.floor(T * 6) % 2, 1);
   if (age("relAt") < .15) return f("charge", d, 2, 1);
   if (age("castAt") < .3) return f("cast", d, heroProg("cast-right", age("castAt") / .3), 1);
   if (P.counter > 1) return f("guard", d, 2, 1);
@@ -634,6 +681,20 @@ function drawHero(g, x, y, s, fr, w, ac, o = {}) {
   g.restore();
   return [x + h[0] * s * fl, y + h[1] * s];
 }
+// Charge indicator: a glow at the hand (unless js/fx.js draws the charge) and two pips under the hero.
+function drawCharge() {
+  const lv = P.chg, hx = P.handX, hy = P.handY;
+  if (!fxOn() && hx !== undefined) {
+    const r = 8 + 7 * lv + Math.sin(T * (lv > 1 ? 26 : 12)) * 2, g = cx.createRadialGradient(hx, hy, 0, hx, hy, r);
+    g.addColorStop(0, lv > 1 ? "rgba(255,255,255,.95)" : "rgba(255,240,200,.8)"); g.addColorStop(.5, lv ? CLS[me.ci].ac + "aa" : CLS[me.ci].ac + "55"); g.addColorStop(1, "rgba(0,0,0,0)");
+    cx.globalCompositeOperation = "lighter"; cx.fillStyle = g; cx.fillRect(hx - r, hy - r, r * 2, r * 2); cx.globalCompositeOperation = "source-over";
+  }
+  const k = P.held ? clamp((P.chgT - (lv ? CHG.half : 0)) / (CHG.half), 0, 1) : 0, x = Math.round(P.x) - 9, y = Math.round(P.y) + 8;
+  for (let i = 0; i < 2; i++) {
+    cx.fillStyle = "#1a1230"; cx.fillRect(x + i * 10, y, 8, 5); cx.fillStyle = "rgba(255,255,255,.25)"; cx.fillRect(x + 1 + i * 10, y + 1, 6, 3);
+    cx.fillStyle = lv > 1 ? "#ffffff" : "#ffe27a"; const fw = i < lv ? 6 : i === lv ? Math.floor(6 * k) : 0; if (fw) cx.fillRect(x + 1 + i * 10, y + 1, fw, 3);
+  }
+}
 function drawPlayer() {
   if (!HERO.im) return;
   const w = CLS[me.ci].w, fr = heroFrame();
@@ -649,6 +710,7 @@ function drawPlayer() {
   if (P.dead) return;
   [P.handX, P.handY] = hand;
   if (swing) drawSwing(w);
+  if (P.chg || P.chgOn) drawCharge();
   if (P.parryT > 0) { cx.strokeStyle = "rgba(255,246,216,.9)"; cx.lineWidth = 3; cx.beginPath(); cx.arc(P.x, P.y - 28 - P.z, 26, 0, 6.283); cx.stroke() }
   if (P.fireCh >= 0) { const r = 6 + P.fireCh * 10, hx = P.x + Math.cos(P.aim) * 24, hy = P.y - 30 - P.z + Math.sin(P.aim) * 24; glow(hx, hy, r * 3, "rgba(255,170,80,.5)", .03); cx.fillStyle = "#ff8a3a"; cx.fillRect(hx - r, hy - r, r * 2, r * 2); cx.fillStyle = "#fff2c0"; cx.fillRect(hx - r / 2, hy - r / 2, r, r) }
   if (P.bowCh >= 0) { const k = Math.min(1, P.bowCh / .9); cx.strokeStyle = k >= 1 ? "#e9ffcf" : "rgba(255,255,255,.5)"; cx.lineWidth = 2; cx.beginPath(); cx.arc(P.x, P.y - 28, 30, P.aim - .3 * (1 - k) - .1, P.aim + .3 * (1 - k) + .1); cx.stroke() }
