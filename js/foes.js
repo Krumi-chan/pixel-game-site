@@ -55,17 +55,23 @@ function killFoe(e) {
   e.dead = true; e.st = "dead"; e.deadT = .45; me.kills++;
   if (me.ci === 4) { const h = Math.round(stats().mhp * .06); me.hp = Math.min(stats().mhp, me.hp + h); popText(P.x, P.y - 80, "+" + h, "#7dffb0") } // Berserker: Bloodlust
   const q = me.quest; if (q && e.type === q.type && q.got < q.need && ++q.got >= q.need) finishQuest();
-  burst(e.x, e.y - e.h / 2, 18, [e.d.col, e.d.col2, "#ffffff"], 260, .6, 6, 200); ring(e.x, e.y, 4, 46, "#ffffff", .3, 4); smoke(e.x, e.y - 10, "#d8c8e0", .3);
+  e.kx *= 1.6; e.ky *= 1.6; ring(e.x, e.y, 4, 46, "#ffffff", .3, 4); // flies off in the hit direction, then bursts into puffs (updFoes)
   dropLoot(e.x, e.y, e.gold, e.xp); snd("enemy-die"); shake(.1);
 }
 function updFoes(dt) {
   spawner(dt);
   for (const e of FOES) {
-    if (e.dead) { e.deadT -= dt; continue }
+    if (e.dead) { e.deadT -= dt; if (Math.abs(e.kx) + Math.abs(e.ky) > 5) { moveEnt(e, e.kx * dt, e.ky * dt); const k = Math.exp(-7 * dt); e.kx *= k; e.ky *= k } if (e.deadT <= 0 && !e.popped) { e.popped = 1; burst(e.x, e.y - e.h / 2, 14, [e.d.col, e.d.col2, "#ffffff"], 220, .5, 6, 200); smoke(e.x, e.y - 10, "#d8c8e0", .35) } continue }
     let edt = dt; if (e.frozen > 0) { e.frozen -= dt; edt *= .3; if (Math.random() < .1) part({ x: e.x + rand(-e.r, e.r), y: e.y - rand(0, e.h), vy: -20, life: .5, size: 3, col: "#dff4ff" }) }
     e.flash -= dt; e.stagger -= dt; e.anim += edt;
     if (e.burn > 0) { e.burn -= dt; e.burnT = (e.burnT || 0) - dt; if (Math.random() < .3) part({ x: e.x + rand(-e.r, e.r), y: e.y - rand(0, e.h), vy: -60, life: .4, size: 4, col: pick(["#ffd27a", "#ff8a3a"]), add: 1 }); if (e.burnT <= 0) { e.burnT = .5; dealDmg(e, .12, { kb: 0, stop: 0, ultGain: 0, noCounter: 1 }) } if (e.dead) continue }
-    if (Math.abs(e.kx) + Math.abs(e.ky) > 5) { moveEnt(e, e.kx * dt, e.ky * dt); const k = Math.exp(-9 * dt); e.kx *= k; e.ky *= k }
+    if (Math.abs(e.kx) + Math.abs(e.ky) > 5) {
+      const fast = Math.hypot(e.kx, e.ky) > 380, bump = moveEnt(e, e.kx * dt, e.ky * dt); const k = Math.exp(-9 * dt); e.kx *= k; e.ky *= k;
+      if (fast && !e.bumped) { // Moonshire-style knockback: slamming into a wall or another foe hurts
+        const o = FOES.find(f => f !== e && !f.dead && dist(f.x, f.y, e.x, e.y) < e.r + f.r);
+        if (bump || o) { e.bumped = 1; snd("boss-slam", { rate: 1.8, vol: .4 }); shake(.15); burst(e.x, e.y - e.h / 2, 8, ["#ffffff", e.d.col], 180, .3, 4); dealDmg(e, .4, { kb: 0, stop: .03, noCounter: 1 }); if (o) { o.kx = e.kx * .8; o.ky = e.ky * .8; dealDmg(o, .4, { kb: 0, stop: 0, noCounter: 1 }) } e.kx *= -.3; e.ky *= -.3 }
+      }
+    } else e.bumped = 0;
     if (e.d.float || e.z > 0 || e.vz) { if (!e.d.float) { e.vz -= 900 * edt; e.z = Math.max(0, e.z + e.vz * edt); if (e.z === 0 && e.vz < 0) { e.vz = 0; e.onLand && e.onLand() } } else e.z = 14 + Math.sin(e.anim * 3) * 5 }
     if (e.stagger > 0) continue;
     foeAI(e, edt);

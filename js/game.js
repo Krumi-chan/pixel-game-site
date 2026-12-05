@@ -540,11 +540,11 @@ function drawSwing(w) {
   const bl = BLADE[w]; if (!bl) return;
   const wp = WPN[w], fin = P.fin, dur = .16, k = clamp(1 - P.atkT / dur, 0, 1), e = 1 - (1 - k) ** 3;
   const half = wp.arc * (fin ? 1.25 : 1) / 2, side = P.combo === 1 ? -1 : 1, a0 = P.aim - side * half, a = a0 + side * 2 * half * e;
-  const px = P.x + Math.cos(P.aim) * 6, py = P.y - 26 - P.z, L = bl[0] * (fin ? 1.2 : 1);
+  const px = P.x + Math.cos(P.aim) * 6, py = P.y - 26 - P.z, L = bl[0] * (fin ? 1.2 : 1), S = Math.max(L * 1.35, fin ? 62 : 52); // smear crescent about 2.5x hero height (Moonshire)
   // smear
   const t0 = a - side * Math.min(1.1, Math.abs(a - a0)); // the smear trails the blade by up to ~1 radian
-  cx.fillStyle = fin ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.3)"; cx.beginPath(); cx.arc(px, py, L, Math.min(t0, a), Math.max(t0, a)); cx.arc(px, py, L * .55, Math.max(t0, a), Math.min(t0, a), true); cx.fill();
-  cx.fillStyle = CLS[me.ci].ac + "88"; cx.beginPath(); cx.arc(px, py, L + 4, Math.min(a, a - side * .5), Math.max(a, a - side * .5)); cx.arc(px, py, L * .7, Math.max(a, a - side * .5), Math.min(a, a - side * .5), true); cx.fill();
+  cx.fillStyle = fin ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.3)"; cx.beginPath(); cx.arc(px, py, S, Math.min(t0, a), Math.max(t0, a)); cx.arc(px, py, S * .5, Math.max(t0, a), Math.min(t0, a), true); cx.fill();
+  cx.fillStyle = CLS[me.ci].ac + "88"; cx.beginPath(); cx.arc(px, py, S + 4, Math.min(a, a - side * .5), Math.max(a, a - side * .5)); cx.arc(px, py, S * .7, Math.max(a, a - side * .5), Math.min(a, a - side * .5), true); cx.fill();
   // blade
   cx.save(); cx.translate(Math.round(px), Math.round(py)); cx.rotate(a);
   cx.fillStyle = "#1a1230"; cx.fillRect(4, -bl[1] / 2 - 1, L - 2, bl[1] + 2);
