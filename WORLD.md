@@ -30,13 +30,15 @@ Region letters: `h` hub (Aurelia Plaza), `g` grassland, `s` snow, `v` volcano, `
 
 ## Regions and bosses
 
-| Region | Where | Enemy levels | Boss (home tile) |
-|---|---|---|---|
-| Aurelia Plaza | centre | safe | none |
-| Ashfall Volcano | east | 1–5 | Inferno Dragon (192, 119) |
-| Whisperleaf Meadows | west | 5–10 | Mushroom King (57, 126) |
-| Sunsoar Dunes | south | 10–15 | Dune Sandworm (96, 203) |
-| Frostpeak Highlands | north | 15–20 | Frost Yeti (123, 57) |
+Each biome has two bosses: an easier one nearer the plaza and a harder one deeper in. Every boss sleeps until the hero comes within about 420 px, then plays a 3.4 s awakening cutscene (camera pan, letterbox, rumble, roar, name card).
+
+| Region | Where | Enemy levels | Easy boss (home tile) | Hard boss (home tile) |
+|---|---|---|---|---|
+| Aurelia Plaza | centre | safe | none | none |
+| Ashfall Volcano | east | 1–5 | Cinder Golem, Lv 3 (192, 119) | Inferno Dragon, Lv 5 (223, 66) |
+| Whisperleaf Meadows | west | 5–10 | Thornback Boar, Lv 8 (73, 104) | Mushroom King, Lv 10 (57, 126) |
+| Sunsoar Dunes | south | 10–15 | Scarab Queen, Lv 13 (102, 163) | Dune Sandworm, Lv 15 (96, 203) |
+| Frostpeak Highlands | north | 15–20 | Frost Wraith, Lv 18 (123, 57) | Frost Yeti, Lv 20 (150, 43) |
 
 ## How the collision grid is built
 

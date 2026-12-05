@@ -28,10 +28,10 @@ const tileAt = (tx, ty) => tx < 0 || ty < 0 || tx > 255 || ty > 255 ? "#" : TG[t
 const regAt = (x, y) => RG[clamp(Math.floor(y / TS), 0, 255)][clamp(Math.floor(x / TS), 0, 255)];
 const REGION = {
   h: { n: "Aurelia Plaza", sub: "The heart of the realm", music: "hub", lv: "Safe haven" },
-  g: { n: "Whisperleaf Meadows", sub: "Home of the Mushroom King", music: "grassland", lv: "Lv 5–10" },
-  s: { n: "Frostpeak Highlands", sub: "Lair of the Frost Yeti", music: "snow", lv: "Lv 15–20" },
-  v: { n: "Ashfall Volcano", sub: "Nest of the Inferno Dragon", music: "volcano", lv: "Lv 1–5" },
-  d: { n: "Sunscar Dunes", sub: "Hunting ground of the Dune Sandworm", music: "desert", lv: "Lv 10–15" }
+  g: { n: "Whisperleaf Meadows", sub: "Home of the Thornback Boar and the Mushroom King", music: "grassland", lv: "Lv 5–10" },
+  s: { n: "Frostpeak Highlands", sub: "Lair of the Frost Wraith and the Frost Yeti", music: "snow", lv: "Lv 15–20" },
+  v: { n: "Ashfall Volcano", sub: "Home of the Cinder Golem and the Inferno Dragon", music: "volcano", lv: "Lv 1–5" },
+  d: { n: "Sunscar Dunes", sub: "Hunting ground of the Scarab Queen and the Sandworm", music: "desert", lv: "Lv 10–15" }
 };
 // Static colliders (buildings, props): {x, y, w, h} in world px.
 const RECTS = [];

@@ -454,5 +454,129 @@
       4,
       4
     ]
+  },
+  "golem": {
+    "file": "assets/sprites/golem.png",
+    "fw": 80,
+    "fh": 80,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "special": {
+        "row": 3,
+        "frames": 4,
+        "ms": 140
+      }
+    },
+    "anchor": [
+      40,
+      79
+    ]
+  },
+  "boar": {
+    "file": "assets/sprites/boar.png",
+    "fw": 80,
+    "fh": 64,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "special": {
+        "row": 3,
+        "frames": 4,
+        "ms": 140
+      }
+    },
+    "anchor": [
+      39,
+      61
+    ]
+  },
+  "scarab": {
+    "file": "assets/sprites/scarab.png",
+    "fw": 80,
+    "fh": 72,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "special": {
+        "row": 3,
+        "frames": 4,
+        "ms": 140
+      }
+    },
+    "anchor": [
+      44,
+      65
+    ]
+  },
+  "wraith": {
+    "file": "assets/sprites/wraith.png",
+    "fw": 64,
+    "fh": 88,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 120
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "special": {
+        "row": 3,
+        "frames": 4,
+        "ms": 140
+      }
+    },
+    "anchor": [
+      32,
+      82
+    ]
   }
 }
