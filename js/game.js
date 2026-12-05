@@ -322,7 +322,7 @@ function updProj(dt) {
         if (r) { gone = true; if (p.onHit) p.onHit(p) }
       }
     }
-    if (gone) { if (p.kind === "fire" && p.life > 0 && !p.mine) explode(p.x, p.y, 40, 0, ["#ffd27a", "#ff8a3a"], false); else burst(p.x, p.y, 5, [p.tint || p.col || "#ffffff"], 120, .25, 3); PROJ.splice(i, 1) }
+    if (gone) { if (p.onGone) p.onGone(p); if (p.kind === "fire" && p.life > 0 && !p.mine) explode(p.x, p.y, 40, 0, ["#ffd27a", "#ff8a3a"], false); else burst(p.x, p.y, 5, [p.tint || p.col || "#ffffff"], 120, .25, 3); PROJ.splice(i, 1) }
   }
 }
 function drawProj() {
@@ -336,6 +336,7 @@ function drawProj() {
       case "fire": { const r = p.r, f = Math.sin(T * 30) * 1.5; cx.globalCompositeOperation = "lighter"; const g = cx.createRadialGradient(0, 0, 0, 0, 0, r * 2.2); g.addColorStop(0, "rgba(255,180,90,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = g; cx.fillRect(-r * 2.2, -r * 2.2, r * 4.4, r * 4.4); cx.globalCompositeOperation = "source-over";
         cx.fillStyle = p.tint || "#ff5a3a"; cx.fillRect(-r, -r + 2, r * 2, r * 2 - 4); cx.fillRect(-r + 2, -r, r * 2 - 4, r * 2); cx.fillStyle = "#ffb347"; cx.fillRect(-r * .6 + f, -r * .6, r * 1.2, r * 1.2); cx.fillStyle = "#fff2c0"; cx.fillRect(-r * .3 + f, -r * .3, r * .6, r * .6) } break;
       case "crescent": cx.rotate(a); cx.globalCompositeOperation = "lighter"; cx.fillStyle = CLS[me.ci].ac; cx.beginPath(); cx.arc(-10, 0, p.r, -1.2, 1.2); cx.arc(-22, 0, p.r - 4, 1.1, -1.1, true); cx.fill(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(-10, 0, p.r, -.6, .6); cx.arc(-16, 0, p.r - 4, .5, -.5, true); cx.fill(); break;
+      case "bfx": if (drawProjBfx(p)) break; // boss effect sprite (js/bosses.js); falls back to the square below
       default: { const col = p.tint || p.col || "#ff7a5a"; if (p.sprite && drawSpr(p.sprite, "idle", T, 0, p.r, false)) break; cx.fillStyle = "rgba(36,20,60,.5)"; cx.fillRect(-p.r - 2, -p.r - 2, p.r * 2 + 4, p.r * 2 + 4); cx.fillStyle = col; cx.fillRect(-p.r, -p.r, p.r * 2, p.r * 2); cx.fillStyle = "rgba(255,255,255,.7)"; cx.fillRect(-p.r * .5, -p.r * .5, p.r * .6, p.r * .6) }
     }
     cx.restore();
@@ -434,6 +435,7 @@ function updHaz(dt) {
 }
 function drawHaz() {
   for (const h of HAZ) {
+    if (h.bfx && drawHazBfx(h)) continue; // boss hazards drawn from the boss atlas (js/bosses.js)
     const k = h.t / h.life;
     if (h.kind === "wave") { cx.strokeStyle = h.col || "rgba(255,240,210,.9)"; cx.lineWidth = h.w * (1 - k * .5); cx.globalAlpha = 1 - k * .6; cx.beginPath(); if (h.arc) cx.ellipse(h.x, h.y, h.r, h.r * .6, 0, h.ang - h.arc, h.ang + h.arc); else cx.ellipse(h.x, h.y, h.r, h.r * .6, 0, 0, 6.283); cx.stroke(); cx.globalAlpha = 1 }
     else if (h.kind === "mark") { cx.fillStyle = h.col; cx.globalAlpha = .4 + .4 * k; cx.beginPath(); cx.ellipse(h.x, h.y, h.r * k, h.r * k * .6, 0, 0, 6.283); cx.fill(); cx.globalAlpha = .8; cx.strokeStyle = h.col; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(h.x, h.y, h.r, h.r * .6, 0, 0, 6.283); cx.stroke(); cx.globalAlpha = 1 }
