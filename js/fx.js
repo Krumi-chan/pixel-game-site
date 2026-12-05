@@ -1,0 +1,179 @@
+/* Eternal Realms sprite-sheet effects and weapon sprites. Classic script, loaded right after js/engine.js.
+   One tiny player for every sheet in assets/fx/ (pixelfx weapon and skill effects, spritefx game effects):
+     FX.play(name, x, y, { ang, flip, scale, speed, loop, back, follow, at, sync }) -> the effect, or null if not loaded
+   Effects live in world space, update with the game dt (so the game's hit-stop freezes them too) and draw with
+   nearest-neighbour on two layers: back (under characters, from drawHaz) and front (over them, from drawParts).
+   Also draws the weapon atlas (assets/sprites/weapons.png, tools/weapons/build.js): in hand, in swings, shop icon.
+   Everything here hangs off the FX object from js/engine.js, so it adds no top-level names. */
+(() => {
+  const S = {}, LIVE = [];
+  const load = url => fetch(url).then(r => r.json()).then(j => { for (const [n, m] of Object.entries(j)) { const im = new Image(); im.onload = () => { S[n] = { m, im } }; im.src = m.file } }).catch(() => { });
+  load("assets/fx/pixelfx.json"); load("assets/fx/spritefx.json");
+  const W = { j: null, im: null };
+  fetch("assets/sprites/weapons.json").then(r => r.json()).then(j => { const im = new Image(); im.onload = () => { W.j = j; W.im = im }; im.src = j.file }).catch(() => { });
+
+  /* ---------- Player ---------- */
+  // o.ang turns the sheet (it faces right); a sheet turned past straight up or down is mirrored so it never plays upside down.
+  // o.flip mirrors it vertically (the back-swing of a combo). o.sync starts at the first act hit, so contact lands now.
+  function play(name, x, y, o = {}) {
+    const s = S[String(name).replace(/^fx\//, "")]; if (!s) return null;
+    const m = s.m, at = o.at ?? (o.sync && m.act && m.act.hits.length ? Math.max(0, m.act.hits[0].t - 1 / m.fps) : 0);
+    const e = { s, x, y, t: 0, ang: o.ang || 0, flip: !!o.flip, sc: o.scale ?? 2, sp: (o.speed || 1) * (m.speed || 1), loop: o.loop ?? m.loop, back: !!o.back, follow: o.follow, alpha: o.alpha ?? 1, born: T };
+    e.t = at / e.sp;
+    // A looping sheet started without o.loop or o.follow (e.g. the sword charge in the combat code) plays at least one
+    // cycle and keeps going while the caller repeats the call, which moves it instead of stacking copies.
+    if (m.loop && o.loop === undefined && !o.follow) {
+      const old = LIVE.find(x => x.ext && x.s === s);
+      if (old) { Object.assign(old, { x, y, ang: e.ang, flip: e.flip, sc: e.sc, until: Math.max(old.until, T + .15) }); return old }
+      Object.assign(e, { ext: 1, until: T + m.frames / m.fps / e.sp, follow: x => T < x.until });
+    }
+    LIVE.push(e); if (LIVE.length > 160) LIVE.shift(); return e;
+  }
+  const frameOf = e => Math.floor(e.t * e.sp * e.s.m.fps);
+  function update(dt) {
+    watch(dt);
+    for (let i = LIVE.length - 1; i >= 0; i--) {
+      const e = LIVE[i]; e.t += dt;
+      if (e.follow && e.follow(e) === false) { LIVE.splice(i, 1); continue }
+      if (!e.loop && frameOf(e) >= e.s.m.frames) LIVE.splice(i, 1);
+    }
+  }
+  function drawOne(e) {
+    const m = e.s.m, f = e.loop ? frameOf(e) % m.frames : Math.min(m.frames - 1, frameOf(e)), c = m.cols || m.frames;
+    const up = Math.cos(e.ang) < -1e-6;
+    cx.save(); cx.translate(Math.round(e.x), Math.round(e.y)); if (e.ang) cx.rotate(e.ang);
+    cx.scale(e.sc, e.sc * (up !== e.flip ? -1 : 1)); if (e.alpha !== 1) cx.globalAlpha *= e.alpha;
+    cx.drawImage(e.s.im, (f % c) * m.w, Math.floor(f / c) * m.h, m.w, m.h, -m.pivot[0], -m.pivot[1], m.w, m.h);
+    cx.restore();
+  }
+  function draw(back) { if (!LIVE.length) return; cx.imageSmoothingEnabled = false; for (const e of LIVE) if (e.back === !!back) drawOne(e) }
+
+  /* ---------- Game hooks (called from the existing effect helpers) ---------- */
+  const W_OF = () => CLS[me.ci].w, KEY = () => ["sword", "mage", "dagger", "bow", "axe", "mace", "spear"][me.ci];
+  let lastSlash = -1;
+  // slashFx(): every melee smear in the game goes through here. Returns true when a sheet replaced the procedural arc.
+  function slash(x, y, ang, r, arc, col) {
+    if (typeof col === "string" && col.startsWith("rgba(255,255,255")) return lastSlash === T && !!S["swing-sword"]; // the finisher's white echo
+    let n, o = { ang, sync: 1 };
+    if (P.spin > 0) return !!S.whirlwind; // the whirlwind sheet follows the hero (watch below)
+    if (P.cuts) { n = "thousand-cuts"; o = { ang: rand(-.6, .6), speed: 1 } }
+    else if (me.ci === 0 && r === 80) n = "crescent";
+    else if (me.ci === 2 && r === 46) n = "swing-dagger";
+    else { const w = W_OF(); if (WPN[w].ranged) return false; n = (P.fin ? "fin-" : "swing-") + w; o.flip = P.combo === 1 }
+    if (n.startsWith("fin-") && (n === "fin-axe" || n === "fin-mace")) { o.ang = 0; o.flip = false; o.back = false; if (Math.cos(ang) < 0) { o.ang = Math.PI } x = x + Math.cos(ang) * 24; y = y + 26 } // ground slams stand on the floor in front
+    const e = play(n, x, y, o); if (e) lastSlash = T; return !!e;
+  }
+  let swingFx = null;
+  // dealDmg(): the class hit or crit sheet on melee hits, a generic spark for skill, magic and damage-over-time hits.
+  function hit(e, a, crit, o) {
+    const y = e.y - (e.h || 40) / 2, gen = o.stop === 0 || (o.mag ?? P.casting);
+    const n = gen && !crit ? "enemy_hit" : (crit ? "crit-" : "hit-") + KEY();
+    return !!play(n, e.x, y, { ang: gen && !crit ? 0 : a, scale: gen && !crit ? 2 : 1.5 });
+  }
+  // The pixelfx act freeze of the current melee swing, applied through the game's own hitstop() (never a second one),
+  // and never longer than the game's longest melee hit-stop (.09 s, the finisher).
+  function freeze(v) {
+    const e = LIVE.find(x => T - x.born < .17 && /^(swing|fin)-/.test(x.s.m.id)); const h = e && e.s.m.act && e.s.m.act.hits[0];
+    return h ? Math.max(v, Math.min(h.freeze, .09)) : v;
+  }
+  // explode(): the explosion sheet sized to the blast radius (a meteor sheet already carries its own blast).
+  function boom(x, y, R) {
+    if (LIVE.some(e => e.s.m.id === "meteor" && Math.hypot(e.x - x, e.y - y) < 40 && T - e.born < 1.2)) return true;
+    return !!play("explode", x, y + 10, { scale: clamp(R / 55, .8, 3), back: false });
+  }
+  // drawProj(): projectile loops, drawn in the projectile's own translated frame.
+  function proj(p, a) {
+    const n = p.kind === "arrow" ? (p.trail === "#e9ffcf" ? "arrow-charged" : "arrow") : p.kind === "bolt" ? "bolt" : p.kind === "fire" ? "fireball" : null;
+    const s = n && S[n]; if (!s || p.tint) return false;
+    const sc = p.kind === "fire" ? clamp(p.r / 6, 1, 3) : p.kind === "arrow" ? 1 : 1.5;
+    drawOne({ s, x: 0, y: 0, t: T, sp: 1, ang: a, flip: false, sc, loop: true, alpha: 1 });
+    return true;
+  }
+
+  /* ---------- Weapons ---------- */
+  const tierOf = u => u >= 10 ? 3 : u >= 7 ? 2 : u >= 4 ? 1 : 0;
+  function sprite(w) {
+    const d = W.j && W.j.weapons[w]; if (!d) return null;
+    const t = tierOf(me.up.wpn); if (t < 3) return d.tiers[t];
+    const k = Math.floor(T * 1000 / W.j.shineMs) % 6; return k < 3 ? d.tiers[3] : d.shine[k - 3]; // +10: base, then a 3-frame shine
+  }
+  function blit(g, sp, x, y, ang, sc) {
+    g.save(); g.translate(x, y); if (ang) g.rotate(ang); if (sc !== 1) g.scale(sc, sc);
+    g.drawImage(W.im, sp.r[0], sp.r[1], sp.r[2], sp.r[3], -sp.p[0], -sp.p[1], sp.r[2], sp.r[3]); g.restore();
+  }
+  // drawHero(): the class weapon in the hand, in art pixels (the context is already scaled to the hero). Held up and
+  // tilted forward; the bow stays upright. Paladin: the shield on the arm while guarding.
+  function inHand(g, w, hx, hy, guard) {
+    const sp = sprite(w); if (!sp) return false;
+    if (guard && me.ci === 5 && W.j.shield) blit(g, W.j.shield[tierOf(me.up.wpn)], hx + 3, hy - 4, 0, .5);
+    blit(g, sp, hx, hy, w === "bow" ? 0 : -Math.PI / 2 + .45, 1); return true;
+  }
+  // drawSwing(): the weapon sprite turned round its grip at the hand, same art-pixel scale as the hero (SPRS).
+  function swing(w, px, py, a) {
+    const sp = sprite(w); if (!sp || !S["swing-sword"]) return false;
+    cx.save(); cx.imageSmoothingEnabled = false; cx.translate(Math.round(px), Math.round(py)); cx.rotate(a); if (Math.cos(a) < 0) cx.scale(1, -1);
+    cx.scale(SPRS, SPRS); cx.drawImage(W.im, sp.r[0], sp.r[1], sp.r[2], sp.r[3], -sp.p[0], -sp.p[1], sp.r[2], sp.r[3]); cx.restore();
+    return true;
+  }
+  // Shop icon slot (32 px canvas): the class weapon's 45 degree icon.
+  function icon(g, size) {
+    const d = W.j && W.j.weapons[W_OF()]; if (!d) return false; const r = d.icon.r, k = Math.max(1, Math.floor(size / Math.max(r[2], r[3])));
+    g.clearRect(0, 0, size, size); g.imageSmoothingEnabled = false; g.drawImage(W.im, r[0], r[1], r[2], r[3], Math.round((size - r[2] * k) / 2), Math.round((size - r[3] * k) / 2), r[2] * k, r[3] * k); return true;
+  }
+
+  /* ---------- Watchers: effects started from game state, so the combat code needs no edits ---------- */
+  const was = { ult: 0, lvl: 0, counter: 0, fury: 0, bow: -1, fire: -1, x: 0, y: 0 }, seen = { proj: new Set(), loot: new Set() };
+  let skillCd = 0;
+  const handAt = () => [P.x + Math.cos(P.aim) * 22, P.y - 30 - P.z + Math.sin(P.aim) * 22];
+  const followHand = cond => e => { if (!cond()) return false; [e.x, e.y] = handAt() };
+  const ELEM = { golem: "fire", dragon: "fire", wraith: "ice", yeti: "ice", scarab: "gold", sandworm: "sand", mushroom: "spore", boar: "thorn" };
+  function element(p) {
+    if (p.from && p.from.boss) return ELEM[p.from.id];
+    return { ice: "ice", fire: "fire", needle: "thorn", spore: "spore" }[p.kind] || (p.sprite === "spore" ? "spore" : null);
+  }
+  function watch() {
+    if (typeof P === "undefined" || typeof mode === "undefined" || mode !== "game" || P.dead === undefined) return;
+    const ac = CLS[me.ci].ac;
+    if (P.rollAt !== was.roll) { if (was.roll !== undefined && P.rollAt) { play("roll_dust", P.x, P.y, { back: true }); snd("roll") } was.roll = P.rollAt }
+    if (P.landAt !== was.land) { if (was.land !== undefined && P.landAt) play("land_dust", P.x, P.y, { back: true }); was.land = P.landAt }
+    if (me.lvl > was.lvl && was.lvl) play("level_up", P.x, P.y, { scale: 2, follow: e => { e.x = P.x; e.y = P.y } }); was.lvl = me.lvl;
+    if (P.pose && P.pose.n === "drink" && P.pose !== was.pose) play("heal", P.x, P.y, { follow: e => { e.x = P.x; e.y = P.y } }); was.pose = P.pose;
+    if (P.counter > was.counter + .5) play("parry_flash", P.x + Math.cos(P.aim) * 16, P.y - 30, { scale: 2 }); was.counter = P.counter || 0;
+    // charged shots: the glow loop on the hand while charging, the flash once it is full
+    const chg = () => P.bowCh >= 0 || P.fireCh >= 0; // the sword charge calls FX.play itself
+    if (chg() && !LIVE.some(e => e.s.m.id === "charge-loop")) play("charge-loop", ...handAt(), { loop: true, scale: 1, follow: followHand(chg) });
+    if (P.bowCh > .9 && was.bow <= .9 || P.fireCh >= 1 && was.fire < 1) play("charge-full", ...handAt(), { scale: 1.5 });
+    was.bow = P.bowCh; was.fire = P.fireCh;
+    if (P.relAt !== was.rel) { if (was.rel !== undefined) play("bow-release", ...handAt(), { ang: P.aim, scale: 2 }); was.rel = P.relAt }
+    // skills that run over time
+    if (P.spin > 0 && !LIVE.some(e => e.s.m.id === "whirlwind")) play("whirlwind", P.x, P.y - 26 + 13, { loop: true, follow: e => { if (P.spin <= 0) return false; e.x = P.x; e.y = P.y - 13 } });
+    if (P.storm > 0 && !LIVE.some(e => e.s.m.id === "blade-storm")) play("blade-storm", P.x, P.y, { loop: true, follow: e => { if (P.storm <= 0) return false; e.x = P.x; e.y = P.y } });
+    if (P.breath > 0 && !LIVE.some(e => e.s.m.id === "dragon-breath")) play("dragon-breath", ...handAt(), { loop: true, ang: P.aim, follow: e => { if (P.breath <= 0) return false;[e.x, e.y] = handAt(); e.ang = P.aim } });
+    if (P.fury > was.fury + 1) play("blood-fury", P.x, P.y, { scale: 2, back: true }); was.fury = P.fury || 0;
+    // skill casts: the skill cooldown jumps up on the frame a skill fires
+    if (P.skillCd > skillCd + .5) {
+      if (me.ci === 1) play("frost-nova", P.x, P.y, { back: true });
+      if (me.ci === 2) { play("shadow-out", was.x, was.y, { scale: 2 }); play("shadow-in", P.x, P.y, { scale: 2 }) }
+      if (me.ci === 3) for (let i = -1; i <= 1; i++) play("bow-release", ...handAt(), { ang: P.aim + i * .45, scale: 2 });
+      if (me.ci === 5) play("holy-light", P.x, P.y, { back: true });
+    }
+    skillCd = P.skillCd; was.x = P.x; was.y = P.y;
+    // projectiles that ended this frame: boss and enemy impacts by element, the mage bolt's burst
+    const now = new Set(PROJ);
+    for (const p of seen.proj) if (!now.has(p)) {
+      if (p.mine && p.kind === "bolt") play("bolt-hit", p.x, p.y, { scale: 1 });
+      else if (!p.mine || p.tint) { const el = p.tint ? "gold" : element(p); if (el) play("boss_hit_" + el, p.lob ? p.tx : p.x, p.lob ? p.ty : p.y, { scale: p.from && p.from.boss ? 3 : 2 }) }
+    }
+    seen.proj = now;
+    // loot picked up: a sparkle on the hero
+    const lnow = new Set(LOOT);
+    for (const l of seen.loot) if (!lnow.has(l) && Math.hypot(l.x - P.x, l.y - P.y + 10) < 40) play("pickup_sparkle", P.x + rand(-6, 6), P.y - 40, { scale: 2 });
+    seen.loot = lnow;
+    // deaths, boss slams and boss awakenings
+    for (const e of FOES) if (e.dead && !e._fxDead) { e._fxDead = 1; play("death_poof", e.x, e.y - (e.h || 30) / 2, { scale: clamp((e.r || 16) / 8, 2, 4) }) }
+    for (const h of HAZ) if (h.kind === "wave" && h.from && h.from.boss && !h._fx) { h._fx = 1; play("boss_slam", h.x, h.y, { back: true, scale: 3 }) }
+    for (const b of BOSSES) { if (b.state === "intro" && !b._fxAwake) { b._fxAwake = 1; play("awake_ring", b.x, b.y, { back: true, scale: 3 }) } if (b.state === "sleep") b._fxAwake = 0 }
+  }
+
+  Object.assign(FX, { play, update, draw, slash, hit, freeze, boom, proj, inHand, swing, icon, has: n => !!S[n], live: LIVE, sheets: S });
+})();

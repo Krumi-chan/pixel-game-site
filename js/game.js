@@ -101,8 +101,8 @@ function dealDmg(e, mult, o = {}) {
   if (!e.boss) { e.kx = Math.cos(a) * kb * 6; e.ky = Math.sin(a) * kb * 6 }
   popText(e.x + rand(-10, 10), e.y - (e.h || 50) - 10, (crit ? "✦" : "") + d, crit ? "#ffd86b" : "#ffffff", crit);
   sparks(e.x, e.y - (e.h || 40) / 2, crit ? 12 : 7, o.cols || ["#ffffff", "#ffe9a8", CLS[me.ci].ac], 380, a, .9);
-  ring(e.x, e.y - (e.h || 40) / 2, 4, crit ? 46 : 28, "#ffffff", .14, crit ? 4 : 3); // impact pop
-  if (o.stop !== 0) hitstop(o.stop ?? (crit ? .07 : .045)); shake(crit ? .2 : .1);
+  if (!FX.hit(e, a, crit, o)) ring(e.x, e.y - (e.h || 40) / 2, 4, crit ? 46 : 28, "#ffffff", .14, crit ? 4 : 3); // impact pop (js/fx.js sheet)
+  if (o.stop !== 0) hitstop(FX.freeze(o.stop ?? (crit ? .07 : .045))); shake(crit ? .2 : .1);
   snd(crit ? "hit-crit" : "enemy-hit", { vol: .9 });
   if (e.hp <= 0) killFoe(e);
   return d;
@@ -283,7 +283,7 @@ function castFire(ch) {
 function explode(x, y, R, mult, cols, mine) {
   shake(clamp(R / 260, .15, .6)); hitstop(.04); snd("fireball-explode", { vol: clamp(R / 100, .6, 1.3) });
   ring(x, y, 8, R, "#fff2c0", .3, 6); ring(x, y, 4, R * .75, cols[0], .45, 4); glow(x, y, R * 1.3, "rgba(255,170,80,.9)", .25);
-  burst(x, y, Math.round(R / 3), cols, R * 4, .6, 6, -40); for (let i = 0; i < R / 12; i++) smoke(x + rand(-R / 3, R / 3), y + rand(-R / 4, R / 4), "#6d5466", .35);
+  if (!FX.boom(x, y, R)) { burst(x, y, Math.round(R / 3), cols, R * 4, .6, 6, -40); for (let i = 0; i < R / 12; i++) smoke(x + rand(-R / 3, R / 3), y + rand(-R / 4, R / 4), "#6d5466", .35) }
   for (let i = 0; i < 6; i++) part({ x, y, vx: rand(-80, 80), vy: rand(-220, -90), life: rand(.6, 1.1), size: 4, col: "#ffd27a", g: 380, add: 1 });
   if (mine) for (const e of allFoes()) if (!e.dead && dist(x, y, e.x, e.y - (e.h || 40) / 2) < R + (e.r || 16)) dealDmg(e, mult, { kb: 90, stop: 0, ang: Math.atan2(e.y - y, e.x - x) });
 }
@@ -331,9 +331,9 @@ function drawProj() {
     if (p.lob) { shadow(lerp(p.sx, p.tx, p.lt / p.ld), lerp(p.sy, p.ty, p.lt / p.ld), p.r, .25) }
     cx.save(); cx.translate(Math.round(p.x), Math.round(p.y));
     switch (p.kind) {
-      case "arrow": cx.rotate(a); cx.fillStyle = p.tint || "#7a5a3a"; cx.fillRect(-14, -1, 20, 3); cx.fillStyle = p.tint || "#e8e8f0"; cx.fillRect(6, -3, 6, 7); cx.fillStyle = "#f4f0ff"; cx.fillRect(-16, -3, 4, 7); break;
-      case "bolt": { const g = cx.createRadialGradient(0, 0, 0, 0, 0, p.r * 2); g.addColorStop(0, "#ffffff"); g.addColorStop(.4, p.tint || p.col); g.addColorStop(1, "rgba(0,0,0,0)"); cx.globalCompositeOperation = "lighter"; cx.fillStyle = g; cx.fillRect(-p.r * 2, -p.r * 2, p.r * 4, p.r * 4) } break;
-      case "fire": { const r = p.r, f = Math.sin(T * 30) * 1.5; cx.globalCompositeOperation = "lighter"; const g = cx.createRadialGradient(0, 0, 0, 0, 0, r * 2.2); g.addColorStop(0, "rgba(255,180,90,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = g; cx.fillRect(-r * 2.2, -r * 2.2, r * 4.4, r * 4.4); cx.globalCompositeOperation = "source-over";
+      case "arrow": if (FX.proj(p, a)) break; cx.rotate(a); cx.fillStyle = p.tint || "#7a5a3a"; cx.fillRect(-14, -1, 20, 3); cx.fillStyle = p.tint || "#e8e8f0"; cx.fillRect(6, -3, 6, 7); cx.fillStyle = "#f4f0ff"; cx.fillRect(-16, -3, 4, 7); break;
+      case "bolt": if (FX.proj(p, a)) break; { const g = cx.createRadialGradient(0, 0, 0, 0, 0, p.r * 2); g.addColorStop(0, "#ffffff"); g.addColorStop(.4, p.tint || p.col); g.addColorStop(1, "rgba(0,0,0,0)"); cx.globalCompositeOperation = "lighter"; cx.fillStyle = g; cx.fillRect(-p.r * 2, -p.r * 2, p.r * 4, p.r * 4) } break;
+      case "fire": if (FX.proj(p, a)) break; { const r = p.r, f = Math.sin(T * 30) * 1.5; cx.globalCompositeOperation = "lighter"; const g = cx.createRadialGradient(0, 0, 0, 0, 0, r * 2.2); g.addColorStop(0, "rgba(255,180,90,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = g; cx.fillRect(-r * 2.2, -r * 2.2, r * 4.4, r * 4.4); cx.globalCompositeOperation = "source-over";
         cx.fillStyle = p.tint || "#ff5a3a"; cx.fillRect(-r, -r + 2, r * 2, r * 2 - 4); cx.fillRect(-r + 2, -r, r * 2 - 4, r * 2); cx.fillStyle = "#ffb347"; cx.fillRect(-r * .6 + f, -r * .6, r * 1.2, r * 1.2); cx.fillStyle = "#fff2c0"; cx.fillRect(-r * .3 + f, -r * .3, r * .6, r * .6) } break;
       case "crescent": cx.rotate(a); cx.globalCompositeOperation = "lighter"; cx.fillStyle = CLS[me.ci].ac; cx.beginPath(); cx.arc(-10, 0, p.r, -1.2, 1.2); cx.arc(-22, 0, p.r - 4, 1.1, -1.1, true); cx.fill(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(-10, 0, p.r, -.6, .6); cx.arc(-16, 0, p.r - 4, .5, -.5, true); cx.fill(); break;
       case "bfx": if (drawProjBfx(p)) break; // boss effect sprite (js/bosses.js); falls back to the square below
@@ -401,7 +401,7 @@ function ultBody(st) {
     case 0: P.storm = 4; break;
     case 1: for (let i = 0; i < 9; i++) setTimeout(() => meteor(tx + rand(-130, 130), ty + rand(-90, 90), 95, 3.2, "#ff8a3a"), 300 + i * 180); break;
     case 2: { const list = allFoes().filter(e => !e.dead && dist(P.x, P.y, e.x, e.y) < 520).sort((a, b) => dist(P.x, P.y, a.x, a.y) - dist(P.x, P.y, b.x, b.y)).slice(0, 8); while (list.length && list.length < 8) list.push(...list.slice(0, 8 - list.length)); P.cuts = { t: .3, list } } break;
-    case 3: HAZ.push({ kind: "rain", x: tx, y: ty, r: 160, life: 3.2, t: 0, tick: 0 }); break;
+    case 3: FX.play("arrow-rain", tx, ty, { back: true }); HAZ.push({ kind: "rain", x: tx, y: ty, r: 160, life: 3.2, t: 0, tick: 0 }); break;
     case 4: P.fury = 9; burst(P.x, P.y - 30, 40, ["#ff5a4a", "#ffb0a0", "#ffffff"], 400, .7, 6); break;
     case 5: { me.hp = st.mhp; let n = 0; for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < 560) setTimeout(() => pillar(e), 250 + (n++) * 90) } break;
     case 6: { P.z = 1; P.vz = 620; P.wyrm = { tx: clamp(tx, P.x - 340, P.x + 340), ty: clamp(ty, P.y - 340, P.y + 340) }; P.iframes = 2 } break;
@@ -409,10 +409,10 @@ function ultBody(st) {
 }
 function meteor(x, y, R, mult, col) {
   HAZ.push({ kind: "mark", x, y, r: R, life: .7, t: 0, col: "rgba(255,120,60,.5)", done: h => { P.casting = 1; explode(x, y, R, mult, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0 } });
-  for (let i = 0; i < 1; i++) part({ x: x - 160, y: y - 420, vx: 160 / .7, vy: 420 / .7, life: .7, size: 16, col: "#ff8a3a", kind: "sq", add: 1, front: true });
+  if (!FX.play("meteor", x, y)) for (let i = 0; i < 1; i++) part({ x: x - 160, y: y - 420, vx: 160 / .7, vy: 420 / .7, life: .7, size: 16, col: "#ff8a3a", kind: "sq", add: 1, front: true });
 }
 function pillar(e) {
-  if (!e || e.dead) return; ring(e.x, e.y, 6, 70, "#fff2a8", .5, 6); glow(e.x, e.y - 60, 90, "rgba(255,245,190,.9)", .5);
+  if (!e || e.dead) return; FX.play("divine-judgment", e.x, e.y); ring(e.x, e.y, 6, 70, "#fff2a8", .5, 6); glow(e.x, e.y - 60, 90, "rgba(255,245,190,.9)", .5);
   for (let i = 0; i < 26; i++) part({ x: e.x + rand(-18, 18), y: e.y - rand(0, 220), vy: -rand(40, 200), life: rand(.3, .7), size: pick([4, 6, 8]), col: pick(["#ffffff", "#fff2a8", "#ffd45c"]), add: 1, front: true });
   dealDmg(e, 4, { kb: 40, stop: .05, mag: 1, cols: ["#fff2a8", "#ffffff"] }); snd("hit-crit", { rate: .8 });
 }
@@ -420,7 +420,7 @@ function updHaz(dt) {
   if (P.wyrm) { // Dragon Knight leap: rise, glide to the target, crash down.
     const w = P.wyrm; P.x = lerp(P.x, w.tx, 1 - Math.exp(-4 * dt)); P.y = lerp(P.y, w.ty, 1 - Math.exp(-4 * dt)); P.z = Math.max(P.z, 1);
     part({ x: P.x + rand(-10, 10), y: P.y - P.z - 20, vy: 60, life: .3, size: 6, col: pick(["#ff8a3a", "#ffd27a"]), add: 1 });
-    if (P.vz < 0 && P.z < 30) { P.wyrm = null; P.z = 0; P.vz = 0; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) P.hop = true; P.casting = 1; explode(P.x, P.y, 170, 4.2, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0; ring(P.x, P.y, 20, 260, "#ff9a4a", .7, 10); shake(.8) }
+    if (P.vz < 0 && P.z < 30) { P.wyrm = null; P.z = 0; P.vz = 0; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) P.hop = true; P.casting = 1; explode(P.x, P.y, 170, 4.2, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0; FX.play("wyrm-descent", P.x, P.y, { back: true }); ring(P.x, P.y, 20, 260, "#ff9a4a", .7, 10); shake(.8) }
   }
   for (let i = HAZ.length - 1; i >= 0; i--) {
     const h = HAZ[i]; if (!h) continue; // same for HAZ
@@ -434,6 +434,7 @@ function updHaz(dt) {
   }
 }
 function drawHaz() {
+  FX.draw(true); // ground effects under the characters (js/fx.js)
   for (const h of HAZ) {
     if (h.bfx && drawHazBfx(h)) continue; // boss hazards drawn from the boss atlas (js/bosses.js)
     const k = h.t / h.life;
@@ -545,6 +546,7 @@ function drawSwing(w) {
   const wp = WPN[w], fin = P.fin, dur = .16, k = clamp(1 - P.atkT / dur, 0, 1), e = 1 - (1 - k) ** 3;
   const half = wp.arc * (fin ? 1.25 : 1) / 2, side = P.combo === 1 ? -1 : 1, a0 = P.aim - side * half, a = a0 + side * 2 * half * e;
   const px = P.handX ?? P.x + Math.cos(P.aim) * 6, py = P.handY ?? P.y - 26 - P.z, L = bl[0] * (fin ? 1.2 : 1), S = Math.max(L * 1.35, fin ? 62 : 52); // smear crescent about 2.5x hero height (Moonshire)
+  if (FX.swing(w, px, py, a)) return; // weapon sprite; the smear is the pixelfx sheet started by slashFx (js/fx.js)
   // smear
   const t0 = a - side * Math.min(1.1, Math.abs(a - a0)); // the smear trails the blade by up to ~1 radian
   cx.fillStyle = fin ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.3)"; cx.beginPath(); cx.arc(px, py, S, Math.min(t0, a), Math.max(t0, a)); cx.arc(px, py, S * .5, Math.max(t0, a), Math.min(t0, a), true); cx.fill();
@@ -602,7 +604,7 @@ function drawHero(g, x, y, s, fr, w, ac, o = {}) {
   if (!HERO.im) return null;
   const j = HERO.j, A = j.anims[fr.a], r = A.rects[fr.i], h = A.hand[fr.i], fl = fr.flip ? -1 : 1, sq = o.sq || 0, back = fr.a.endsWith("-up");
   g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s * fl * (1 + sq), s * (1 - sq));
-  const wp = () => { if (!fr.wpn || !w || o.tint) return; const ol = j.palette.outline;
+  const wp = () => { if (!fr.wpn || !w || o.tint) return; if (FX.inHand(g, w, h[0], h[1], fr.a.startsWith("guard"))) return; const ol = j.palette.outline;
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawWpn((c, px, py, ww, hh) => { g.fillStyle = ol; g.fillRect(px + dx, py + dy, ww, hh) }, w, ac, h[0], h[1], 3);
     drawWpn((c, px, py, ww, hh) => { g.fillStyle = c; g.fillRect(px, py, ww, hh) }, w, ac, h[0], h[1], 3) };
   if (back) wp();

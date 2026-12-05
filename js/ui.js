@@ -116,7 +116,7 @@ function openShop(npc) {
   draw();
 }
 function iconTo(c, ic) {
-  const g = c.getContext("2d"); g.imageSmoothingEnabled = false; const order = SPR._items, im = IMG.items, i = order ? order.indexOf(ic === "hp" ? "hp-potion" : ic === "mp" ? "mp-potion" : ic) : -1;
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = false; if (ic === "iron-sword" && FX.icon(g, c.width)) return; const order = SPR._items, im = IMG.items, i = order ? order.indexOf(ic === "hp" ? "hp-potion" : ic === "mp" ? "mp-potion" : ic) : -1;
   if (im && i >= 0) g.drawImage(im, i * 16, 0, 16, 16, 0, 0, 32, 32); else { g.fillStyle = "#ffd86b"; g.fillRect(8, 8, 16, 16) }
 }
 function closeShop() { paused = false; $("#shop").hidden = true; snd("ui-close") }
