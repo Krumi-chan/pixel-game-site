@@ -140,3 +140,4 @@ const AUDIO = (() => {
 
   return Object.freeze({ unlock, sfx, music, amb, setVolume, get volumes() { return { ...vol }; } });
 })();
+window.AUDIO = AUDIO; // a top-level const is not a window property, and the game checks window.AUDIO
