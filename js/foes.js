@@ -212,7 +212,7 @@ function updBosses(dt) {
     if (b.state === "intro") { awaken(b, dt); continue }
     if (dp > 1000 || P.dead) { if (!P.dead) toastMsg("The " + b.n + " lost interest…"); resetBoss(b); activeBoss = null; if (window.UI) UI.music(); continue }
     b.phase = b.hp < b.mhp / 2 ? 2 : 1;
-    if (b.phase === 2 && !b.p2) { b.p2 = true; snd("boss-roar", { rate: .85 }); shake(.5); flash(.3, b.col); popText(b.x, b.y - b.h - 30, "ENRAGED!", "#ff7a5a", true) }
+    if (b.phase === 2 && !b.p2) { b.p2 = true; b.act = null; b.stagger = .9; snd("boss-roar", { rate: (b.roar || .8) * 1.1, vol: 1.3 }); shake(.7); flash(.35, b.col); slowmo(.6, .35); FX.zoom = .1; for (let i = 0; i < 2; i++) setTimeout(() => ring(b.x, b.y - b.h * .4, 20, 260 + i * 90, i ? "#ff7a5a" : "#ffffff", .6, 7), i * 150); burst(b.x, b.y - b.h * .5, 30, [b.col, "#ff7a5a", "#ffffff"], 380, .7, 6); popText(b.x, b.y - b.h - 30, "ENRAGED!", "#ff7a5a", true) } // phase-2 transition: roar, pause, shockwaves
     if (b.stagger > 0) continue;
     if (b.z > 0 || b.vz) { b.vz -= 1400 * dt; b.z = Math.max(0, b.z + b.vz * dt); if (b.z === 0 && b.vz < 0) { b.vz = 0; b.onLand && b.onLand() } }
     if (b.act) { if (BACT[b.act.k](b, b.act, dt)) { b.act = null; b.cd = (b.phase === 2 ? .55 : .9) + rand(0, .4) } continue }
