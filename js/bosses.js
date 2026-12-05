@@ -65,7 +65,7 @@ function curFrame(b) { const a = b.act; if (!a) return 0; const st = a.stages[a.
 function stageFrame(st, t, spd) { if (!Array.isArray(st.f)) return st.f; if (st.cyc) return st.f[Math.floor(t / st.cyc) % st.f.length]; return st.f[Math.min(st.f.length - 1, Math.floor(t * spd / st.d * st.f.length))] }
 const bq = (b, delay, fn) => b.q.push({ t: delay, fn }); // timed boss events, dropped when the boss dies or resets
 const towardP = (b, x, y) => Math.atan2(P.y - 24 - y, P.x - x);
-function areaHit(b, x, y, r, mult, kind) { if (!P.dead && P.z < 10 && dist(x, y, P.x, P.y) < r + 8) { const h = hurtPlayer(b.atk * mult, { x, y }, kind || "area"); if (h) b.hitAt = b.clock; return h } }
+function areaHit(b, x, y, r, mult, kind) { if (!P.dead && dist(x, y, P.x, P.y) < r + 8) { const h = hurtPlayer(b.atk * mult, { x, y, noJump: 1 }, kind || "area"); if (h) b.hitAt = b.clock; return h } }
 function bshot(b, seq, x, y, ang, sp, o = {}) {
   const p = Object.assign({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, kind: "bfx", r: 10, life: 3, dmg: b.atk, reflect: true, from: b, hits: new Set(), bfx: { id: b.id, seq, ms: 80, rot: "dir", s: b.cfg.fxs || b.cfg.scale } }, o);
   if (o.bfx) p.bfx = Object.assign({ id: b.id, seq, ms: 80, s: b.cfg.fxs || b.cfg.scale }, o.bfx);
@@ -228,7 +228,7 @@ function breathTick(b, a, dt) { // fire stream from the mouth: sprites for the e
   const m = bFront(b, a.seq, 2, .95); a.ang += clamp(angDiff(towardP(b, m.x, m.y), a.ang), -.6 * dt, .6 * dt);
   const base = b.face > 0 ? 0 : Math.PI; a.ang = base + clamp(angDiff(a.ang, base), -1.1, 1.1); // the stream stays in front of the head
   if ((a.fx = (a.fx || 0) - dt) <= 0) { a.fx = .07; const v = 360; bfx(b, "fx-breath", m.x, m.y, { ms: 60, loop: 1, life: .55, vx: Math.cos(a.ang) * v, vy: Math.sin(a.ang) * v, rot: b.face > 0 ? a.ang : a.ang - Math.PI, s: .55, fade: .2 }) }
-  if ((a.tk = (a.tk || 0) - dt) <= 0 && P.z < 30 && dist(m.x, m.y, P.x, P.y - 20) < 250 && Math.abs(angDiff(Math.atan2(P.y - 20 - m.y, P.x - m.x), a.ang)) < .3) { a.tk = .3; hurtPlayer(b.atk * .7, m, "unparryable") }
+  if ((a.tk = (a.tk || 0) - dt) <= 0 && dist(m.x, m.y, P.x, P.y - 20) < 250 && Math.abs(angDiff(Math.atan2(P.y - 20 - m.y, P.x - m.x), a.ang)) < .3) { a.tk = .3; hurtPlayer(b.atk * .7, { x: m.x, y: m.y, noJump: 1 }, "unparryable") }
 }
 function burrowTick(b, a, dt) { const ang = Math.atan2(P.y - b.y, P.x - b.x); if (dist(b.x, b.y, P.x, P.y) > 30) moveEnt(b, Math.cos(ang) * 230 * dt, Math.sin(ang) * 230 * dt) }
 function quickTick(b, a, dt) { // phase 3 quicksand: pulls the hero toward the mouth while the cast is held

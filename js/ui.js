@@ -56,7 +56,7 @@ function startGame(save) {
   Object.assign(P, { dead: false, z: 0, vz: 0, hop: false, iframes: 1, vx: 0, vy: 0, zone: "" });
   resetFoes(); CAM.x = P.x; CAM.y = P.y; mode = "game"; show(""); ["title", "create", "intro"].forEach(s => $("#" + s).hidden = true);
   $("#hudDom").hidden = false; if (matchMedia("(pointer:coarse)").matches) { $("#touch").hidden = false; TOUCH.on = true }
-  UI.music(); if (!save) { UI.save(); setTimeout(() => UI.toast("WASD move · Mouse aim · Left Click attack · Right Click parry · Shift dash · Space jump"), 2200) }
+  UI.music(); if (!save) { UI.save(); setTimeout(() => UI.toast("WASD move · Mouse aim · Left Click attack (hold to charge) · Right Click parry · Shift roll · Space jump"), 2200) }
 }
 $("#bRise").onclick = () => { $("#death").hidden = true; respawn(); UI.music(); UI.save(); snd("ui-close") };
 
@@ -65,7 +65,7 @@ const TABS = ["Hero", "Stats", "Bag", "Controls", "Settings"];
 function openMenu(t, fromTitle) { paused = true; $("#menu").hidden = false; $("#menu").dataset.title = fromTitle ? 1 : ""; $("#mSave").hidden = $("#mQuit").hidden = !!fromTitle; tab(t || "Hero"); snd("ui-open") }
 function closeMenu() { paused = false; $("#menu").hidden = true; snd("ui-close") }
 const KEYCAP = s => `<kbd>${s}</kbd>`;
-const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (slash parries attacks it meets)", "Left Click / J"], ["Parry", "Right Click / K"], ["Dash (2 charges)", "Shift"], ["Jump (over shockwaves, down ledges)", "Space"], ["Attack in the air", "Plunge slam"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu", "Esc / Tab"]];
+const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged slash (hold, release; kept through rolls)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Roll (2 charges, dodges boss shockwaves and shots)", "Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Attack in the air", "Plunge slam"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu", "Esc / Tab"]];
 function tab(t) {
   $("#tabs").innerHTML = TABS.filter(x => !$("#menu").dataset.title || x === "Controls" || x === "Settings").map(x => `<button class="btn ${x === t ? "" : "ghost"}" data-t="${x}">${x}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => { snd("ui-click"); tab(b.dataset.t) });
@@ -76,7 +76,7 @@ function tab(t) {
     m.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const n = Math.min(me.sp, +b.dataset.n); me.sp -= n; me.stat[b.dataset.s] += n; snd("buy"); UI.save(); tab("Stats") });
   }
   if (t === "Bag") { m.innerHTML = Object.keys(ITEMS).map(k => `<div class="row"><span><b>${ITEMS[k].n}</b> ×${me.items[k]}<br><small class="dim">${ITEMS[k].d}</small></span><button class="btn small" data-u="${k}" ${me.items[k] ? "" : "disabled"}>Use</button></div>`).join("") + `<p class="dim">Gear: ${me.up.boots ? "Swift Boots · " : ""}${me.up.ring ? "Ruby Ring · " : ""}Heart Crystals ×${me.up.heart}</p>`; m.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { useItem(b.dataset.u); tab("Bag") }) }
-  if (t === "Controls") m.innerHTML = `<div class="keys">${CONTROLS.map(r => `<div class="krow"><span>${r[0]}</span><span>${r[1].split(" / ").map(KEYCAP).join(" ")}</span></div>`).join("")}</div><p class="dim">Touch screens get an on-screen stick and buttons.</p>`;
+  if (t === "Controls") m.innerHTML = `<div class="keys">${CONTROLS.map(r => `<div class="krow"><span>${r[0]}</span><span>${r[1].split(" / ").map(KEYCAP).join(" ")}</span></div>`).join("")}</div><p class="dim">Touch screens get an on-screen stick and buttons. Hold the Attack button to charge.</p>`;
   if (t === "Settings") {
     const v = window.AUDIO ? AUDIO.volumes : { master: 1, music: .6, sfx: .8 };
     m.innerHTML = ["master", "music", "sfx"].map(k => `<label class="row"><span>${{ master: "Master volume", music: "Music", sfx: "Sound effects" }[k]}</span><input type="range" min="0" max="1" step="0.05" value="${v[k]}" data-v="${k}"></label>`).join("") + `<label class="row"><span>Screen shake</span><input type="checkbox" id="optShake" ${OPT.shake ? "checked" : ""}></label><label class="row"><span>Damage numbers</span><input type="checkbox" id="optNum" ${OPT.nums ? "checked" : ""}></label>`;
@@ -136,7 +136,8 @@ function interact() {
   stick.addEventListener("pointermove", e => { if (e.pointerId !== sid) return; let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx, dy), m = 50; if (l > m) { dx *= m / l; dy *= m / l } knob.style.transform = `translate(${dx}px,${dy}px)`; TOUCH.mx = dx / m; TOUCH.my = dy / m; if (l > 10) P.aim = Math.atan2(dy, dx) });
   const end = () => { sid = null; knob.style.transform = ""; TOUCH.mx = TOUCH.my = 0 };
   stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-  document.querySelectorAll("#touch [data-a]").forEach(b => { const a = b.dataset.a; b.addEventListener("pointerdown", e => { e.preventDefault(); THELD[a] = 1; TPRESS[a] = 1; if (a === "attack") MOUSE.lp = 1 }); ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => THELD[a] = 0)) });
+  // Pointer capture keeps a held button (charging Attack) from letting go when the finger drifts off it.
+  document.querySelectorAll("#touch [data-a]").forEach(b => { const a = b.dataset.a; b.addEventListener("pointerdown", e => { e.preventDefault(); THELD[a] = 1; TPRESS[a] = 1; if (a === "attack") MOUSE.lp = 1; try { b.setPointerCapture(e.pointerId) } catch (x) { } }); ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => THELD[a] = 0)) });
   $("#tMenu").onclick = () => openMenu();
 }
 
