@@ -56,7 +56,7 @@ const PROJ = [], HAZ = [], LOOT = [], GHOST = [];
 /* ---------- Damage ---------- */
 function hurtPlayer(raw, src, kind) {
   if (P.dead || P.iframes > 0 || P.cuts) return false;
-  if (kind !== "area" && P.z > 14 && kind !== "air") return false;
+  if (kind !== "area" && P.z > 14 && kind !== "air" && !(src && src.noJump)) return false; // boss shots and hazards set noJump: only rolling dodges them
   const sx = src ? src.x : P.x, sy = src ? src.y : P.y;
   // Parry: dedicated window from any side, or a slash whose arc faces the attack.
   if (kind !== "area" && kind !== "unparryable") {
@@ -384,9 +384,10 @@ function updProj(dt) {
       }
       if (gone && p.boom && p.life <= 0) { P.casting = p.mag; explode(p.x, p.y, p.boom * .8, p.mult * .8, ["#ffd27a", "#ff8a3a"], true); P.casting = 0 }
     } else if (!P.dead) {
-      if (dist(p.x, p.y, P.x, P.y - 28 - P.z) < p.r + 12) {
+      const bossShot = !!(p.from && p.from.boss); // a boss shot hits at body height even mid-jump
+      if (dist(p.x, p.y, P.x, P.y - 28 - (bossShot ? 0 : P.z)) < p.r + 12) {
         if (P.parryT > 0 && p.reflect) { reflectProj(p, P.parryT > .1); continue }
-        const r = hurtPlayer(p.dmg, { x: p.x, y: p.y + 28, onParry: null }, p.reflect ? "proj" : "unparryable");
+        const r = hurtPlayer(p.dmg, { x: p.x, y: p.y + 28, onParry: null, noJump: bossShot }, p.reflect ? "proj" : "unparryable");
         if (r === "parry" && p.reflect) { reflectProj(p, false); continue }
         if (r) { gone = true; if (p.onHit) p.onHit(p) }
       }
@@ -485,6 +486,8 @@ function pillar(e) {
   for (let i = 0; i < 26; i++) part({ x: e.x + rand(-18, 18), y: e.y - rand(0, 220), vy: -rand(40, 200), life: rand(.3, .7), size: pick([4, 6, 8]), col: pick(["#ffffff", "#fff2a8", "#ffd45c"]), add: 1, front: true });
   dealDmg(e, 4, { kb: 40, stop: .05, mag: 1, cols: ["#fff2a8", "#ffffff"] }); snd("hit-crit", { rate: .8 });
 }
+// Boss waves, lines and pools hit a jumping hero too; only rolling (i-frames) or moving away dodges them.
+const bossHaz = h => !!(h.from && h.from.boss);
 function updHaz(dt) {
   if (P.wyrm) { // Dragon Knight leap: rise, glide to the target, crash down.
     const w = P.wyrm; P.x = lerp(P.x, w.tx, 1 - Math.exp(-4 * dt)); P.y = lerp(P.y, w.ty, 1 - Math.exp(-4 * dt)); P.z = Math.max(P.z, 1);
@@ -494,9 +497,9 @@ function updHaz(dt) {
   for (let i = HAZ.length - 1; i >= 0; i--) {
     const h = HAZ[i]; if (!h) continue; // same for HAZ
     h.t += dt;
-    if (h.kind === "wave") { h.r += h.sp * dt; if (!h.hit && P.z < 10 && Math.abs(dist(h.x, h.y, P.x, P.y) - h.r) < h.w / 2 + 6 && (!h.arc || Math.abs(angDiff(Math.atan2(P.y - h.y, P.x - h.x), h.ang)) < h.arc)) { if (hurtPlayer(h.dmg, h, "area")) h.hit = true } }
-    else if (h.kind === "line") { h.d += h.sp * dt; const px = h.x + Math.cos(h.ang) * h.d, py = h.y + Math.sin(h.ang) * h.d; h.px = px; h.py = py; if (!h.hit && P.z < 10) { const qx = P.x - px, qy = P.y - py, along = qx * Math.cos(h.ang) + qy * Math.sin(h.ang), side = -qx * Math.sin(h.ang) + qy * Math.cos(h.ang); if (Math.abs(along) < 16 && Math.abs(side) < h.len / 2) { if (hurtPlayer(h.dmg, { x: px, y: py }, "area")) h.hit = true } } if (Math.random() < .6) part({ x: px + rand(-h.len / 2, h.len / 2) * -Math.sin(h.ang), y: py + rand(-h.len / 2, h.len / 2) * Math.cos(h.ang), vy: -rand(40, 100), life: .4, size: 4, col: pick(h.cols), g: 200 }) }
-    else if (h.kind === "pool") { h.tick -= dt; if (h.tick <= 0 && dist(h.x, h.y, P.x, P.y) < h.r && P.z < 10) { h.tick = .5; hurtPlayer(h.dmg, null, "area") } if (Math.random() < .3) part({ x: h.x + rand(-h.r, h.r) * .8, y: h.y + rand(-h.r, h.r) * .45, vy: -rand(20, 50), life: .8, size: 4, col: pick(h.cols), a: .5 }) }
+    if (h.kind === "wave") { h.r += h.sp * dt; if (!h.hit && (bossHaz(h) || P.z < 10) && Math.abs(dist(h.x, h.y, P.x, P.y) - h.r) < h.w / 2 + 6 && (!h.arc || Math.abs(angDiff(Math.atan2(P.y - h.y, P.x - h.x), h.ang)) < h.arc)) { if (hurtPlayer(h.dmg, h, "area")) h.hit = true } }
+    else if (h.kind === "line") { h.d += h.sp * dt; const px = h.x + Math.cos(h.ang) * h.d, py = h.y + Math.sin(h.ang) * h.d; h.px = px; h.py = py; if (!h.hit && (bossHaz(h) || P.z < 10)) { const qx = P.x - px, qy = P.y - py, along = qx * Math.cos(h.ang) + qy * Math.sin(h.ang), side = -qx * Math.sin(h.ang) + qy * Math.cos(h.ang); if (Math.abs(along) < 16 && Math.abs(side) < h.len / 2) { if (hurtPlayer(h.dmg, { x: px, y: py }, "area")) h.hit = true } } if (Math.random() < .6) part({ x: px + rand(-h.len / 2, h.len / 2) * -Math.sin(h.ang), y: py + rand(-h.len / 2, h.len / 2) * Math.cos(h.ang), vy: -rand(40, 100), life: .4, size: 4, col: pick(h.cols), g: 200 }) }
+    else if (h.kind === "pool") { h.tick -= dt; if (h.tick <= 0 && dist(h.x, h.y, P.x, P.y) < h.r && (bossHaz(h) || P.z < 10)) { h.tick = .5; hurtPlayer(h.dmg, null, "area") } if (Math.random() < .3) part({ x: h.x + rand(-h.r, h.r) * .8, y: h.y + rand(-h.r, h.r) * .45, vy: -rand(20, 50), life: .8, size: 4, col: pick(h.cols), a: .5 }) }
     else if (h.kind === "rain") { h.tick -= dt; for (let k = 0; k < 3; k++) part({ x: h.x + rand(-h.r, h.r), y: h.y + rand(-h.r * .6, h.r * .6) - 200, vy: 1400, life: .14, size: 3, col: "#e9ffcf", kind: "spark", add: 1, front: true }); if (h.tick <= 0) { h.tick = .14; for (const e of allFoes()) if (!e.dead && dist(h.x, h.y, e.x, e.y) < h.r + (e.r || 16)) dealDmg(e, .5, { kb: 5, stop: 0, ultGain: 0, mag: 1 }) } }
     else if (h.kind === "mark" && h.t >= h.life) { h.done && h.done(h) }
     if (h.t >= h.life) HAZ.splice(i, 1);
