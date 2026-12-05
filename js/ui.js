@@ -10,7 +10,7 @@ const UI = {
   music(name) { if (!window.AUDIO) return; if (name) return AUDIO.music(name); const r = regAt(P.x, P.y); AUDIO.music(activeBoss && activeBoss.state === "fight" ? "boss" : REGION[r].music) },
   save() {
     if (mode !== "game" || P.dead) return;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); UI.saved = 1.5 } catch (e) { }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, map: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); UI.saved = 1.5 } catch (e) { }
   },
   load() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return d && d.v === 2 ? d : null } catch (e) { return null } },
   death() { $("#death").hidden = false; snd("ui-open") }
@@ -53,8 +53,8 @@ $("#bSkip").onclick = () => startGame(null);
 function startGame(save) {
   clearInterval(ti);
   if (save) { Object.assign(me, fresh(), save.me); me.items = Object.assign(fresh().items, save.me.items); me.up = Object.assign(fresh().up, save.me.up); me.stat = Object.assign(fresh().stat, save.me.stat);
-    if (!save.me.statV) { me.sp = (me.lvl - 1) * 3; me.statV = 1 } /* older saves get points for levels already earned */ P.x = save.x; P.y = save.y; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) { P.x = 4096; P.y = 4128 } }
-  else { P.x = 4096; P.y = 4128 }
+    if (!save.me.statV) { me.sp = (me.lvl - 1) * 3; me.statV = 1 } /* older saves get points for levels already earned */ P.x = save.x; P.y = save.y; if (save.map !== 2 || boxHits(P.x, P.y, P.hw, P.hh)) { P.x = SPAWN.x; P.y = SPAWN.y } } /* saves from the old map start at the plaza */
+  else { P.x = SPAWN.x; P.y = SPAWN.y }
   const st = stats(); if (!save) { me.hp = st.mhp; me.mp = st.mmp } me.hp = Math.min(me.hp || st.mhp, st.mhp); me.mp = Math.min(me.mp || st.mmp, st.mmp);
   Object.assign(P, { dead: false, z: 0, vz: 0, hop: false, iframes: 1, vx: 0, vy: 0, zone: "" });
   resetFoes(); CAM.x = P.x; CAM.y = P.y; mode = "game"; show(""); ["title", "create", "intro"].forEach(s => $("#" + s).hidden = true);
@@ -163,7 +163,7 @@ function ambient(dt, vx, vy, vw, vh) {
 
 /* ---------- HUD (drawn on the canvas in screen pixels) ---------- */
 let MINI = null;
-function buildMini() { if (MINI || LOAD.n < 16) return; MINI = document.createElement("canvas"); MINI.width = MINI.height = 512; const g = MINI.getContext("2d"); g.imageSmoothingEnabled = true; for (const s of SEC) g.drawImage(s.im, s.x / 16, s.y / 16, 128, 128) }
+function buildMini() { if (MINI || !MAPIMG.complete) return; MINI = document.createElement("canvas"); MINI.width = MINI.height = 512; const g = MINI.getContext("2d"); g.imageSmoothingEnabled = true; g.drawImage(MAPIMG, 0, 0, 512, 512) }
 function rr(x, y, w, h, r, fill, stroke, lw) { cx.beginPath(); cx.roundRect(x, y, w, h, r); if (fill) { cx.fillStyle = fill; cx.fill() } if (stroke) { cx.lineWidth = lw || 3; cx.strokeStyle = stroke; cx.stroke() } }
 function txt(s, x, y, size, col, al, stroke) { cx.font = `bold ${size}px "Pixelify Sans",monospace`; cx.textAlign = al || "left"; if (stroke !== false) { cx.lineWidth = Math.max(3, size / 5); cx.strokeStyle = "#1a1230"; cx.strokeText(s, x, y) } cx.fillStyle = col; cx.fillText(s, x, y) }
 function bar(x, y, w, h, k, col, ghost) { rr(x, y, w, h, 4, "#1a1230cc", "#1a1230", 2); if (ghost !== undefined && ghost > k) { cx.fillStyle = "#fff6"; cx.fillRect(x + 2, y + 2, (w - 4) * ghost, h - 4) } cx.fillStyle = col; cx.fillRect(x + 2, y + 2, (w - 4) * clamp(k, 0, 1), h - 4); cx.fillStyle = "#ffffff30"; cx.fillRect(x + 2, y + 2, (w - 4) * clamp(k, 0, 1), (h - 4) / 3) }
@@ -234,7 +234,7 @@ function drawBigMap() {
   rr(x0 - 8, y0 - 8, S + 16, S + 16, 14, "#241a3d", "#ffe9c4", 4); if (MINI) cx.drawImage(MINI, x0, y0, S, S);
   const k = S / MW; for (const b of BOSSES) { txt(me.bosses[b.id] ? "✔" : "☠", x0 + b.hx * k, y0 + b.hy * k + 8, 24, me.bosses[b.id] ? "#8affd0" : "#ff7a8a", "center"); txt(b.n, x0 + b.hx * k, y0 + b.hy * k + 24, 12, "#ffffff", "center") }
   for (const ch of CHESTS) if (!me.chests.includes(ch.id)) { cx.fillStyle = "#ffe27a"; cx.fillRect(x0 + ch.x * k - 3, y0 + ch.y * k - 3, 6, 6) }
-  txt("Aurelia Plaza", x0 + 4096 * k, y0 + 4300 * k, 14, "#ffe9c4", "center");
+  txt("Aurelia Plaza", x0 + SPAWN.x * k, y0 + (SPAWN.y + 200) * k, 14, "#ffe9c4", "center");
   cx.save(); cx.translate(x0 + P.x * k, y0 + P.y * k); cx.rotate(P.aim); cx.fillStyle = "#fff"; cx.strokeStyle = "#1a1230"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(12, 0); cx.lineTo(-8, -8); cx.lineTo(-4, 0); cx.lineTo(-8, 8); cx.closePath(); cx.fill(); cx.stroke(); cx.restore();
   txt("M to close · gold squares are chests · ☠ guardians", W / 2, y0 + S + 30, 14, "#ffe9c4", "center");
 }

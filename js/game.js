@@ -35,7 +35,7 @@ function stats() {
     spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1) * (1 + agi), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
   };
 }
-const P = { x: 4096, y: 4128, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
+const P = { x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
 const PROJ = [], HAZ = [], LOOT = [], GHOST = [];
 
 /* ---------- Damage ---------- */
@@ -83,7 +83,7 @@ function playerDie() {
   setTimeout(() => { if (window.UI) UI.death() }, 1300);
 }
 function respawn() {
-  P.dead = false; const st = stats(); me.hp = st.mhp; me.mp = st.mmp; P.x = 4096; P.y = 4128; P.iframes = 2; P.z = 0;
+  P.dead = false; const st = stats(); me.hp = st.mhp; me.mp = st.mmp; P.x = SPAWN.x; P.y = SPAWN.y; P.iframes = 2; P.z = 0;
   me.gold = Math.floor(me.gold * .85); if (window.resetFoes) resetFoes(); CAM.x = P.x; CAM.y = P.y;
 }
 // Damage an enemy or boss from the player. Returns damage dealt.
@@ -155,7 +155,7 @@ function updPlayer(dt) {
   const fa = MOUSE.used || P.atkT > 0 ? P.aim : P.mv ? Math.atan2(iy, ix) : null;
   if (fa !== null) { const cs = Math.cos(fa), sn = Math.sin(fa); P.dir = Math.abs(cs) > Math.abs(sn) * .9 ? (cs < 0 ? 2 : 3) : (sn < 0 ? 1 : 0) }
   if (P.mv && P.z === 0) { P.walkT += dt; if (P.walkT > .28) { P.walkT = 0; footDust() } }
-  // Jump: fake height with gravity; a south ledge can be hopped down.
+  // Jump: fake height with gravity. Jumps never cross cliffs, water or lava.
   if (P.buf.jump && P.z === 0 && !P.hop) { delete P.buf.jump; P.vz = me.ci === 6 ? 470 : 340; P.z = .1; P.sq = -.18; snd("jump"); burst(P.x, P.y, 6, dustCols(), 80, .3, 4) }
   if (P.z > 0) {
     P.vz -= 1150 * dt; P.z += P.vz * dt;
@@ -354,7 +354,7 @@ function skillBody(st) {
       for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < R + (e.r || 16)) { dealDmg(e, 1.8, { kb: 80, stop: 0 }); e.frozen = 2.2 } shake(.3); hitstop(.06) } break;
     case 2: { let tgt = null, bd = 300; for (const e of allFoes()) { if (e.dead) continue; const d = dist(P.x, P.y, e.x, e.y); if (d < bd && Math.abs(angDiff(Math.atan2(e.y - P.y, e.x - P.x), a)) < 1) { bd = d; tgt = e } }
       smoke(P.x, P.y - 20, "#3b3150", .6); burst(P.x, P.y - 20, 14, ["#3b3150", "#6b5a8a"], 160, .5, 6);
-      if (tgt) { const b = Math.atan2(tgt.y - P.y, tgt.x - P.x), nx = tgt.x + Math.cos(b) * ((tgt.r || 16) + 18), ny = tgt.y + Math.sin(b) * 6; if (!boxHits(nx, ny, P.hw, P.hh, false, 0)) { P.x = nx; P.y = ny } P.aim = b + Math.PI; dealDmg(tgt, 3, { critBonus: 1, kb: 80 }); slashFx(tgt.x, tgt.y - 30, P.aim, 46, 3, "#c0b0ff", .3, 12) }
+      if (tgt) { const b = Math.atan2(tgt.y - P.y, tgt.x - P.x), nx = tgt.x + Math.cos(b) * ((tgt.r || 16) + 18), ny = tgt.y + Math.sin(b) * 6; if (sameGround(P.x, P.y, nx, ny)) { P.x = nx; P.y = ny } P.aim = b + Math.PI; dealDmg(tgt, 3, { critBonus: 1, kb: 80 }); slashFx(tgt.x, tgt.y - 30, P.aim, 46, 3, "#c0b0ff", .3, 12) }
       else moveEnt(P, Math.cos(a) * 180, Math.sin(a) * 180);
       smoke(P.x, P.y - 20, "#3b3150", .6); P.iframes = Math.max(P.iframes, .4); snd("dash", { rate: .7 }) } break;
     case 3: for (let i = -3; i <= 3; i++) { const b = a + i * .16; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 760, vy: Math.sin(b) * 760, kind: "arrow", mine: true, mult: 1, pierce: 1, life: .9, trail: "#e9ffcf" }) } snd("arrow-shoot", { rate: .8 }); shake(.15); ring(P.x, P.y - 28, 6, 50, "#e9ffcf", .3, 3); break;
@@ -385,7 +385,7 @@ function updSkillsBody(dt, st) {
     if (P.cuts.t <= 0) {
       const e = P.cuts.list.shift();
       if (!e) { P.cuts = null; flash(.2); shake(.3) }
-      else if (!e.dead) { P.cuts.t = .09; smoke(P.x, P.y - 20, "#3b3150", .5); P.x = e.x - 30 * Math.sign(e.x - P.x || 1); P.y = e.y + 4; P.aim = Math.atan2(e.y - P.y, e.x - P.x);
+      else if (!e.dead) { P.cuts.t = .09; smoke(P.x, P.y - 20, "#3b3150", .5); { const nx = e.x - 30 * Math.sign(e.x - P.x || 1), ny = e.y + 4; if (sameGround(P.x, P.y, nx, ny)) { P.x = nx; P.y = ny } } P.aim = Math.atan2(e.y - P.y, e.x - P.x);
         slashFx(e.x, e.y - 30, rand(0, 6.28), 50, 3.6, "#d8ccff", .25, 10); dealDmg(e, 2.2, { critBonus: 1, kb: 10, stop: .03, ultGain: 0 }); snd("swing", { rate: 1.3 }) }
     }
   }
@@ -403,7 +403,7 @@ function ultBody(st) {
     case 3: HAZ.push({ kind: "rain", x: tx, y: ty, r: 160, life: 3.2, t: 0, tick: 0 }); break;
     case 4: P.fury = 9; burst(P.x, P.y - 30, 40, ["#ff5a4a", "#ffb0a0", "#ffffff"], 400, .7, 6); break;
     case 5: { me.hp = st.mhp; let n = 0; for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < 560) setTimeout(() => pillar(e), 250 + (n++) * 90) } break;
-    case 6: { P.z = 1; P.vz = 620; P.wyrm = { tx: clamp(tx, P.x - 340, P.x + 340), ty: clamp(ty, P.y - 340, P.y + 340) }; P.iframes = 2 } break;
+    case 6: { P.z = 1; P.vz = 620; P.wyrm = { tx: clamp(tx, P.x - 340, P.x + 340), ty: clamp(ty, P.y - 340, P.y + 340), sx: P.x, sy: P.y }; P.iframes = 2 } break;
   }
 }
 function meteor(x, y, R, mult, col) {
@@ -419,7 +419,7 @@ function updHaz(dt) {
   if (P.wyrm) { // Dragon Knight leap: rise, glide to the target, crash down.
     const w = P.wyrm; P.x = lerp(P.x, w.tx, 1 - Math.exp(-4 * dt)); P.y = lerp(P.y, w.ty, 1 - Math.exp(-4 * dt)); P.z = Math.max(P.z, 1);
     part({ x: P.x + rand(-10, 10), y: P.y - P.z - 20, vy: 60, life: .3, size: 6, col: pick(["#ff8a3a", "#ffd27a"]), add: 1 });
-    if (P.vz < 0 && P.z < 30) { P.wyrm = null; P.z = 0; P.vz = 0; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) P.hop = true; P.casting = 1; explode(P.x, P.y, 170, 4.2, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0; ring(P.x, P.y, 20, 260, "#ff9a4a", .7, 10); shake(.8) }
+    if (P.vz < 0 && P.z < 30) { P.wyrm = null; P.z = 0; P.vz = 0; if (!sameGround(w.sx, w.sy, P.x, P.y)) { P.x = w.sx; P.y = w.sy } /* never lands across a cliff or channel */ P.casting = 1; explode(P.x, P.y, 170, 4.2, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0; ring(P.x, P.y, 20, 260, "#ff9a4a", .7, 10); shake(.8) }
   }
   for (let i = HAZ.length - 1; i >= 0; i--) {
     const h = HAZ[i]; if (!h) continue; // same for HAZ

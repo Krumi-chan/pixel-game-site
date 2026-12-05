@@ -22,8 +22,6 @@ addEventListener("resize", resize); resize();
 /* ---------- Terrain grid (world/terrain.js) ---------- */
 function unrle(s) { let o = "", n = ""; for (const c of s) { if (c >= "0" && c <= "9") n += c; else { o += c.repeat(n ? +n : 1); n = "" } } return o }
 const TG = TERR.rows.map(unrle), RG = TERR.reg.map(r => unrle(r).split(""));
-// The plaza's grassy plots count as the hub, not the meadows.
-for (let y = 92; y <= 150; y++) for (let x = 98; x <= 158; x++) RG[y][x] = "h";
 const tileAt = (tx, ty) => tx < 0 || ty < 0 || tx > 255 || ty > 255 ? "#" : TG[ty][tx];
 const regAt = (x, y) => RG[clamp(Math.floor(y / TS), 0, 255)][clamp(Math.floor(x / TS), 0, 255)];
 const REGION = {
@@ -35,24 +33,57 @@ const REGION = {
 };
 // Static colliders (buildings, props): {x, y, w, h} in world px.
 const RECTS = [];
-// A box is centred on x with its bottom edge at y. In the air, cliffs can be crossed only while falling south (a ledge hop).
-function boxHits(x, y, hw, hh, air, vy) {
-  const x0 = Math.floor((x - hw) / TS), x1 = Math.floor((x + hw) / TS), y0 = Math.floor((y - hh) / TS), y1 = Math.floor(y / TS);
-  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-    const c = tileAt(tx, ty);
-    if (c === "~" || c === "L" || c === "T") return true;
-    if (c === "#" && !(air && vy > 0)) return true;
-  }
-  for (const r of RECTS) if (x + hw > r.x && x - hw < r.x + r.w && y > r.y && y - hh < r.y + r.h) return true;
-  return false;
+
+/* ---------- Surfaces (world/surfaces.js): the authoritative collision ----------
+   One byte per source pixel of the 1254 px map (one source pixel = KS world px): 0 L0 floor, 1 L1 terrace, 2 L2 summit,
+   10-17 ramps, 255 blocked (cliff, water, lava, edge). Port of the map handoff's runtime/navigation.js:
+   the same surface connects, two different floors never do, and a ramp joins only its two levels, at its two ends. */
+const SURF = new Uint8Array(SRC * SRC), SPAWN = { x: NAV.spawn[0] * KS, y: NAV.spawn[1] * KS };
+{
+  const code = { a: 0, b: 1, c: 2, x: 255 }; for (let k = 0; k < 8; k++) code[String.fromCharCode(107 + k)] = 10 + k;
+  let i = 0, n = 0;
+  for (let j = 0; j < SURF_RLE.length; j++) { const ch = SURF_RLE.charCodeAt(j); if (ch < 58) { n = n * 10 + ch - 48; continue } const k = n || 1; SURF.fill(code[SURF_RLE[j]], i, i + k); i += k; n = 0 }
 }
-const walkable = (x, y) => !boxHits(x, y, 6, 4, false, 0);
-// Moves an entity {x, y, hw, hh} with axis separation and small steps. Returns true if it bumped something.
-function moveEnt(e, dx, dy, air, vy) {
+const RAMPS = {}; for (const r of NAV.ramps) RAMPS[r.surface_id] = r;
+const surfAt = (x, y) => { const a = Math.floor(x / KS), b = Math.floor(y / KS); return a < 0 || b < 0 || a >= SRC || b >= SRC ? 255 : SURF[b * SRC + a] };
+function rampT(r, x, y) { const dx = r.upper[0] - r.lower[0], dy = r.upper[1] - r.lower[1]; return clamp(((x / KS - r.lower[0]) * dx + (y / KS - r.lower[1]) * dy) / (dx * dx + dy * dy), 0, 1) }
+// Height in levels at a world point (ramps blend between their two levels); null if blocked.
+function levelAt(x, y) { const s = surfAt(x, y); if (s <= 2) return s; const r = RAMPS[s]; return r ? r.from_level + rampT(r, x, y) * (r.to_level - r.from_level) : null }
+// Can one probe point step from surface a at (x, y) to surface b at (qx, qy)? A point already inside a blocked pixel may always leave it.
+function edgeOk(a, b, x, y, qx, qy) {
+  if (b === 255) return false;
+  if (a === b || a === 255) return true;
+  const ar = RAMPS[a], br = RAMPS[b]; if (ar && br) return false;
+  const r = ar || br; if (!r) return false;
+  const flat = ar ? b : a, t = ar ? rampT(r, x, y) : rampT(r, qx, qy);
+  return (flat === r.from_level && t <= r.endpoint_tolerance) || (flat === r.to_level && t >= 1 - r.endpoint_tolerance);
+}
+// The feet box is centred on x with its bottom edge at y. Probes run round its edge, never more than one source pixel apart.
+function probes(hw, hh) {
+  const k = `${hw},${hh}`; if (probes[k]) return probes[k];
+  const nx = Math.max(1, Math.ceil(2 * hw / KS)), ny = Math.max(1, Math.ceil(hh / KS)), o = [];
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) if (i === 0 || i === nx || j === 0 || j === ny) o.push([-hw + 2 * hw * i / nx, -hh * j / ny]);
+  return probes[k] = o;
+}
+function stepOk(x0, y0, x1, y1, hw, hh) {
+  for (const [ox, oy] of probes(hw, hh)) { const ax = x0 + ox, ay = y0 + oy, bx = x1 + ox, by = y1 + oy; if (!edgeOk(surfAt(ax, ay), surfAt(bx, by), ax, ay, bx, by)) return false }
+  return true;
+}
+const rectHit = (x, y, hw, hh) => RECTS.some(r => x + hw > r.x && x - hw < r.x + r.w && y > r.y && y - hh < r.y + r.h);
+// True if a feet box standing at (x, y) touches anything blocked. Jumps never cross cliffs, water or lava.
+function boxHits(x, y, hw, hh) {
+  for (const [ox, oy] of probes(hw, hh)) if (surfAt(x + ox, y + oy) === 255) return true;
+  return rectHit(x, y, hw, hh);
+}
+const walkable = (x, y) => !boxHits(x, y, 6, 4);
+// Teleports (backstab, ultimate cuts, leaps) may land only on the same floor and land they left from.
+const sameGround = (x0, y0, x1, y1, hw = 10, hh = 8) => !boxHits(x1, y1, hw, hh) && surfAt(x0, y0) === surfAt(x1, y1) && regAt(x0, y0) === regAt(x1, y1);
+// Moves an entity {x, y, hw, hh} with axis separation and steps under one source pixel. Returns true if it bumped something.
+function moveEnt(e, dx, dy) {
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6)); let bump = false;
   for (let i = 0; i < n; i++) {
-    const nx = e.x + dx / n; if (!boxHits(nx, e.y, e.hw, e.hh, air, vy)) e.x = nx; else bump = true;
-    const ny = e.y + dy / n; if (!boxHits(e.x, ny, e.hw, e.hh, air, vy)) e.y = ny; else bump = true;
+    const nx = e.x + dx / n; if (stepOk(e.x, e.y, nx, e.y, e.hw, e.hh) && !rectHit(nx, e.y, e.hw, e.hh)) e.x = nx; else bump = true;
+    const ny = e.y + dy / n; if (stepOk(e.x, e.y, e.x, ny, e.hw, e.hh) && !rectHit(e.x, ny, e.hw, e.hh)) e.y = ny; else bump = true;
   }
   e.x = clamp(e.x, 16, MW - 16); e.y = clamp(e.y, 16, MH - 16);
   return bump;
@@ -66,11 +97,9 @@ for (let y = 1; y < 255; y++) for (let x = 1; x < 255; x++) {
   else if (c === "L" && (x * 7 + y * 13) % 9 === 0) LAVA_EDGE.push([x, y]);
 }
 
-/* ---------- Map images ---------- */
-const SEC = [], LOAD = { n: 0, total: 17 };
-for (let r = 1; r <= 4; r++) for (let c = 1; c <= 4; c++) {
-  const im = new Image(); im.onload = () => LOAD.n++; im.src = `assets/map/R${r}C${c}.png`; SEC.push({ im, x: (c - 1) * 2048, y: (r - 1) * 2048 });
-}
+/* ---------- Map image: the original 1254 px painting, drawn KS times larger without smoothing ---------- */
+const MAPIMG = new Image(), LOAD = { n: 0, total: 2 };
+MAPIMG.onload = () => LOAD.n++; MAPIMG.src = "assets/map/map.png";
 const LQ = { water: null, lava: null };
 {
   const im = new Image();
@@ -84,11 +113,9 @@ const LQ = { water: null, lava: null };
   im.src = "assets/map/liquid.png";
 }
 function drawMap(cx0, cy0, vw, vh) {
-  for (const s of SEC) {
-    if (!s.im.complete || s.x > cx0 + vw || s.y > cy0 + vh || s.x + 2048 < cx0 || s.y + 2048 < cy0) continue;
-    const sx = Math.max(0, cx0 - s.x), sy = Math.max(0, cy0 - s.y), ex = Math.min(2048, cx0 + vw - s.x), ey = Math.min(2048, cy0 + vh - s.y);
-    if (ex > sx && ey > sy) cx.drawImage(s.im, sx, sy, ex - sx, ey - sy, s.x + sx, s.y + sy, ex - sx + (ex === 2048), ey - sy + (ey === 2048)); // +1 px overlap hides seams between sections
-  }
+  if (!MAPIMG.complete) return;
+  const x0 = Math.max(0, cx0), y0 = Math.max(0, cy0), x1 = Math.min(MW, cx0 + vw), y1 = Math.min(MH, cy0 + vh);
+  if (x1 > x0 && y1 > y0) cx.drawImage(MAPIMG, x0 / KS, y0 / KS, (x1 - x0) / KS, (y1 - y0) / KS, x0, y0, x1 - x0, y1 - y0);
 }
 
 /* ---------- Animated water, lava, falls ---------- */
@@ -122,7 +149,7 @@ function drawLiquids(cx0, cy0, vw, vh, t) {
   liquidPass(LQ.lava, `rgba(255,120,40,${.1 + .08 * Math.sin(t * 2)})`, 0, 0, 1, "lighter", cx0, cy0, vw, vh);
 }
 // Falls painted in the map, in source pixels of the 1254 px concept.
-const FALLS = [[223, 197, 261, 246, 0], [292, 237, 320, 286, 0], [250, 845, 292, 907, 0], [1070, 857, 1112, 908, 1]].map(([a, b, c, d, l]) => ({ x: a * KS, y: b * KS, w: (c - a) * KS, h: (d - b) * KS, lava: !!l }));
+const FALLS = [[198, 195, 250, 275, 0], [295, 772, 346, 838, 0], [27, 1095, 80, 1172, 0], [986, 166, 1047, 240, 1], [873, 802, 937, 876, 1], [1109, 1038, 1174, 1116, 1]].map(([a, b, c, d, l]) => ({ x: a * KS, y: b * KS, w: (c - a) * KS, h: (d - b) * KS, lava: !!l }));
 const FALLSTREAK = Array.from({ length: 40 }, (_, i) => ({ o: Math.random(), l: rand(.15, .45), s: rand(.8, 1.3), c: i % 3 }));
 function drawFalls(t, cx0, cy0, vw, vh) {
   for (const f of FALLS) {
