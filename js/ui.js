@@ -256,6 +256,7 @@ function frame(now) {
 }
 function frameBody(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+  if (DEV && DEV.lab) { drawBossLab(); endFrameInput(); return } // ?bosslab: animation viewer instead of the game
   if (mode === "game") {
     if (tapped("pause") || TPRESS.pause) { if (!$("#shop").hidden) closeShop(); else if (mapOpen) mapOpen = false; else if (!$("#menu").hidden) closeMenu(); else if ($("#death").hidden) openMenu(tapped("bag") ? "Bag" : "Hero") }
     else if (tapped("bag") && $("#shop").hidden) { if ($("#menu").hidden) openMenu("Bag"); else closeMenu() }
@@ -287,13 +288,13 @@ function drawGame(dt) {
   cx.setTransform(z, 0, 0, z, cv.width / 2 - (vx + vw / 2) * z, cv.height / 2 - (vy + vh / 2) * z); cx.imageSmoothingEnabled = false;
   drawMap(vx, vy, vw, vh); drawLiquids(vx, vy, vw, vh, T); drawFalls(T, vx, vy, vw, vh);
   if (!paused) ambient(dt, vx, vy, vw, vh);
-  drawHaz(); drawLoot();
+  drawHaz(); drawBFX(true); drawLoot();
   const list = worldDrawables().filter(o => o.y > vy - 40 && o.y < vy + vh + 300);
   for (const e of FOES) if (e.x > vx - 100 && e.x < vx + vw + 100 && e.y > vy - 100 && e.y < vy + vh + 150) list.push({ y: e.y, d: () => drawFoe(e) });
   for (const b of BOSSES) list.push({ y: b.y, d: () => drawBoss(b) });
   list.push({ y: P.y, d: drawPlayer });
   list.sort((a, b) => a.y - b.y).forEach(o => o.d());
-  drawProj(); if (OPT.nums) drawParts(false); else { PARTS = PARTS.filter(p => p.kind !== "txt"); drawParts(false) } drawParts(true);
+  drawProj(); drawBFX(false); if (OPT.nums) drawParts(false); else { PARTS = PARTS.filter(p => p.kind !== "txt"); drawParts(false) } drawParts(true);
   drawHUD(dt);
 }
 requestAnimationFrame(frame);

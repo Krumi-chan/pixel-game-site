@@ -1,0 +1,75 @@
+{
+  "src": "~/Documents/Codex/2026-12-05/create-one-image-a-boss-concept/generated_images",
+  "ignored": {
+    "exec-7a9715eb-60e9-4102-a830-2dfd0316912e.png": "eight-boss concept sheet",
+    "exec-0c92cf52-a793-4d6f-8eab-bf0e4c701146.png": "eight-boss concept sheet (revised yeti)",
+    "exec-372aadbb-9b98-4a72-b527-90dbfe610bbe.png": "Dune Sandworm ATTACKS, superseded by exec-88901015"
+  },
+  "bosses": {
+    "golem": {
+      "name": "cinder-golem",
+      "body": "exec-87ad66d8-187c-44e9-926e-9155a044e68e.png",
+      "attacks": "exec-427633fc-768f-4e97-9d7e-a5c3aebba2be.png",
+      "effects": "exec-5698761e-43f9-40cc-993b-1db77ecd9449.png",
+      "atk": ["punch", "slam", "ember", null],
+      "fx": [["burst", 0, 6], ["shockwave", 0, 6], ["ember", 0, 4], ["lava-pool", 0, 6]]
+    },
+    "dragon": {
+      "name": "inferno-dragon",
+      "body": "exec-d8b95468-53f4-479b-a06c-f179723b7ed1.png",
+      "attacks": "exec-15eaafdc-fb87-4385-adc0-fdd15320936d.png",
+      "effects": "exec-b42da628-17c1-43a3-8900-bd0496af4c1a.png",
+      "atk": ["claw", "breath", "leap", "meteor"],
+      "fx": [["smear", 0, 3], ["fireball", 0, 6], ["breath", 0, 6], ["meteor", 0, 3, "meteor-hit", 3, 3]]
+    },
+    "boar": {
+      "name": "thornback-boar",
+      "body": "exec-9c3b8c4d-3b20-41a0-895f-5c4b25cc6ef7.png",
+      "attacks": "exec-0f7dd7a5-e23c-48ba-89aa-0768d8265a44.png",
+      "effects": "exec-c3fd9669-4898-4f39-8a8e-0e458de11b63.png",
+      "atk": ["gore", "charge", "thorns", "stomp"],
+      "fx": [["smear", 0, 6], ["dust", 0, 6], ["thorn", 0, 6], ["leafwave", 0, 6]]
+    },
+    "mushroom": {
+      "name": "mushroom-king",
+      "body": "exec-ba6995ff-244a-47cd-a051-e3560d8fb459.png",
+      "attacks": "exec-cffbbc7e-935e-4962-b7a6-9a96ecedefd7.png",
+      "effects": "exec-ad626d29-a13a-4b2a-9f5e-9ff2ed5f8119.png",
+      "atk": ["bash", "bounce", "spores", "summon"],
+      "fx": [["stars", 0, 6], ["shockwave", 0, 6], ["spore-cloud", 0, 6], ["sprout", 0, 6]]
+    },
+    "scarab": {
+      "name": "scarab-queen",
+      "body": "exec-9c47f3cb-2fde-41be-b72f-c95c77c03a96.png",
+      "attacks": "exec-6d547308-8b51-4278-81b7-7cf28b4edba3.png",
+      "effects": "exec-3892af55-2cfd-4eb3-bfe9-475f21c77f7f.png",
+      "atk": ["thrust", "spit", "storm", "leap"],
+      "fx": [["smear", 0, 6], ["gold", 0, 6], ["sandwave", 0, 6], ["scorpion", 0, 6]]
+    },
+    "sandworm": {
+      "name": "dune-sandworm",
+      "body": "exec-08391684-9317-4a9f-ab20-81e9b5bc32c1.png",
+      "attacks": "exec-88901015-19c0-457a-b3c1-27749f6e3ca5.png",
+      "effects": "exec-ad24a9d7-cc2b-40c0-ace7-08aa6ca53abd.png",
+      "atk": ["tail", "burrow", "spit", "thrash"],
+      "fx": [["smear", 0, 6], ["mound", 0, 3, "erupt", 3, 3], ["sand", 0, 6], ["sandwave", 0, 6]]
+    },
+    "wraith": {
+      "name": "frost-wraith",
+      "body": "exec-a68b9324-d98e-4264-9fb5-320f27519179.png",
+      "attacks": "exec-4253a0d3-79bc-4614-acf9-1e124ee4a5d4.png",
+      "effects": "exec-9414b3d9-ef44-4e99-b517-1f9108999e4b.png",
+      "atk": ["claw", "blink", "volley", "glacier"],
+      "fx": [["smear", 0, 6], ["blink", 0, 6], ["shard", 0, 6], ["spike", 0, 6]],
+      "anchor": "mass"
+    },
+    "yeti": {
+      "name": "frost-yeti",
+      "body": "exec-e4dd1c0c-0fd7-4b45-97b1-03254d62a349.png",
+      "attacks": "exec-349cdd7a-d51a-4d6a-a7de-f9637de136c0.png",
+      "effects": "exec-e5bfa30e-71e3-4703-ab9a-0b119a0de4dd.png",
+      "atk": ["punch", "charge", "boulder", "slam"],
+      "fx": [["burst", 0, 6], ["snow", 0, 6], ["boulder", 0, 3, "boulder-shatter", 3, 3], ["spikewave", 0, 6]]
+    }
+  }
+}
