@@ -10,12 +10,21 @@ const CLS = [
   { n: "Paladin", w: "mace", ac: "#ffd45c", s: [135, 70, 12, 14, 9], wn: "Blessed Mace", k: "Holy Light", u: "Divine Judgment", d: "Tough and steady. Heals with light, smites everything nearby.", p: "Holy Guard", pd: "Hold Parry to raise a shield that blocks 70% of frontal damage. Perfect parries heal 8%." },
   { n: "Dragon Knight", w: "spear", ac: "#ff9a4a", s: [125, 60, 15, 11, 10], wn: "Drake Lance", k: "Dragon Breath", u: "Wyrm Descent", d: "Long lance reach, fire breath and a leaping meteor strike.", p: "Dragon Leap", pd: "Jumps go higher and every landing bursts into a ring of fire." }
 ];
-// Weapons: rng reach, arc width, combo multipliers, rate between swings.
+// Weapons: rng reach, arc width, combo multipliers m, rate between ranged shots.
+// Melee (no spam): wind is the wind-up before the hit lands, rec the recovery after each combo hit (no new swing),
+// win the combo window at the end of recovery. A press in the window chains the next hit; an earlier press is
+// dropped, adds a short lockout and breaks the combo, so mashing deals less than timed presses.
 const WPN = {
-  sword: { rng: 64, arc: 2.3, m: [1, 1.1, 1.9], rate: .26 }, dagger: { rng: 50, arc: 1.9, m: [.75, .8, 1.5], rate: .17, crit: .3 },
-  axe: { rng: 70, arc: 2.7, m: [1.4, 1.4, 2.5], rate: .4 }, mace: { rng: 60, arc: 2.3, m: [1.2, 1.2, 2.1], rate: .32 },
-  spear: { rng: 88, arc: 1.2, m: [1, 1.1, 2], rate: .28 }, bow: { ranged: "arrow", rate: .24, m: [1] }, staff: { ranged: "bolt", rate: .28, m: [1.1] }
+  sword: { rng: 64, arc: 2.3, m: [1.25, 1.4, 2.4], wind: .08, rec: [.35, .35, .6], win: .15 },
+  dagger: { rng: 50, arc: 1.9, m: [.95, 1, 1.9], wind: .05, rec: [.22, .22, .42], win: .13, crit: .3 },
+  axe: { rng: 70, arc: 2.7, m: [1.75, 1.75, 3.1], wind: .14, rec: [.5, .5, .8], win: .17 },
+  mace: { rng: 60, arc: 2.3, m: [1.5, 1.5, 2.6], wind: .11, rec: [.42, .42, .7], win: .16 },
+  spear: { rng: 88, arc: 1.2, m: [1.25, 1.4, 2.5], wind: .09, rec: [.38, .38, .62], win: .15 },
+  bow: { ranged: "arrow", rate: .24, m: [1] }, staff: { ranged: "bolt", rate: .28, m: [1.1] }
 };
+// Melee timing shared by all melee weapons: lock is the lockout added by a too-early press, grace the time after
+// recovery in which a press still chains the combo.
+const MEL = { lock: .15, grace: .1 };
 const xpNeed = l => Math.round(40 * l ** 1.55);
 const me = { name: "Hero", ci: 0, lvl: 1, xp: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 };
 // Levelling works like Blox Fruits: each level gives a small base boost plus 3 stat points to spend.
@@ -34,7 +43,7 @@ function stats() {
     spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1) * (1 + agi), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
   };
 }
-const P = { x: 4096, y: 4128, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
+const P = { x: 4096, y: 4128, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, windT: 0, queued: 0, mash: 0, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
 const PROJ = [], HAZ = [], LOOT = [], GHOST = [];
 
 /* ---------- Damage ---------- */
@@ -168,7 +177,7 @@ function updPlayer(dt) {
   }
   // Dash: two charges, short i-frames, cancels attack recovery.
   if (P.buf.dash && P.charges > 0 && P.dash <= 0 && !P.cuts) {
-    delete P.buf.dash; P.charges--; P.chargeT = 0; P.dash = .15; P.iframes = Math.max(P.iframes, .18); P.atkCd = Math.min(P.atkCd, .05); P.atkT = 0;
+    delete P.buf.dash; P.charges--; P.chargeT = 0; P.dash = .15; P.iframes = Math.max(P.iframes, .18); P.atkCd = Math.min(P.atkCd, .05); P.atkT = 0; P.windT = 0; P.queued = 0; P.mash = 0; P.comboT = 0;
     let dx = ix, dy = iy; if (!dx && !dy) { dx = Math.cos(P.aim); dy = Math.sin(P.aim) } const l = Math.hypot(dx, dy); P.dashV = [dx / l, dy / l];
     P.dashEnd = .2; if (me.ci === 1) P.castAt = T; else P.rollAt = T; snd("dash"); burst(P.x, P.y - 4, 10, dustCols(), 140, .35, 4); ring(P.x, P.y, 4, 30, "rgba(255,255,255,.7)", .25, 3); P.sq = .15;
     if (me.ci === 1) { // Mage: Blink
@@ -181,11 +190,8 @@ function updPlayer(dt) {
   if (P.dashEnd !== undefined) P.dashEnd -= dt;
   if (P.buf.parry && P.parryCd <= 0 && !P.cuts) { delete P.buf.parry; P.parryT = .2; P.parryCd = .42; snd("swing", { rate: 1.5, vol: .5 }); ring(P.x, P.y - 28, 30, 18, "rgba(255,246,216,.9)", .18, 3) }
   // Attacks
-  if (P.buf.atk && P.atkCd <= 0 && P.dash <= 0 && !P.cuts) {
-    if (P.z > 0 && !wp.ranged) { delete P.buf.atk; P.plunge = true; P.vz = Math.min(P.vz, -500) }
-    else if (!wp.ranged) { delete P.buf.atk; meleeSwing(st, wp) }
-    else if (c.w === "staff") { delete P.buf.atk; P.atkCd = wp.rate; magicBolt(1) }
-  }
+  if (!wp.ranged) meleeInput(dt, st, wp);
+  else if (P.buf.atk && P.atkCd <= 0 && P.dash <= 0 && !P.cuts && c.w === "staff") { delete P.buf.atk; P.atkCd = wp.rate; magicBolt(1) }
   if (c.w === "bow") {
     if ((act("attack") || MOUSE.l) && P.atkCd <= 0 && P.bowCh < 0 && !P.cuts) P.bowCh = 0;
     if (P.bowCh >= 0) { P.bowCh += dt; if (P.bowCh > .9 && Math.random() < .4) part({ x: P.x + Math.cos(P.aim) * 26, y: P.y - 28 + Math.sin(P.aim) * 26, vx: rand(-30, 30), vy: rand(-30, 30), life: .3, size: 3, col: "#e9ffcf", add: 1 });
@@ -223,10 +229,26 @@ function land() {
 const dustCols = () => ({ s: ["#ffffff", "#dfefff"], d: ["#f1d3a0", "#d9b07a"], v: ["#9c7a8c", "#6d5466"], g: ["#b8d79a", "#8fb97a"], h: ["#e8cfc6", "#cbb0aa"] })[regAt(P.x, P.y)] || ["#ddd"];
 function footDust() { part({ x: P.x + rand(-6, 6), y: P.y, vx: rand(-15, 15), vy: rand(-25, -5), life: .35, size: 4, col: pick(dustCols()) }); snd("footstep", { vol: .25 }) }
 
+// Melee input: a press swings, chains in the combo window, or is dropped with a lockout when too early.
+function meleeInput(dt, st, wp) {
+  const press = P.buf.atk; delete P.buf.atk; // melee never buffers: a press counts only at the moment it lands
+  if (press && !P.cuts) {
+    if (P.z > 0) { if (P.atkCd <= 0 && P.dash <= 0) { P.plunge = true; P.vz = Math.min(P.vz, -500) } }
+    else if (P.atkCd <= 0 && P.windT <= 0 && P.dash <= 0) startSwing(wp, P.comboT > 0 && !P.mash);
+    else if (P.atkCd <= wp.win && !P.mash) P.queued = 1; // timed press: the next combo hit starts as recovery ends
+    else if (!P.queued && !P.mash) { P.mash = 1; P.atkCd += MEL.lock } // too early: dropped, short lockout, combo broken
+  }
+  if (P.queued && P.atkCd <= 0 && P.windT <= 0 && P.dash <= 0 && !P.cuts) { P.queued = 0; startSwing(wp, true) }
+  if (P.windT > 0 && (P.windT -= dt) <= 0) meleeSwing(st, wp);
+}
+// Commits to a swing: wind-up, then the hit, then recovery with no new swing.
+function startSwing(wp, chain) {
+  P.combo = chain ? (P.combo + 1) % 3 : 0; P.mash = 0; P.queued = 0;
+  P.windT = wp.wind; P.atkCd = wp.wind + wp.rec[P.combo]; P.comboT = P.atkCd + MEL.grace;
+}
 function meleeSwing(st, wp) {
-  P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0; P.comboT = wp.rate + .35;
   const fin = P.combo === 2, dashStrike = P.dashEnd > 0;
-  P.atkCd = wp.rate * (fin ? 1.5 : 1); P.atkT = .16; P.swingAt = T; P.hitSet = new Set(); P.swingM = wp.m[P.combo] * (dashStrike ? 1.3 : 1); P.fin = fin;
+  P.atkT = .16; P.swingAt = T; P.hitSet = new Set(); P.swingM = wp.m[P.combo] * (dashStrike ? 1.3 : 1); P.fin = fin;
   P.aim = assist(P.aim, wp.rng + 60, .5);
   const lunge = fin ? 34 : 18; moveEnt(P, Math.cos(P.aim) * lunge, Math.sin(P.aim) * lunge, P.z > 0, 0);
   const cx0 = P.x, cy0 = P.y - 26, side = P.combo === 1 ? -1 : 1, col = CLS[me.ci].ac;
@@ -586,6 +608,7 @@ function heroFrame() {
   if (P.wyrm || P.z > 0 || P.hop) return f("jump", d, P.plunge || P.wyrm && P.vz < 0 ? 3 : age("jumpAt") < .05 ? 0 : P.vz > 150 ? 1 : P.vz > -60 ? 2 : 3, 1);
   if (age("landAt") < .1) return f("jump", d, 4, 1);
   if (P.spin > 0 || P.cuts) return f("attack", d, 1);
+  if (P.windT > 0) return f("charge", d, 0, 1); // melee wind-up
   if (age("swingAt") < .22) return f("attack", d, heroProg(heroAnim("attack", d).a, age("swingAt") / .22));
   if (P.breath > 0) return f("cast", d, 2);
   if (P.fireCh >= 0 || P.bowCh >= 0) return f("charge", d, Math.floor(T * 6) % 2, 1);
