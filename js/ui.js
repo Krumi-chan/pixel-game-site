@@ -10,7 +10,7 @@ const UI = {
   music(name) { if (!window.AUDIO) return; if (name) return AUDIO.music(name); const r = regAt(P.x, P.y); AUDIO.music(activeBoss && activeBoss.state === "fight" ? "boss" : REGION[r].music) },
   save() {
     if (mode !== "game" || P.dead) return;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); UI.saved = 1.5 } catch (e) { }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, map: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); UI.saved = 1.5 } catch (e) { }
   },
   load() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return d && d.v === 2 ? d : null } catch (e) { return null } },
   death() { $("#death").hidden = false; snd("ui-open") }
@@ -50,13 +50,13 @@ $("#bSkip").onclick = () => startGame(null);
 function startGame(save) {
   clearInterval(ti);
   if (save) { Object.assign(me, fresh(), save.me); me.items = Object.assign(fresh().items, save.me.items); me.up = Object.assign(fresh().up, save.me.up); me.stat = Object.assign(fresh().stat, save.me.stat);
-    if (!save.me.statV) { me.sp = (me.lvl - 1) * 3; me.statV = 1 } /* older saves get points for levels already earned */ P.x = save.x; P.y = save.y; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) { P.x = 4096; P.y = 4128 } }
-  else { P.x = 4096; P.y = 4128 }
+    if (!save.me.statV) { me.sp = (me.lvl - 1) * 3; me.statV = 1 } /* older saves get points for levels already earned */ P.x = save.x; P.y = save.y; if (save.map !== 2 || boxHits(P.x, P.y, P.hw, P.hh)) { P.x = SPAWN.x; P.y = SPAWN.y } } /* saves from the old map start at the plaza */
+  else { P.x = SPAWN.x; P.y = SPAWN.y }
   const st = stats(); if (!save) { me.hp = st.mhp; me.mp = st.mmp } me.hp = Math.min(me.hp || st.mhp, st.mhp); me.mp = Math.min(me.mp || st.mmp, st.mmp);
   Object.assign(P, { dead: false, z: 0, vz: 0, hop: false, iframes: 1, vx: 0, vy: 0, zone: "" });
   resetFoes(); CAM.x = P.x; CAM.y = P.y; mode = "game"; show(""); ["title", "create", "intro"].forEach(s => $("#" + s).hidden = true);
   $("#hudDom").hidden = false; if (matchMedia("(pointer:coarse)").matches) { $("#touch").hidden = false; TOUCH.on = true }
-  UI.music(); if (!save) { UI.save(); setTimeout(() => UI.toast("WASD move · Mouse aim · Left Click attack · Right Click parry · Shift dash · Space jump"), 2200) }
+  UI.music(); if (!save) { UI.save(); setTimeout(() => UI.toast("WASD move · Mouse aim · Left Click attack (hold to charge) · Right Click parry · Shift roll · Space jump"), 2200) }
 }
 $("#bRise").onclick = () => { $("#death").hidden = true; respawn(); UI.music(); UI.save(); snd("ui-close") };
 
@@ -65,7 +65,7 @@ const TABS = ["Hero", "Stats", "Bag", "Controls", "Settings"];
 function openMenu(t, fromTitle) { paused = true; $("#menu").hidden = false; $("#menu").dataset.title = fromTitle ? 1 : ""; $("#mSave").hidden = $("#mQuit").hidden = !!fromTitle; tab(t || "Hero"); snd("ui-open") }
 function closeMenu() { paused = false; $("#menu").hidden = true; snd("ui-close") }
 const KEYCAP = s => `<kbd>${s}</kbd>`;
-const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (slash parries attacks it meets)", "Left Click / J"], ["Parry", "Right Click / K"], ["Dash (2 charges)", "Shift"], ["Jump (over shockwaves, down ledges)", "Space"], ["Attack in the air", "Plunge slam"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu", "Esc / Tab"]];
+const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged slash (hold, release; kept through rolls)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Roll (2 charges, dodges boss shockwaves and shots)", "Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Attack in the air", "Plunge slam"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu", "Esc / Tab"]];
 function tab(t) {
   $("#tabs").innerHTML = TABS.filter(x => !$("#menu").dataset.title || x === "Controls" || x === "Settings").map(x => `<button class="btn ${x === t ? "" : "ghost"}" data-t="${x}">${x}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => { snd("ui-click"); tab(b.dataset.t) });
@@ -76,7 +76,7 @@ function tab(t) {
     m.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const n = Math.min(me.sp, +b.dataset.n); me.sp -= n; me.stat[b.dataset.s] += n; snd("buy"); UI.save(); tab("Stats") });
   }
   if (t === "Bag") { m.innerHTML = Object.keys(ITEMS).map(k => `<div class="row"><span><b>${ITEMS[k].n}</b> ×${me.items[k]}<br><small class="dim">${ITEMS[k].d}</small></span><button class="btn small" data-u="${k}" ${me.items[k] ? "" : "disabled"}>Use</button></div>`).join("") + `<p class="dim">Gear: ${me.up.boots ? "Swift Boots · " : ""}${me.up.ring ? "Ruby Ring · " : ""}Heart Crystals ×${me.up.heart}</p>`; m.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { useItem(b.dataset.u); tab("Bag") }) }
-  if (t === "Controls") m.innerHTML = `<div class="keys">${CONTROLS.map(r => `<div class="krow"><span>${r[0]}</span><span>${r[1].split(" / ").map(KEYCAP).join(" ")}</span></div>`).join("")}</div><p class="dim">Touch screens get an on-screen stick and buttons.</p>`;
+  if (t === "Controls") m.innerHTML = `<div class="keys">${CONTROLS.map(r => `<div class="krow"><span>${r[0]}</span><span>${r[1].split(" / ").map(KEYCAP).join(" ")}</span></div>`).join("")}</div><p class="dim">Touch screens get an on-screen stick and buttons. Hold the Attack button to charge.</p>`;
   if (t === "Settings") {
     const v = window.AUDIO ? AUDIO.volumes : { master: 1, music: .6, sfx: .8 };
     m.innerHTML = ["master", "music", "sfx"].map(k => `<label class="row"><span>${{ master: "Master volume", music: "Music", sfx: "Sound effects" }[k]}</span><input type="range" min="0" max="1" step="0.05" value="${v[k]}" data-v="${k}"></label>`).join("") + `<label class="row"><span>Screen shake</span><input type="checkbox" id="optShake" ${OPT.shake ? "checked" : ""}></label><label class="row"><span>Damage numbers</span><input type="checkbox" id="optNum" ${OPT.nums ? "checked" : ""}></label>`;
@@ -116,7 +116,7 @@ function openShop(npc) {
   draw();
 }
 function iconTo(c, ic) {
-  const g = c.getContext("2d"); g.imageSmoothingEnabled = false; const order = SPR._items, im = IMG.items, i = order ? order.indexOf(ic === "hp" ? "hp-potion" : ic === "mp" ? "mp-potion" : ic) : -1;
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = false; if (ic === "iron-sword" && FX.icon(g, c.width)) return; const order = SPR._items, im = IMG.items, i = order ? order.indexOf(ic === "hp" ? "hp-potion" : ic === "mp" ? "mp-potion" : ic) : -1;
   if (im && i >= 0) g.drawImage(im, i * 16, 0, 16, 16, 0, 0, 32, 32); else { g.fillStyle = "#ffd86b"; g.fillRect(8, 8, 16, 16) }
 }
 function closeShop() { paused = false; $("#shop").hidden = true; snd("ui-close") }
@@ -136,7 +136,8 @@ function interact() {
   stick.addEventListener("pointermove", e => { if (e.pointerId !== sid) return; let dx = e.clientX - ox, dy = e.clientY - oy; const l = Math.hypot(dx, dy), m = 50; if (l > m) { dx *= m / l; dy *= m / l } knob.style.transform = `translate(${dx}px,${dy}px)`; TOUCH.mx = dx / m; TOUCH.my = dy / m; if (l > 10) P.aim = Math.atan2(dy, dx) });
   const end = () => { sid = null; knob.style.transform = ""; TOUCH.mx = TOUCH.my = 0 };
   stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-  document.querySelectorAll("#touch [data-a]").forEach(b => { const a = b.dataset.a; b.addEventListener("pointerdown", e => { e.preventDefault(); THELD[a] = 1; TPRESS[a] = 1; if (a === "attack") MOUSE.lp = 1 }); ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => THELD[a] = 0)) });
+  // Pointer capture keeps a held button (charging Attack) from letting go when the finger drifts off it.
+  document.querySelectorAll("#touch [data-a]").forEach(b => { const a = b.dataset.a; b.addEventListener("pointerdown", e => { e.preventDefault(); THELD[a] = 1; TPRESS[a] = 1; if (a === "attack") MOUSE.lp = 1; try { b.setPointerCapture(e.pointerId) } catch (x) { } }); ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => THELD[a] = 0)) });
   $("#tMenu").onclick = () => openMenu();
 }
 
@@ -160,7 +161,7 @@ function ambient(dt, vx, vy, vw, vh) {
 
 /* ---------- HUD (drawn on the canvas in screen pixels) ---------- */
 let MINI = null;
-function buildMini() { if (MINI || LOAD.n < 16) return; MINI = document.createElement("canvas"); MINI.width = MINI.height = 512; const g = MINI.getContext("2d"); g.imageSmoothingEnabled = true; for (const s of SEC) g.drawImage(s.im, s.x / 16, s.y / 16, 128, 128) }
+function buildMini() { if (MINI || MAPT.some(im => !im.complete)) return; MINI = document.createElement("canvas"); MINI.width = MINI.height = 512; const g = MINI.getContext("2d"); g.imageSmoothingEnabled = true; MAPT.forEach((im, i) => g.drawImage(im, (i % 8) * 64, (i / 8 | 0) * 64, 64, 64)) }
 function rr(x, y, w, h, r, fill, stroke, lw) { cx.beginPath(); cx.roundRect(x, y, w, h, r); if (fill) { cx.fillStyle = fill; cx.fill() } if (stroke) { cx.lineWidth = lw || 3; cx.strokeStyle = stroke; cx.stroke() } }
 function txt(s, x, y, size, col, al, stroke) { cx.font = `bold ${size}px "Pixelify Sans",monospace`; cx.textAlign = al || "left"; if (stroke !== false) { cx.lineWidth = Math.max(3, size / 5); cx.strokeStyle = "#1a1230"; cx.strokeText(s, x, y) } cx.fillStyle = col; cx.fillText(s, x, y) }
 function bar(x, y, w, h, k, col, ghost) { rr(x, y, w, h, 4, "#1a1230cc", "#1a1230", 2); if (ghost !== undefined && ghost > k) { cx.fillStyle = "#fff6"; cx.fillRect(x + 2, y + 2, (w - 4) * ghost, h - 4) } cx.fillStyle = col; cx.fillRect(x + 2, y + 2, (w - 4) * clamp(k, 0, 1), h - 4); cx.fillStyle = "#ffffff30"; cx.fillRect(x + 2, y + 2, (w - 4) * clamp(k, 0, 1), (h - 4) / 3) }
@@ -231,7 +232,7 @@ function drawBigMap() {
   rr(x0 - 8, y0 - 8, S + 16, S + 16, 14, "#241a3d", "#ffe9c4", 4); if (MINI) cx.drawImage(MINI, x0, y0, S, S);
   const k = S / MW; for (const b of BOSSES) { txt(me.bosses[b.id] ? "✔" : "☠", x0 + b.hx * k, y0 + b.hy * k + 8, 24, me.bosses[b.id] ? "#8affd0" : "#ff7a8a", "center"); txt(b.n, x0 + b.hx * k, y0 + b.hy * k + 24, 12, "#ffffff", "center") }
   for (const ch of CHESTS) if (!me.chests.includes(ch.id)) { cx.fillStyle = "#ffe27a"; cx.fillRect(x0 + ch.x * k - 3, y0 + ch.y * k - 3, 6, 6) }
-  txt("Aurelia Plaza", x0 + 4096 * k, y0 + 4300 * k, 14, "#ffe9c4", "center");
+  txt("Aurelia Plaza", x0 + SPAWN.x * k, y0 + (SPAWN.y + 200) * k, 14, "#ffe9c4", "center");
   cx.save(); cx.translate(x0 + P.x * k, y0 + P.y * k); cx.rotate(P.aim); cx.fillStyle = "#fff"; cx.strokeStyle = "#1a1230"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(12, 0); cx.lineTo(-8, -8); cx.lineTo(-4, 0); cx.lineTo(-8, 8); cx.closePath(); cx.fill(); cx.stroke(); cx.restore();
   txt("M to close · gold squares are chests · ☠ guardians", W / 2, y0 + S + 30, 14, "#ffe9c4", "center");
 }
@@ -255,7 +256,7 @@ function frame(now) {
   try { frameBody(now) } catch (e) { console.error(e); endFrameInput() }
 }
 function frameBody(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; T += dt; // the first rAF time can be older than the load-time last, so never step backwards
   if (DEV && DEV.lab) { drawBossLab(); endFrameInput(); return } // ?bosslab: animation viewer instead of the game
   if (mode === "game") {
     if (tapped("pause") || TPRESS.pause) { if (!$("#shop").hidden) closeShop(); else if (mapOpen) mapOpen = false; else if (!$("#menu").hidden) closeMenu(); else if ($("#death").hidden) openMenu(tapped("bag") ? "Bag" : "Hero") }

@@ -2,3 +2,5 @@
 *.aseprite
 *.ase
 *.psd
+tools/terrain/overlay.png
+tools/terrain/.*.npy
