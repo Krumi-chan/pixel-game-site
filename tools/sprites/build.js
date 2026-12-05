@@ -5,7 +5,7 @@ const fs = require("fs");
 const { P } = require("./lib");
 const OUT = require("path").join(__dirname, "../../assets/sprites");
 const PAD = require("os").tmpdir();
-const FILES = ["bosses-dragon", "bosses-yeti", "bosses-worm", "bosses-mush", "small1", "small2", "small3", "npcs", "items", "fx"];
+const FILES = ["bosses-dragon", "bosses-yeti", "bosses-worm", "bosses-mush", "small1", "small2", "small3", "npcs", "items", "fx", "bosses-new"];
 const MS = { idle: 160, move: 120, attack: 110, special: 140 };
 
 const render = (s) => s.anims.map((a) => Array.from({ length: s.frames ?? 4 }, (_, i) => s.draw(a, i)));

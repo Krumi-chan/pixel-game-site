@@ -28,13 +28,13 @@ $("#bNew").onclick = () => { if (UI.load() && !confirm("Start a new game? Your s
 $("#bCont").onclick = () => { const s = UI.load(); if (!s) return; startGame(s) };
 $("#bHow").onclick = () => openMenu("Controls", true);
 $("#bSet").onclick = () => openMenu("Settings", true);
-const fresh = () => ({ name: "Hero", ci: me.ci, hair: me.hair, out: me.out, cape: me.cape, lvl: 1, xp: 0, gold: 30, hp: 1, mp: 1, ult: 0, items: { hp: 3, mp: 2, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer" });
+const fresh = () => ({ name: "Hero", ci: me.ci, hair: me.hair, out: me.out, cape: me.cape, lvl: 1, xp: 0, gold: 30, hp: 1, mp: 1, ult: 0, items: { hp: 3, mp: 2, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 });
 function buildCreate() {
   $("#hairSw").innerHTML = sw(HAIR, "h"); $("#outSw").innerHTML = sw(OUTF, "o");
   $("#cls").innerHTML = CLS.map((c, i) => `<button class="card" data-i="${i}" aria-pressed="${i === me.ci}" style="--ac:${c.ac}"><canvas width="72" height="84"></canvas><b>${c.n}</b><small>${c.k}</small></button>`).join("");
   document.querySelectorAll("#cls .card").forEach(b => b.onclick = () => { me.ci = +b.dataset.i; snd("ui-click"); buildCreate() });
   document.querySelectorAll("#create .sw").forEach(b => b.onclick = () => { me[b.dataset.k === "h" ? "hair" : "out"] = b.dataset.c; snd("ui-click"); buildCreate() });
-  const c = CLS[me.ci]; $("#info").innerHTML = `<b style="color:${c.ac}">${c.n}</b> — ${c.d}<br><span class="dim">HP ${c.s[0]} · MP ${c.s[1]} · ATK ${c.s[2]} · DEF ${c.s[3]} · SPD ${c.s[4]}</span><br>E: ${c.k} · Q: ${c.u}`;
+  const c = CLS[me.ci]; $("#info").innerHTML = `<b style="color:${c.ac}">${c.n}</b> — ${c.d}<br><span class="dim">HP ${c.s[0]} · MP ${c.s[1]} · ATK ${c.s[2]} · DEF ${c.s[3]} · SPD ${c.s[4]}</span><br>E: ${c.k} · Q: ${c.u}<br><b style="color:${c.ac}">Signature: ${c.p}</b> <span class="dim">${c.pd}</span>`;
 }
 const sw = (arr, k) => arr.map(c => `<button class="sw" style="background:${c}" data-k="${k}" data-c="${c}" aria-label="Colour ${c}" aria-pressed="${(k === "h" ? me.hair : me.out) === c}"></button>`).join("");
 function previews() {
@@ -45,14 +45,15 @@ $("#bPlay").onclick = () => {
   Object.assign(me, fresh(), keep); me.name = $("#nm").value.trim().slice(0, 14) || "Hero";
   mode = "intro"; show("intro"); introT = 0; si = 0; typeStory();
 };
-const STORY = ["Long ago, four guardians kept the crossings of the realm.", "Now the guardians have turned wild, and only the old plaza of Aurelia is safe.", "Cross the four bridges. Calm the Dragon, the Mushroom King, the Sandworm and the Yeti.", "Your journey begins in the plaza."];
+const STORY = ["Long ago, eight guardians kept the crossings of the realm, two in every land.", "Now the guardians have turned wild, and only the old plaza of Aurelia is safe.", "Cross the four bridges. Calm the eight guardians, from the Cinder Golem to the Frost Yeti.", "Your journey begins in the plaza."];
 let si = 0, ti = null;
 function typeStory() { clearInterval(ti); const s = STORY[si]; let i = 0; $("#story").textContent = ""; ti = setInterval(() => { $("#story").textContent = s.slice(0, ++i); if (i % 3 === 0) snd("ui-click", { vol: .15, rate: 2 }); if (i >= s.length) clearInterval(ti) }, 28) }
 $("#bNext").onclick = () => { if ($("#story").textContent.length < STORY[si].length) { clearInterval(ti); $("#story").textContent = STORY[si]; return } if (++si >= STORY.length) startGame(null); else typeStory() };
 $("#bSkip").onclick = () => startGame(null);
 function startGame(save) {
   clearInterval(ti);
-  if (save) { Object.assign(me, fresh(), save.me); me.items = Object.assign(fresh().items, save.me.items); me.up = Object.assign(fresh().up, save.me.up); P.x = save.x; P.y = save.y; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) { P.x = 4096; P.y = 4128 } }
+  if (save) { Object.assign(me, fresh(), save.me); me.items = Object.assign(fresh().items, save.me.items); me.up = Object.assign(fresh().up, save.me.up); me.stat = Object.assign(fresh().stat, save.me.stat);
+    if (!save.me.statV) { me.sp = (me.lvl - 1) * 3; me.statV = 1 } /* older saves get points for levels already earned */ P.x = save.x; P.y = save.y; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) { P.x = 4096; P.y = 4128 } }
   else { P.x = 4096; P.y = 4128 }
   const st = stats(); if (!save) { me.hp = st.mhp; me.mp = st.mmp } me.hp = Math.min(me.hp || st.mhp, st.mhp); me.mp = Math.min(me.mp || st.mmp, st.mmp);
   Object.assign(P, { dead: false, z: 0, vz: 0, hop: false, iframes: 1, vx: 0, vy: 0, zone: "" });
@@ -63,7 +64,7 @@ function startGame(save) {
 $("#bRise").onclick = () => { $("#death").hidden = true; respawn(); UI.music(); UI.save(); snd("ui-close") };
 
 /* ---------- Pause menu, settings, controls ---------- */
-const TABS = ["Hero", "Bag", "Controls", "Settings"];
+const TABS = ["Hero", "Stats", "Bag", "Controls", "Settings"];
 function openMenu(t, fromTitle) { paused = true; $("#menu").hidden = false; $("#menu").dataset.title = fromTitle ? 1 : ""; $("#mSave").hidden = $("#mQuit").hidden = !!fromTitle; tab(t || "Hero"); snd("ui-open") }
 function closeMenu() { paused = false; $("#menu").hidden = true; snd("ui-close") }
 const KEYCAP = s => `<kbd>${s}</kbd>`;
@@ -72,7 +73,11 @@ function tab(t) {
   $("#tabs").innerHTML = TABS.filter(x => !$("#menu").dataset.title || x === "Controls" || x === "Settings").map(x => `<button class="btn ${x === t ? "" : "ghost"}" data-t="${x}">${x}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => { snd("ui-click"); tab(b.dataset.t) });
   const m = $("#mbody"), c = CLS[me.ci], st = stats();
-  if (t === "Hero") m.innerHTML = `<h3>${me.name} <span class="dim">the ${c.n} · ${me.title}</span></h3>` + [["Level", me.lvl + ` <span class="dim">(${me.xp}/${xpNeed(me.lvl)} XP)</span>`], ["HP", Math.ceil(me.hp) + " / " + st.mhp], ["MP", Math.floor(me.mp) + " / " + st.mmp], ["Attack", Math.round(st.atk)], ["Defence", Math.round(st.def)], ["Speed", Math.round(st.spd * 100) + "%"], ["Crit", Math.round(st.crit * 100) + "%"], ["Weapon", c.wn + (me.up.wpn ? " +" + me.up.wpn : "")], ["Armour", "Traveller's Garb" + (me.up.arm ? " +" + me.up.arm : "")], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Guardians", BOSSES.map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + b.n).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+  if (t === "Hero") m.innerHTML = `<h3>${me.name} <span class="dim">the ${c.n} · ${me.title}</span></h3>` + [["Level", me.lvl + ` <span class="dim">(${me.xp}/${xpNeed(me.lvl)} XP)</span>`], ["HP", Math.ceil(me.hp) + " / " + st.mhp], ["MP", Math.floor(me.mp) + " / " + st.mmp], ["Attack", Math.round(st.atk)], ["Defence", Math.round(st.def)], ["Speed", Math.round(st.spd * 100) + "%"], ["Crit", Math.round(st.crit * 100) + "%"], ["Signature", `<b>${c.p}</b> <span class="dim">${c.pd}</span>`], ["Weapon", c.wn + (me.up.wpn ? " +" + me.up.wpn : "")], ["Armour", "Traveller's Garb" + (me.up.arm ? " +" + me.up.arm : "")], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Guardians", BOSSES.map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + b.n).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+  if (t === "Stats") {
+    m.innerHTML = `<h3>Stat points: <span style="color:var(--gold)">${me.sp}</span></h3><p class="dim">You get 3 points every level.</p>` + STATS.map(x => `<div class="row"><span><b>${x.n}</b> ${me.stat[x.k]}<br><small class="dim">${x.d}</small></span><span><button class="btn small" data-s="${x.k}" data-n="1" ${me.sp ? "" : "disabled"}>+1</button> <button class="btn small" data-s="${x.k}" data-n="5" ${me.sp >= 5 ? "" : "disabled"}>+5</button></span></div>`).join("");
+    m.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const n = Math.min(me.sp, +b.dataset.n); me.sp -= n; me.stat[b.dataset.s] += n; snd("buy"); UI.save(); tab("Stats") });
+  }
   if (t === "Bag") { m.innerHTML = Object.keys(ITEMS).map(k => `<div class="row"><span><b>${ITEMS[k].n}</b> ×${me.items[k]}<br><small class="dim">${ITEMS[k].d}</small></span><button class="btn small" data-u="${k}" ${me.items[k] ? "" : "disabled"}>Use</button></div>`).join("") + `<p class="dim">Gear: ${me.up.boots ? "Swift Boots · " : ""}${me.up.ring ? "Ruby Ring · " : ""}Heart Crystals ×${me.up.heart}</p>`; m.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { useItem(b.dataset.u); tab("Bag") }) }
   if (t === "Controls") m.innerHTML = `<div class="keys">${CONTROLS.map(r => `<div class="krow"><span>${r[0]}</span><span>${r[1].split(" / ").map(KEYCAP).join(" ")}</span></div>`).join("")}</div><p class="dim">Touch screens get an on-screen stick and buttons.</p>`;
   if (t === "Settings") {
@@ -123,6 +128,7 @@ function interact() {
   if (n.k === "chest") return openChest(n.o);
   if (n.k === "sign") return UI.banner(n.o.n, "#ffe27a", n.o.d);
   if (n.o.shop) return openShop(n.o);
+  if (n.o.quest) { const q = me.quest || newQuest(); snd("ui-click"); return UI.banner(`Defeat ${q.need} ${EDEF[q.type].n}${q.need > 1 ? "s" : ""}`, "#8affd0", `${REGION[q.reg].n} · ${q.got}/${q.need} · reward ${q.xp} XP and ${q.gold} gold`) }
   const i = (n.o.li = ((n.o.li ?? -1) + 1) % n.o.lines.length); UI.toast(n.o.n + ": " + n.o.lines[i]); snd("ui-click");
 }
 
@@ -176,6 +182,8 @@ function drawHUD(dt) {
   bar(px + 76, py + 34, 214, 16, me.hp / st.mhp, "#e0566b", hpGhost.v); txt(Math.ceil(Math.max(0, me.hp)) + "/" + st.mhp, px + 183, py + 47, 12, "#fff", "center");
   bar(px + 76, py + 54, 214, 12, me.mp / st.mmp, "#5a8ae0"); bar(px + 76, py + 70, 214, 8, me.xp / xpNeed(me.lvl), "#5affc8");
   txt("🪙 " + me.gold, px + 78, py + 92, 14, "#ffe27a");
+  if (me.sp > 0) txt(`✦ ${me.sp} stat point${me.sp > 1 ? "s" : ""} · Tab`, px + 290, py + 92, 12, "#8affd0", "right");
+  if (me.quest) { const q = me.quest; rr(px, py + 112, 300, 30, 8, "#241a3dd9", "#0f0a1e", 2); txt(`Quest: ${EDEF[q.type].n} ${q.got}/${q.need}`, px + 12, py + 132, 13, "#8affd0") }
   if (UI.saved > 0) { UI.saved -= dt; txt("✦ saved", px + 290, py + 92, 12, "#8affd0", "right") }
   // Ability bar
   const slots = [
@@ -210,8 +218,11 @@ function drawHUD(dt) {
   if (zoneCard) { zoneCard.t += dt; const a = clamp(Math.min(zoneCard.t * 2, (3.2 - zoneCard.t) * 2), 0, 1); cx.globalAlpha = a; txt(zoneCard.n, W / s / 2, H / s * .22, 40, "#ffe9c4", "center"); txt(zoneCard.sub + " · " + zoneCard.lv, W / s / 2, H / s * .22 + 28, 15, "#d8c8f0", "center"); cx.fillStyle = "#ffe9c4"; cx.fillRect(W / s / 2 - 120 * a, H / s * .22 + 38, 240 * a, 2); cx.globalAlpha = 1; if (zoneCard.t > 3.2) zoneCard = null }
   if (bannerQ) { bannerQ.k += dt; const a = clamp(Math.min(bannerQ.k * 3, (bannerQ.life - bannerQ.k) * 2), 0, 1), sc = 1 + Math.max(0, .3 - bannerQ.k) * 1.5; cx.globalAlpha = a; cx.save(); cx.translate(W / s / 2, H / s * .4); cx.scale(sc, sc); txt(bannerQ.t, 0, 0, bannerQ.boss ? 52 : 44, bannerQ.col, "center"); if (bannerQ.sub) txt(bannerQ.sub, 0, 30, 17, "#ffffff", "center"); cx.restore(); cx.globalAlpha = 1; if (bannerQ.k > bannerQ.life) bannerQ = null }
   const n = nearestThing();
-  if (n && !paused) { const [vx, vy] = camView(), sx = (n.o.x - vx) * Z / s, sy = (n.o.y - vy - 96) * Z / s, lab = n.k === "chest" ? "Open" : n.k === "sign" ? "Read" : n.o.shop ? (n.o.shop === "inn" ? "Rest" : "Shop") : "Talk"; rr(sx - 46, sy - 16, 92, 24, 8, "#241a3dd9", "#ffe27a", 2); txt("F  " + lab, sx, sy + 2, 14, "#ffe27a", "center") }
+  if (n && !paused) { const [vx, vy] = camView(), sx = (n.o.x - vx) * Z / s, sy = (n.o.y - vy - 96) * Z / s, lab = n.k === "chest" ? "Open" : n.k === "sign" ? "Read" : n.o.shop ? (n.o.shop === "inn" ? "Rest" : "Shop") : n.o.quest ? "Quest" : "Talk"; rr(sx - 46, sy - 16, 92, 24, 8, "#241a3dd9", "#ffe27a", 2); txt("F  " + lab, sx, sy + 2, 14, "#ffe27a", "center") }
   cx.restore();
+  // Cinematic letterbox bars for the boss awakening, drawn over the HUD; the boss name banner sits between them.
+  UI.lb = lerp(UI.lb || 0, CINE ? 1 : 0, 1 - Math.exp(-6 * dt));
+  if (UI.lb > .01) { const bh = Math.round(H * .13 * UI.lb); cx.fillStyle = "#0f0a1e"; cx.fillRect(0, 0, W, bh); cx.fillRect(0, H - bh, W, bh) }
   if (FX.flash > 0) { cx.globalAlpha = Math.min(1, FX.flash); cx.fillStyle = FX.flashCol; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; FX.flash -= dt * 2.5 }
 }
 
@@ -257,14 +268,15 @@ function frameBody(now) {
     if (!OPT.shake) FX.trauma = 0;
     if (!paused && !mapOpen) {
       me.playT += dt;
-      if (gdt > 0) { updPlayer(gdt); updFoes(gdt); updBosses(gdt); updProj(gdt); updHaz(gdt); updLoot(gdt); updParts(gdt) } else bufferOnly();
+      if (gdt > 0) { if (!CINE) { updPlayer(gdt); updFoes(gdt) } updBosses(gdt); updProj(gdt); updHaz(gdt); updLoot(gdt); updParts(gdt) } else bufferOnly();
       const r = regAt(P.x, P.y);
       if (r !== P.zone) { const was = P.zone; P.zone = r; zoneCard = Object.assign({ t: 0 }, REGION[r]); if (was) UI.music(); if (window.AUDIO) { AUDIO.amb("amb-lava", r === "v" ? .5 : 0); AUDIO.amb("amb-wind", r === "s" ? .5 : r === "d" ? .35 : 0); AUDIO.amb("amb-water", r === "g" || r === "h" ? .35 : 0) } }
       if (activeBoss && activeBoss.state === "fight" && !UI.bossMusic) { UI.bossMusic = 1 } else if (!activeBoss && UI.bossMusic) { UI.bossMusic = 0 }
       saveT += dt; if (saveT > 20 && !activeBoss) { saveT = 0; UI.save() }
     }
     const lk = MOUSE.used && !TOUCH.on ? .18 : 0, [vx0, vy0] = camView();
-    camUpdate(dt, P.x, P.y - 30, ((vx0 + MOUSE.x / Z) - P.x) * lk, ((vy0 + MOUSE.y / Z) - P.y) * lk);
+    if (CINE) camUpdate(dt * .45, CINE.b.x, CINE.b.y - CINE.b.h * .45, 0, 0); // slow pan to the waking boss
+    else camUpdate(dt, P.x, P.y - 30, ((vx0 + MOUSE.x / Z) - P.x) * lk, ((vy0 + MOUSE.y / Z) - P.y) * lk);
     drawGame(dt);
     if (mapOpen) drawBigMap();
   } else {
@@ -274,7 +286,7 @@ function frameBody(now) {
 }
 function drawGame(dt) {
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#241a3d"; cx.fillRect(0, 0, cv.width, cv.height);
-  FX.zoom *= Math.exp(-6 * dt); const z = Z * (1 + FX.zoom), [vx, vy, vw, vh] = camView();
+  FX.zoom *= Math.exp(-6 * dt); UI.cz = lerp(UI.cz || 0, CINE ? .18 : 0, 1 - Math.exp(-3 * dt)); const z = Z * (1 + FX.zoom + UI.cz), [vx, vy, vw, vh] = camView();
   cx.setTransform(z, 0, 0, z, cv.width / 2 - (vx + vw / 2) * z, cv.height / 2 - (vy + vh / 2) * z); cx.imageSmoothingEnabled = false;
   drawMap(vx, vy, vw, vh); drawLiquids(vx, vy, vw, vh, T); drawFalls(T, vx, vy, vw, vh);
   if (!paused) ambient(dt, vx, vy, vw, vh);

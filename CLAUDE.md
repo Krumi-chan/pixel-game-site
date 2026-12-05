@@ -8,8 +8,8 @@ Shared by two people, each using their own Claude on their own device. Both Clau
 - Files: `index.html` (landing page), `style.css` (landing look), `main.js` (landing sprite), `assets/` (images).
 - `play.html` is the game itself, Eternal Realms. It holds the markup and CSS, then loads plain scripts in this order: `world/terrain.js`, `js/engine.js`, `js/audio.js`, `js/game.js`, `js/foes.js`, `js/ui.js`. They share top-level names, so never declare the same name in two of them.
   - `js/engine.js`: map drawing, animated water and lava, collision, particles, screen effects, camera, input bindings, sprite loading.
-  - `js/game.js`: hero, classes, combat (slash-parry, dash, jump), skills, ultimates, projectiles, loot, levels, items.
-  - `js/foes.js`: area enemies, the four bosses, town buildings, NPCs, signs and chests.
+  - `js/game.js`: hero, classes and their signature abilities, stat points, combat (slash-parry, dash, jump, weapon swing), skills, ultimates, projectiles, loot, levels, items.
+  - `js/foes.js`: area enemies, the eight bosses and their awakening cutscenes, quests, town buildings, NPCs, signs and chests.
   - `js/ui.js`: title, intro, hero creation, menus, shops, HUD, minimap, world map, saving, main loop.
   - `js/audio.js`: music and sound effects (`assets/audio/`, all CC0, see `assets/audio/CREDITS.md`).
 - The map is 16 painted sections in `assets/map/` (8192 x 8192 px, 256 x 256 tiles of 32 px). Collision is the generated grid in `world/terrain.js`. How it is built and edited: `WORLD.md`.

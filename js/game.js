@@ -2,13 +2,13 @@
    Uses js/engine.js. Enemies and bosses live in js/foes.js; screens, HUD, shops and saving in js/ui.js. */
 const snd = (n, o) => { try { if (window.AUDIO) AUDIO.sfx(n, o) } catch (e) { } };
 const CLS = [
-  { n: "Swordsman", w: "sword", ac: "#6fb4ff", s: [120, 50, 14, 10, 10], wn: "Iron Longsword", k: "Crescent Slash", u: "Blade Storm", d: "Balanced blade. Fast combo, a flying crescent and orbiting swords." },
-  { n: "Mage", w: "staff", ac: "#c58bff", s: [85, 120, 17, 5, 9.5], wn: "Oak Staff", k: "Frost Nova", u: "Meteor Fall", d: "Homing bolts aimed with the mouse. Freezes crowds, rains meteors." },
-  { n: "Assassin", w: "dagger", ac: "#a0a0c0", s: [90, 70, 15, 6, 11.5], wn: "Night Dagger", k: "Shadow Step", u: "Thousand Cuts", d: "Lightning stabs, high crits. Blinks behind foes." },
-  { n: "Archer", w: "bow", ac: "#6fd88a", s: [95, 80, 15, 7, 10.5], wn: "Hunter Bow", k: "Arrow Fan", u: "Rain of Arrows", d: "Mouse-aimed arrows with aim assist. Hold to charge a piercing shot." },
-  { n: "Berserker", w: "axe", ac: "#ff7a5c", s: [140, 40, 18, 6, 9.5], wn: "Rusted Greataxe", k: "Whirlwind", u: "Blood Fury", d: "Huge cleaves and a spinning whirlwind. Fury heals as it hits." },
-  { n: "Paladin", w: "mace", ac: "#ffd45c", s: [135, 70, 12, 14, 9], wn: "Blessed Mace", k: "Holy Light", u: "Divine Judgment", d: "Tough and steady. Heals with light, smites everything nearby." },
-  { n: "Dragon Knight", w: "spear", ac: "#ff9a4a", s: [125, 60, 15, 11, 10], wn: "Drake Lance", k: "Dragon Breath", u: "Wyrm Descent", d: "Long lance reach, fire breath and a leaping meteor strike." }
+  { n: "Swordsman", w: "sword", ac: "#6fb4ff", s: [120, 50, 14, 10, 10], wn: "Iron Longsword", k: "Crescent Slash", u: "Blade Storm", d: "Balanced blade. Fast combo, a flying crescent and orbiting swords.", p: "Riposte", pd: "A perfect parry launches an instant counter-slash at the attacker for triple damage." },
+  { n: "Mage", w: "staff", ac: "#c58bff", s: [85, 120, 17, 5, 9.5], wn: "Oak Staff", k: "Frost Nova", u: "Meteor Fall", d: "Homing bolts aimed with the mouse. Freezes crowds, rains meteors.", p: "Blink", pd: "Dash becomes a teleport that leaves a frost burst, freezing foes where you stood." },
+  { n: "Assassin", w: "dagger", ac: "#a0a0c0", s: [90, 70, 15, 6, 11.5], wn: "Night Dagger", k: "Shadow Step", u: "Thousand Cuts", d: "Lightning stabs, high crits. Blinks behind foes.", p: "Backstab", pd: "Hits from behind always crit and deal 50% more." },
+  { n: "Archer", w: "bow", ac: "#6fd88a", s: [95, 80, 15, 7, 10.5], wn: "Hunter Bow", k: "Arrow Fan", u: "Rain of Arrows", d: "Mouse-aimed arrows with aim assist. Hold to charge a piercing shot.", p: "Evasive Shot", pd: "Every dash looses three arrows toward your aim." },
+  { n: "Berserker", w: "axe", ac: "#ff7a5c", s: [140, 40, 18, 6, 9.5], wn: "Rusted Greataxe", k: "Whirlwind", u: "Blood Fury", d: "Huge cleaves and a spinning whirlwind. Fury heals as it hits.", p: "Bloodlust", pd: "Deal up to 60% more damage as your HP drops. Every kill heals 6%." },
+  { n: "Paladin", w: "mace", ac: "#ffd45c", s: [135, 70, 12, 14, 9], wn: "Blessed Mace", k: "Holy Light", u: "Divine Judgment", d: "Tough and steady. Heals with light, smites everything nearby.", p: "Holy Guard", pd: "Hold Parry to raise a shield that blocks 70% of frontal damage. Perfect parries heal 8%." },
+  { n: "Dragon Knight", w: "spear", ac: "#ff9a4a", s: [125, 60, 15, 11, 10], wn: "Drake Lance", k: "Dragon Breath", u: "Wyrm Descent", d: "Long lance reach, fire breath and a leaping meteor strike.", p: "Dragon Leap", pd: "Jumps go higher and every landing bursts into a ring of fire." }
 ];
 // Weapons: rng reach, arc width, combo multipliers, rate between swings.
 const WPN = {
@@ -18,13 +18,21 @@ const WPN = {
 };
 const HAIR = ["#2b1b17", "#f2d16b", "#e06b8b", "#5a86d8", "#e8e8f0", "#9b6bd8"], OUTF = ["#4a7fd0", "#c1474d", "#3e9a6a", "#7b5fbf", "#3b3b52", "#d0a030"];
 const xpNeed = l => Math.round(40 * l ** 1.55);
-const me = { name: "Hero", ci: 0, hair: HAIR[0], out: OUTF[0], cape: true, lvl: 1, xp: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer" };
+const me = { name: "Hero", ci: 0, hair: HAIR[0], out: OUTF[0], cape: true, lvl: 1, xp: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 };
+// Levelling works like Blox Fruits: each level gives a small base boost plus 3 stat points to spend.
+const STATS = [
+  { k: "mel", n: "Melee", d: "+2.5% weapon damage per point" },
+  { k: "def", n: "Defense", d: "+3% max HP and +0.4 defence per point" },
+  { k: "mag", n: "Magic", d: "+3% skill, fireball and ultimate damage, +2% max MP per point" },
+  { k: "agi", n: "Agility", d: "+0.6% move speed and faster dash recharge per point (up to +30%)" }
+];
 function stats() {
-  const c = CLS[me.ci].s, L = me.lvl - 1, u = me.up;
+  const c = CLS[me.ci].s, L = me.lvl - 1, u = me.up, s = me.stat, agi = Math.min(.3, s.agi * .006);
   return {
-    mhp: Math.round(c[0] * (1 + .12 * L) + u.heart * 20), mmp: Math.round(c[1] * (1 + .06 * L)),
-    atk: c[2] * (1 + .1 * L) * (1 + .12 * u.wpn) * (P.fury > 0 ? 1.6 : 1), def: c[3] * (1 + .08 * L) + u.arm * 3,
-    spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
+    mhp: Math.round(c[0] * (1 + .06 * L) * (1 + .03 * s.def) + u.heart * 20), mmp: Math.round(c[1] * (1 + .03 * L) * (1 + .02 * s.mag)),
+    atk: c[2] * (1 + .05 * L) * (1 + .12 * u.wpn) * (P.fury > 0 ? 1.6 : 1), def: c[3] * (1 + .04 * L) + u.arm * 3 + s.def * .4,
+    mel: 1 + .025 * s.mel, mag: 1 + .03 * s.mag, dashT: .55 * (1 - agi),
+    spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1) * (1 + agi), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
   };
 }
 const P = { x: 4096, y: 4128, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
@@ -41,7 +49,9 @@ function hurtPlayer(raw, src, kind) {
     if (P.parryT > 0) { doParry(src, P.parryT > .1); return "parry" }
     if (P.atkT > 0 && Math.abs(angDiff(ang, P.aim)) < WPN[CLS[me.ci].w].arc / 2 + .3 && !WPN[CLS[me.ci].w].ranged) { doParry(src, false); return "parry" }
   }
-  const st = stats(), d = Math.max(1, Math.round(raw * 50 / (50 + st.def)));
+  let guard = 1; // Paladin Holy Guard: a held shield soaks frontal hits
+  if (me.ci === 5 && (act("parry") || MOUSE.r) && Math.abs(angDiff(Math.atan2(sy - P.y, sx - P.x), P.aim)) < 1.3) { guard = .3; sparks(P.x + Math.cos(P.aim) * 20, P.y - 30 + Math.sin(P.aim) * 20, 8, ["#fff7c0", "#ffd45c"], 260); snd("parry", { rate: .7, vol: .6 }) }
+  const st = stats(), d = Math.max(1, Math.round(raw * guard * 50 / (50 + st.def)));
   me.hp -= d; P.iframes = .7; P.lastHit = T; shake(.35); hitstop(.06); flash(.25, "#ff4d6a");
   const a = Math.atan2(P.y - sy, P.x - sx); if (src) moveEnt(P, Math.cos(a) * 26, Math.sin(a) * 26);
   popText(P.x, P.y - 70, "-" + d, "#ff7a8a"); burst(P.x, P.y - 30, 10, ["#ff6a7a", "#ffffff"], 160, .4, 4); snd("hurt");
@@ -58,6 +68,14 @@ function doParry(src, perfect) {
   for (let i = 0; i < 4; i++) part({ x, y, life: .25, size: 3, col: "#ffffff", kind: "spark", vx: Math.cos(i * 1.57 + .78) * 900, vy: Math.sin(i * 1.57 + .78) * 900, drag: 12, add: 1 });
   popText(x, y - 30, perfect ? "PERFECT PARRY!" : "PARRY!", "#ffe27a", true); snd("parry", { vol: 1.2 });
   if (src && src.onParry) src.onParry(perfect);
+  if (perfect && me.ci === 0 && src && src.hp > 0 && !src.dead) riposte(src); // Swordsman: Riposte
+  if (perfect && me.ci === 5) { const h = Math.round(stats().mhp * .08); me.hp = Math.min(stats().mhp, me.hp + h); popText(P.x, P.y - 80, "+" + h, "#7dffb0", true) }
+}
+function riposte(e) {
+  const a = Math.atan2(e.y - P.y, e.x - P.x), d = Math.max(0, dist(P.x, P.y, e.x, e.y) - (e.r || 16) - 24);
+  for (let i = 0; i < 5; i++) GHOST.push({ x: P.x + Math.cos(a) * d * i / 5, y: P.y + Math.sin(a) * d * i / 5, z: P.z, dir: P.dir, t: .25 });
+  moveEnt(P, Math.cos(a) * d, Math.sin(a) * d); P.aim = a;
+  setTimeout(() => { if (e.dead) return; slashFx(e.x, e.y - (e.h || 40) / 2, a, 90, 3.4, "#ffffff", .3, 18); slashFx(e.x, e.y - (e.h || 40) / 2, a + 1.2, 80, 2.6, CLS[0].ac, .3, 12); dealDmg(e, 3, { kb: 120, ang: a, stop: .1, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, "RIPOSTE!", "#cfe6ff", true) }, 60);
 }
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; return d };
 function playerDie() {
@@ -71,16 +89,20 @@ function respawn() {
 // Damage an enemy or boss from the player. Returns damage dealt.
 function dealDmg(e, mult, o = {}) {
   if (!e || e.dead || e.inv) return 0;
-  const st = stats(); let crit = Math.random() < st.crit + (o.critBonus || 0) || P.counter > 0 && !o.noCounter;
+  const st = stats(), back = me.ci === 2 && !e.boss && Math.sign(P.x - e.x) === -Math.sign(e.face || 1); // Assassin: Backstab
+  let crit = back || Math.random() < st.crit + (o.critBonus || 0) || P.counter > 0 && !o.noCounter;
+  if (back) mult *= 1.5;
+  if (me.ci === 4) mult *= 1 + .6 * (1 - Math.max(0, me.hp) / st.mhp); // Berserker: Bloodlust
   if (P.counter > 0 && !o.noCounter) { P.counter = 0; mult *= 1.5 }
   if (e.stagger > 0) mult *= 1.5;
-  const d = Math.max(1, Math.round(st.atk * mult * rand(.9, 1.1) * (crit ? 1.8 : 1)));
+  const d = Math.max(1, Math.round(st.atk * mult * ((o.mag ?? P.casting) ? st.mag : st.mel) * rand(.9, 1.1) * (crit ? 1.8 : 1)));
   e.hp -= d; e.flash = .12; me.ult = Math.min(100, me.ult + (o.ultGain ?? 2.5));
   if (P.fury > 0) me.hp = Math.min(stats().mhp, me.hp + d * .1);
   const kb = o.kb ?? 60, a = o.ang ?? Math.atan2(e.y - P.y, e.x - P.x);
   if (!e.boss) { e.kx = Math.cos(a) * kb * 6; e.ky = Math.sin(a) * kb * 6 }
   popText(e.x + rand(-10, 10), e.y - (e.h || 50) - 10, (crit ? "✦" : "") + d, crit ? "#ffd86b" : "#ffffff", crit);
   sparks(e.x, e.y - (e.h || 40) / 2, crit ? 12 : 7, o.cols || ["#ffffff", "#ffe9a8", CLS[me.ci].ac], 380, a, .9);
+  ring(e.x, e.y - (e.h || 40) / 2, 4, crit ? 46 : 28, "#ffffff", .14, crit ? 4 : 3); // impact pop
   if (o.stop !== 0) hitstop(o.stop ?? (crit ? .07 : .045)); shake(crit ? .2 : .1);
   snd(crit ? "hit-crit" : "enemy-hit", { vol: .9 });
   if (e.hp <= 0) killFoe(e);
@@ -105,7 +127,7 @@ function updPlayer(dt) {
   const st = stats(), c = CLS[me.ci], wp = WPN[c.w];
   for (const k of ["iframes", "dash", "atkCd", "atkT", "comboT", "parryT", "parryCd", "skillCd", "fireCd", "fury", "storm", "spin", "breath", "counter"]) P[k] -= dt;
   for (const k in P.buf) if ((P.buf[k] -= dt) <= 0) delete P.buf[k];
-  if (P.charges < 2) { P.chargeT += dt; if (P.chargeT > .55) { P.charges++; P.chargeT = 0 } }
+  if (P.charges < 2) { P.chargeT += dt; if (P.chargeT > st.dashT) { P.charges++; P.chargeT = 0 } }
   me.mp = Math.min(st.mmp, me.mp + (4 + st.mmp * .02) * dt);
   if (T - P.lastHit > 5) me.hp = Math.min(st.mhp, me.hp + st.mhp * .012 * dt);
   P.aim = aimInput();
@@ -134,7 +156,7 @@ function updPlayer(dt) {
   if (fa !== null) { const cs = Math.cos(fa), sn = Math.sin(fa); P.dir = Math.abs(cs) > Math.abs(sn) * .9 ? (cs < 0 ? 2 : 3) : (sn < 0 ? 1 : 0) }
   if (P.mv && P.z === 0) { P.walkT += dt; if (P.walkT > .28) { P.walkT = 0; footDust() } }
   // Jump: fake height with gravity; a south ledge can be hopped down.
-  if (P.buf.jump && P.z === 0 && !P.hop) { delete P.buf.jump; P.vz = 340; P.z = .1; P.sq = -.18; snd("jump"); burst(P.x, P.y, 6, dustCols(), 80, .3, 4) }
+  if (P.buf.jump && P.z === 0 && !P.hop) { delete P.buf.jump; P.vz = me.ci === 6 ? 470 : 340; P.z = .1; P.sq = -.18; snd("jump"); burst(P.x, P.y, 6, dustCols(), 80, .3, 4) }
   if (P.z > 0) {
     P.vz -= 1150 * dt; P.z += P.vz * dt;
     if (P.z <= 0) {
@@ -150,6 +172,12 @@ function updPlayer(dt) {
     delete P.buf.dash; P.charges--; P.chargeT = 0; P.dash = .15; P.iframes = Math.max(P.iframes, .18); P.atkCd = Math.min(P.atkCd, .05); P.atkT = 0;
     let dx = ix, dy = iy; if (!dx && !dy) { dx = Math.cos(P.aim); dy = Math.sin(P.aim) } const l = Math.hypot(dx, dy); P.dashV = [dx / l, dy / l];
     P.dashEnd = .2; snd("dash"); burst(P.x, P.y - 4, 10, dustCols(), 140, .35, 4); ring(P.x, P.y, 4, 30, "rgba(255,255,255,.7)", .25, 3); P.sq = .15;
+    if (me.ci === 1) { // Mage: Blink
+      const ox = P.x, oy = P.y; ring(ox, oy - 20, 8, 90, "#cfeeff", .4, 6); burst(ox, oy - 20, 20, ["#ffffff", "#bfe6ff", "#c58bff"], 260, .5, 5); snd("ice-shatter", { vol: .6 });
+      for (const e of allFoes()) if (!e.dead && dist(ox, oy, e.x, e.y) < 90 + (e.r || 16)) { e.frozen = Math.max(e.frozen || 0, 1.4); dealDmg(e, .6, { kb: 0, stop: 0, mag: 1 }) }
+      moveEnt(P, P.dashV[0] * 150, P.dashV[1] * 150, P.z > 0, 0); P.dash = .02; glow(P.x, P.y - 20, 60, "rgba(200,160,255,.7)", .25); burst(P.x, P.y - 20, 14, ["#ffffff", "#c58bff"], 200, .4, 4);
+    }
+    if (me.ci === 3) for (let i = -1; i <= 1; i++) { const b = P.aim + i * .14; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 720, vy: Math.sin(b) * 720, kind: "arrow", mine: true, mult: .6, pierce: 0, life: .7, trail: "#e9ffcf" }) } // Archer: Evasive Shot
   }
   if (P.dashEnd !== undefined) P.dashEnd -= dt;
   if (P.buf.parry && P.parryCd <= 0 && !P.cuts) { delete P.buf.parry; P.parryT = .2; P.parryCd = .42; snd("swing", { rate: 1.5, vol: .5 }); ring(P.x, P.y - 28, 30, 18, "rgba(255,246,216,.9)", .18, 3) }
@@ -182,6 +210,10 @@ function updPlayer(dt) {
 }
 function land() {
   P.sq = .22; snd("land", { vol: .7 }); burst(P.x, P.y, 8, dustCols(), 110, .35, 4);
+  if (me.ci === 6) { // Dragon Knight: Dragon Leap
+    ring(P.x, P.y, 8, 90, "#ff9a4a", .35, 6); burst(P.x, P.y - 6, 22, ["#ffd27a", "#ff8a3a", "#ff5a3a"], 260, .45, 6, -60); snd("fireball-explode", { vol: .5, rate: 1.3 }); shake(.15);
+    for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < 90 + (e.r || 16)) { dealDmg(e, 1.2, { kb: 90, stop: 0, cols: ["#ffd27a", "#ff8a3a"] }); e.burn = 2 }
+  }
   if (P.plunge) {
     P.plunge = false; const st = stats(); shake(.45); hitstop(.06); ring(P.x, P.y, 8, 110, "#ffffff", .4, 6); ring(P.x, P.y, 8, 80, CLS[me.ci].ac, .5, 4); sparks(P.x, P.y, 18, ["#ffffff", CLS[me.ci].ac], 420);
     snd("boss-slam", { vol: .6, rate: 1.4 });
@@ -230,7 +262,7 @@ function reflectProj(p, perfect) {
 }
 
 /* ---------- Ranged attacks ---------- */
-function shoot(o) { const p = Object.assign({ life: 1.6, r: 6, hits: new Set(), mult: 1, pierce: 0 }, o); PROJ.push(p); return p }
+function shoot(o) { const p = Object.assign({ life: 1.6, r: 6, hits: new Set(), mult: 1, pierce: 0, mag: !!P.casting }, o); PROJ.push(p); return p }
 function shootArrow(ch) {
   const full = ch > .9, a = assist(P.aim, 560, .3), sp = full ? 980 : 720, x = P.x + Math.cos(a) * 20, y = P.y - 28 + Math.sin(a) * 20;
   shoot({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, kind: "arrow", mine: true, mult: full ? 2.6 : 1 + ch * .8, pierce: full ? 4 : 0, life: 1.2, r: 6, trail: full ? "#e9ffcf" : "#ffffff" });
@@ -241,7 +273,8 @@ function magicBolt(m) {
   shoot({ x, y, vx: Math.cos(a) * 470, vy: Math.sin(a) * 470, kind: "bolt", mine: true, mult: WPN.staff.m[0] * m, life: 1.3, r: 8, homing: 5, splash: 26, col: CLS[1].ac });
   snd("magic-cast", { rate: 1.3, vol: .7 }); glow(x, y, 26, "rgba(200,150,255,.8)", .15);
 }
-function castFireball(ch) {
+function castFireball(ch) { P.casting = 1; castFire(ch); P.casting = 0 }
+function castFire(ch) {
   const cost = Math.round(12 + ch * 10); if (me.mp < cost) return; me.mp -= cost;
   const a = assist(P.aim, 600, .25), mageK = me.ci === 1 ? 1.3 : 1, r = 7 + ch * 9, x = P.x + Math.cos(a) * 26, y = P.y - 30 + Math.sin(a) * 26;
   shoot({ x, y, vx: Math.cos(a) * (360 + ch * 140), vy: Math.sin(a) * (360 + ch * 140), kind: "fire", mine: true, mult: (1.6 + ch * 2.4) * mageK, life: 1.6, r, boom: 50 + ch * 70, col: "#ff8a3a" });
@@ -274,13 +307,13 @@ function updProj(dt) {
         if (e.dead || p.hits.has(e)) continue;
         if (dist(p.x, p.y, e.x, e.y - (e.h || 40) / 2) < p.r + (e.r || 16)) {
           p.hits.add(e);
-          if (p.boom) { explode(p.x, p.y, p.boom, p.mult, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); gone = true; break }
-          dealDmg(e, p.mult, { kb: p.kind === "arrow" ? 40 : 30, ang: Math.atan2(p.vy, p.vx), stop: .03 });
+          if (p.boom) { P.casting = p.mag; explode(p.x, p.y, p.boom, p.mult, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0; gone = true; break }
+          dealDmg(e, p.mult, { mag: p.mag, kb: p.kind === "arrow" ? 40 : 30, ang: Math.atan2(p.vy, p.vx), stop: .03 });
           if (p.splash) { ring(p.x, p.y, 4, p.splash, p.col || "#c58bff", .25, 3); burst(p.x, p.y, 8, ["#e6ccff", "#c58bff"], 160, .3, 3) }
           if (p.pierce-- <= 0) { gone = true; break }
         }
       }
-      if (gone && p.boom && p.life <= 0) explode(p.x, p.y, p.boom * .8, p.mult * .8, ["#ffd27a", "#ff8a3a"], true);
+      if (gone && p.boom && p.life <= 0) { P.casting = p.mag; explode(p.x, p.y, p.boom * .8, p.mult * .8, ["#ffd27a", "#ff8a3a"], true); P.casting = 0 }
     } else if (!P.dead) {
       if (dist(p.x, p.y, P.x, P.y - 28 - P.z) < p.r + 12) {
         if (P.parryT > 0 && p.reflect) { reflectProj(p, P.parryT > .1); continue }
@@ -310,7 +343,8 @@ function drawProj() {
 }
 
 /* ---------- Skills and ultimates ---------- */
-function useSkill(st) {
+function useSkill(st) { P.casting = 1; skillBody(st); P.casting = 0 }
+function skillBody(st) {
   const c = CLS[me.ci], a = P.aim; P.skillCd = [5, 6, 4, 5, 7, 8, 6][me.ci];
   snd("magic-cast"); flash(.08, c.ac);
   switch (me.ci) {
@@ -332,7 +366,8 @@ function useSkill(st) {
     case 6: P.breath = .8; snd("fire-breath"); break;
   }
 }
-function updSkills(dt, st) {
+function updSkills(dt, st) { P.casting = 1; updSkillsBody(dt, st); P.casting = 0 }
+function updSkillsBody(dt, st) {
   if (P.spin > 0) { P.spinT -= dt; P.aim += dt * 18; if (P.spinT <= 0) { P.spinT = .12; slashFx(P.x, P.y - 26, P.aim, 76, 3.4, CLS[4].ac, .2, 14); snd("swing", { rate: .9, vol: .6 }); for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < 80 + (e.r || 16)) dealDmg(e, .7, { kb: 50, stop: .02, ultGain: 1 }) } }
   if (P.breath > 0) {
     const a = P.aim, hx = P.x + Math.cos(a) * 20, hy = P.y - 30 + Math.sin(a) * 20;
@@ -355,7 +390,8 @@ function updSkills(dt, st) {
     }
   }
 }
-function useUlt(st) {
+function useUlt(st) { P.casting = 1; ultBody(st); P.casting = 0 }
+function ultBody(st) {
   const c = CLS[me.ci]; me.ult = 0; hitstop(.45); flash(.5, c.ac); shake(.5); FX.zoom = .12; snd("ultimate", { vol: 1.2 });
   if (window.UI) UI.banner(c.u, c.ac);
   ring(P.x, P.y, 10, 220, c.ac, .6, 8); ring(P.x, P.y, 10, 160, "#ffffff", .5, 4); glow(P.x, P.y - 30, 200, "rgba(255,255,255,.8)", .5);
@@ -371,19 +407,19 @@ function useUlt(st) {
   }
 }
 function meteor(x, y, R, mult, col) {
-  HAZ.push({ kind: "mark", x, y, r: R, life: .7, t: 0, col: "rgba(255,120,60,.5)", done: h => { explode(x, y, R, mult, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true) } });
+  HAZ.push({ kind: "mark", x, y, r: R, life: .7, t: 0, col: "rgba(255,120,60,.5)", done: h => { P.casting = 1; explode(x, y, R, mult, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0 } });
   for (let i = 0; i < 1; i++) part({ x: x - 160, y: y - 420, vx: 160 / .7, vy: 420 / .7, life: .7, size: 16, col: "#ff8a3a", kind: "sq", add: 1, front: true });
 }
 function pillar(e) {
   if (!e || e.dead) return; ring(e.x, e.y, 6, 70, "#fff2a8", .5, 6); glow(e.x, e.y - 60, 90, "rgba(255,245,190,.9)", .5);
   for (let i = 0; i < 26; i++) part({ x: e.x + rand(-18, 18), y: e.y - rand(0, 220), vy: -rand(40, 200), life: rand(.3, .7), size: pick([4, 6, 8]), col: pick(["#ffffff", "#fff2a8", "#ffd45c"]), add: 1, front: true });
-  dealDmg(e, 4, { kb: 40, stop: .05, cols: ["#fff2a8", "#ffffff"] }); snd("hit-crit", { rate: .8 });
+  dealDmg(e, 4, { kb: 40, stop: .05, mag: 1, cols: ["#fff2a8", "#ffffff"] }); snd("hit-crit", { rate: .8 });
 }
 function updHaz(dt) {
   if (P.wyrm) { // Dragon Knight leap: rise, glide to the target, crash down.
     const w = P.wyrm; P.x = lerp(P.x, w.tx, 1 - Math.exp(-4 * dt)); P.y = lerp(P.y, w.ty, 1 - Math.exp(-4 * dt)); P.z = Math.max(P.z, 1);
     part({ x: P.x + rand(-10, 10), y: P.y - P.z - 20, vy: 60, life: .3, size: 6, col: pick(["#ff8a3a", "#ffd27a"]), add: 1 });
-    if (P.vz < 0 && P.z < 30) { P.wyrm = null; P.z = 0; P.vz = 0; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) P.hop = true; explode(P.x, P.y, 170, 4.2, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); ring(P.x, P.y, 20, 260, "#ff9a4a", .7, 10); shake(.8) }
+    if (P.vz < 0 && P.z < 30) { P.wyrm = null; P.z = 0; P.vz = 0; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) P.hop = true; P.casting = 1; explode(P.x, P.y, 170, 4.2, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0; ring(P.x, P.y, 20, 260, "#ff9a4a", .7, 10); shake(.8) }
   }
   for (let i = HAZ.length - 1; i >= 0; i--) {
     const h = HAZ[i]; if (!h) continue; // same for HAZ
@@ -391,7 +427,7 @@ function updHaz(dt) {
     if (h.kind === "wave") { h.r += h.sp * dt; if (!h.hit && P.z < 10 && Math.abs(dist(h.x, h.y, P.x, P.y) - h.r) < h.w / 2 + 6 && (!h.arc || Math.abs(angDiff(Math.atan2(P.y - h.y, P.x - h.x), h.ang)) < h.arc)) { if (hurtPlayer(h.dmg, h, "area")) h.hit = true } }
     else if (h.kind === "line") { h.d += h.sp * dt; const px = h.x + Math.cos(h.ang) * h.d, py = h.y + Math.sin(h.ang) * h.d; h.px = px; h.py = py; if (!h.hit && P.z < 10) { const qx = P.x - px, qy = P.y - py, along = qx * Math.cos(h.ang) + qy * Math.sin(h.ang), side = -qx * Math.sin(h.ang) + qy * Math.cos(h.ang); if (Math.abs(along) < 16 && Math.abs(side) < h.len / 2) { if (hurtPlayer(h.dmg, { x: px, y: py }, "area")) h.hit = true } } if (Math.random() < .6) part({ x: px + rand(-h.len / 2, h.len / 2) * -Math.sin(h.ang), y: py + rand(-h.len / 2, h.len / 2) * Math.cos(h.ang), vy: -rand(40, 100), life: .4, size: 4, col: pick(h.cols), g: 200 }) }
     else if (h.kind === "pool") { h.tick -= dt; if (h.tick <= 0 && dist(h.x, h.y, P.x, P.y) < h.r && P.z < 10) { h.tick = .5; hurtPlayer(h.dmg, null, "area") } if (Math.random() < .3) part({ x: h.x + rand(-h.r, h.r) * .8, y: h.y + rand(-h.r, h.r) * .45, vy: -rand(20, 50), life: .8, size: 4, col: pick(h.cols), a: .5 }) }
-    else if (h.kind === "rain") { h.tick -= dt; for (let k = 0; k < 3; k++) part({ x: h.x + rand(-h.r, h.r), y: h.y + rand(-h.r * .6, h.r * .6) - 200, vy: 1400, life: .14, size: 3, col: "#e9ffcf", kind: "spark", add: 1, front: true }); if (h.tick <= 0) { h.tick = .14; for (const e of allFoes()) if (!e.dead && dist(h.x, h.y, e.x, e.y) < h.r + (e.r || 16)) dealDmg(e, .5, { kb: 5, stop: 0, ultGain: 0 }) } }
+    else if (h.kind === "rain") { h.tick -= dt; for (let k = 0; k < 3; k++) part({ x: h.x + rand(-h.r, h.r), y: h.y + rand(-h.r * .6, h.r * .6) - 200, vy: 1400, life: .14, size: 3, col: "#e9ffcf", kind: "spark", add: 1, front: true }); if (h.tick <= 0) { h.tick = .14; for (const e of allFoes()) if (!e.dead && dist(h.x, h.y, e.x, e.y) < h.r + (e.r || 16)) dealDmg(e, .5, { kb: 5, stop: 0, ultGain: 0, mag: 1 }) } }
     else if (h.kind === "mark" && h.t >= h.life) { h.done && h.done(h) }
     if (h.t >= h.life) HAZ.splice(i, 1);
   }
@@ -441,12 +477,12 @@ function drawLoot() {
 }
 function gainXp(v) {
   me.xp += v; let up = false;
-  while (me.xp >= xpNeed(me.lvl)) { me.xp -= xpNeed(me.lvl); me.lvl++; up = true }
+  while (me.xp >= xpNeed(me.lvl)) { me.xp -= xpNeed(me.lvl); me.lvl++; me.sp += 3; up = true }
   if (up) {
     const st = stats(); me.hp = st.mhp; me.mp = st.mmp; snd("level-up"); flash(.3, "#fff2a8"); slowmo(.4, .5);
     popText(P.x, P.y - 90, "LEVEL " + me.lvl + "!", "#ffe27a", true); ring(P.x, P.y, 10, 140, "#ffe27a", .7, 6);
     for (let i = 0; i < 50; i++) part({ x: P.x + rand(-24, 24), y: P.y + rand(-4, 4), vy: -rand(120, 320), vx: rand(-20, 20), life: rand(.6, 1.2), size: pick([4, 6]), col: pick(["#ffe27a", "#ffffff", "#8affd0"]), add: 1, front: true });
-    glow(P.x, P.y - 40, 160, "rgba(255,240,170,.9)", .6); if (window.UI) { UI.banner("Level " + me.lvl, "#ffe27a", "HP, MP and attack increased"); UI.save() }
+    glow(P.x, P.y - 40, 160, "rgba(255,240,170,.9)", .6); if (window.UI) { UI.banner("Level " + me.lvl, "#ffe27a", "+3 stat points · spend them in the menu (Tab)"); UI.save() }
   }
 }
 const ITEMS = { hp: { n: "Health Potion", d: "Restores 50% HP", c: "#e0566b" }, mp: { n: "Mana Potion", d: "Restores 60% MP", c: "#5a8ae0" }, elixir: { n: "Elixir", d: "Restores all HP and MP, and fills 50% Ultimate", c: "#ffd45c" } };
@@ -471,9 +507,9 @@ function drawItemIcon(k, x, y, s) {
 function drawChar(c, x, y, dir, moving, o, tm, extra) {
   x = Math.round(x); y = Math.round(y);
   const w = moving ? Math.round(Math.sin(tm * 14) * 2) : 0, b = moving ? -Math.abs(Math.round(Math.sin(tm * 14))) : (Math.sin(tm * 2.5) > 0 ? -1 : 0);
-  const R = (col, px, py, ww, hh) => { c.fillStyle = col; c.fillRect(x + px, y + py, ww, hh) };
-  const hx = dir === 2 ? -8 : 7, by = -12 + b;
-  const wp = () => {
+  const R = (col, px, py, ww, hh) => { c.fillStyle = o.sil || col; c.fillRect(x + px, y + py, ww, hh) };
+  const hx = dir === 2 ? -8 : 7, by = -12 + b, arm = moving ? Math.round(Math.sin(tm * 14) * 2) : 0;
+  const wp = () => { if (o.noW) return;
     switch (o.w) {
       case "sword": R("#e6eaf2", hx, by - 14, 2, 13); R("#c9a227", hx - 1, by - 2, 4, 2); R("#6b4423", hx, by, 2, 3); break;
       case "staff": R("#6b4423", hx, by - 16, 2, 20); R(o.ac, hx - 1, by - 19, 4, 4); R("#ffffff", hx, by - 18, 1, 1); break;
@@ -489,13 +525,33 @@ function drawChar(c, x, y, dir, moving, o, tm, extra) {
   R("#2a2540", -4, -7 + (w > 0 ? -1 : 0), 3, 7); R("#2a2540", 1, -7 + (w < 0 ? -1 : 0), 3, 7);
   R("#4a3a2a", -4, -1 + (w > 0 ? -1 : 0), 3, 1); R("#4a3a2a", 1, -1 + (w < 0 ? -1 : 0), 3, 1);
   R(o.out, -5, -15 + b, 10, 9); R("#00000040", -5, -9 + b, 10, 1);
-  R("#f2c7a0", -7, -14 + b, 2, 6); R("#f2c7a0", 5, -14 + b, 2, 6);
+  R(o.out, -7, -14 + b + arm, 2, 3); R(o.out, 5, -14 + b - arm, 2, 3); R("#f2c7a0", -7, -11 + b + arm, 2, 3); R("#f2c7a0", 5, -11 + b - arm, 2, 3);
+  R("#ffffff30", -4, -14 + b, 2, 6); R("#2a224060", 3, -14 + b, 2, 8); R("#c9a227", -5, -8 + b, 10, 1);
   if (o.cape && dir === 1) R(o.ac, -5, -15 + b, 10, 11);
   R("#f2c7a0", -4, -23 + b, 8, 8);
   R(o.hair, -5, -24 + b, 10, 4); R(o.hair, -5, -21 + b, 1, 4); R(o.hair, 4, -21 + b, 1, 4); R(o.hair, -3, -26 + b, 2, 2); R(o.hair, 1, -27 + b, 2, 3);
   if (dir === 1) R(o.hair, -5, -24 + b, 10, 10);
   else { const e = dir === 0 ? [-2, 1] : [dir === 2 ? -3 : 2]; e.forEach(ex => R("#2a2236", ex, -19 + b, 1, 2)) }
   if (dir !== 1) wp();
+}
+// The weapon arcs through the swing with a bright smear behind it (Moonshire-style readable attacks).
+const BLADE = { sword: [34, 4, "#e6eaf2"], dagger: [20, 3, "#e6eaf2"], axe: [36, 4, "#c7ccd8", 12], mace: [30, 3, "#f2d16b", 10], spear: [52, 3, "#e6eaf2"] };
+function drawSwing(w) {
+  const bl = BLADE[w]; if (!bl) return;
+  const wp = WPN[w], fin = P.fin, dur = .16, k = clamp(1 - P.atkT / dur, 0, 1), e = 1 - (1 - k) ** 3;
+  const half = wp.arc * (fin ? 1.25 : 1) / 2, side = P.combo === 1 ? -1 : 1, a0 = P.aim - side * half, a = a0 + side * 2 * half * e;
+  const px = P.x + Math.cos(P.aim) * 6, py = P.y - 26 - P.z, L = bl[0] * (fin ? 1.2 : 1);
+  // smear
+  const t0 = a - side * Math.min(1.1, Math.abs(a - a0)); // the smear trails the blade by up to ~1 radian
+  cx.fillStyle = fin ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.3)"; cx.beginPath(); cx.arc(px, py, L, Math.min(t0, a), Math.max(t0, a)); cx.arc(px, py, L * .55, Math.max(t0, a), Math.min(t0, a), true); cx.fill();
+  cx.fillStyle = CLS[me.ci].ac + "88"; cx.beginPath(); cx.arc(px, py, L + 4, Math.min(a, a - side * .5), Math.max(a, a - side * .5)); cx.arc(px, py, L * .7, Math.max(a, a - side * .5), Math.min(a, a - side * .5), true); cx.fill();
+  // blade
+  cx.save(); cx.translate(Math.round(px), Math.round(py)); cx.rotate(a);
+  cx.fillStyle = "#1a1230"; cx.fillRect(4, -bl[1] / 2 - 1, L - 2, bl[1] + 2);
+  cx.fillStyle = "#6b4423"; cx.fillRect(0, -1, 8, 3); cx.fillStyle = "#c9a227"; cx.fillRect(7, -bl[1] / 2 - 2, 2, bl[1] + 4);
+  cx.fillStyle = bl[2]; cx.fillRect(9, -bl[1] / 2, L - 8, bl[1]); cx.fillStyle = "#ffffff"; cx.fillRect(9, -bl[1] / 2, L - 10, 1);
+  if (bl[3]) { cx.fillStyle = "#1a1230"; cx.fillRect(L - bl[3] - 1, -bl[3] / 2 - 1, bl[3] + 2, bl[3] + 2); cx.fillStyle = bl[2]; cx.fillRect(L - bl[3], -bl[3] / 2, bl[3], bl[3]); cx.fillStyle = "#ffffff"; cx.fillRect(L - bl[3], -bl[3] / 2, bl[3], 2) }
+  cx.restore();
 }
 const look = ci => ({ hair: me.hair, out: me.out, cape: me.cape, w: CLS[ci].w, ac: CLS[ci].ac });
 function drawPlayer() {
@@ -511,8 +567,12 @@ function drawPlayer() {
   const sq = P.sq + (P.z > 0 ? -.08 : 0); cx.scale(2 * (1 + sq), 2 * (1 - sq));
   if (P.dash > 0) cx.rotate(P.dashV[0] * .15);
   if (P.atkT > 0) cx.translate(Math.cos(P.aim) * 1.5, Math.sin(P.aim) * 1);
-  drawChar(cx, 0, 0, P.dir, P.mv && P.z === 0, o, T);
+  const swing = P.atkT > 0 && !WPN[o.w].ranged, oo = swing ? Object.assign({}, o, { noW: 1 }) : o;
+  // One-pixel dark outline: the silhouette drawn four times around the hero, then the hero on top.
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawChar(cx, dx, dy, P.dir, P.mv && P.z === 0, Object.assign({}, oo, { sil: "#1a1230" }), T);
+  drawChar(cx, 0, 0, P.dir, P.mv && P.z === 0, oo, T);
   cx.restore(); cx.globalAlpha = 1;
+  if (swing) drawSwing(o.w);
   if (P.parryT > 0) { cx.strokeStyle = "rgba(255,246,216,.9)"; cx.lineWidth = 3; cx.beginPath(); cx.arc(P.x, P.y - 28 - P.z, 26, 0, 6.283); cx.stroke() }
   if (P.fireCh >= 0) { const r = 6 + P.fireCh * 10, hx = P.x + Math.cos(P.aim) * 24, hy = P.y - 30 - P.z + Math.sin(P.aim) * 24; glow(hx, hy, r * 3, "rgba(255,170,80,.5)", .03); cx.fillStyle = "#ff8a3a"; cx.fillRect(hx - r, hy - r, r * 2, r * 2); cx.fillStyle = "#fff2c0"; cx.fillRect(hx - r / 2, hy - r / 2, r, r) }
   if (P.bowCh >= 0) { const k = Math.min(1, P.bowCh / .9); cx.strokeStyle = k >= 1 ? "#e9ffcf" : "rgba(255,255,255,.5)"; cx.lineWidth = 2; cx.beginPath(); cx.arc(P.x, P.y - 28, 30, P.aim - .3 * (1 - k) - .1, P.aim + .3 * (1 - k) + .1); cx.stroke() }
