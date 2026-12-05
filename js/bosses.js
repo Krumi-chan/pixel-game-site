@@ -66,11 +66,37 @@ function stageFrame(st, t, spd) { if (!Array.isArray(st.f)) return st.f; if (st.
 const bq = (b, delay, fn) => b.q.push({ t: delay, fn }); // timed boss events, dropped when the boss dies or resets
 const towardP = (b, x, y) => Math.atan2(P.y - 24 - y, P.x - x);
 function areaHit(b, x, y, r, mult, kind) { if (!P.dead && dist(x, y, P.x, P.y) < r + 8) { const h = hurtPlayer(b.atk * mult, { x, y, noJump: 1 }, kind || "area"); if (h) b.hitAt = b.clock; return h } }
+// Boss shot. Extra options read by bmove: arm (s it sits glowing before it flies), acc/vmin/vmax (speed change),
+// curve (rad/s, for curveT s), home (turn rad/s toward the hero for homeT s), bounce (walls and screen edges), split { t, n, sp, seq, o }.
 function bshot(b, seq, x, y, ang, sp, o = {}) {
-  const p = Object.assign({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, kind: "bfx", r: 10, life: 3, dmg: b.atk, reflect: true, from: b, hits: new Set(), bfx: { id: b.id, seq, ms: 80, rot: "dir", s: b.cfg.fxs || b.cfg.scale } }, o);
+  const p = Object.assign({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, ang, sp, t: 0, move: bmove, kind: "bfx", r: 10, life: 3, dmg: b.atk, reflect: true, from: b, hits: new Set(), bfx: { id: b.id, seq, ms: 80, rot: "dir", s: b.cfg.fxs || b.cfg.scale } }, o);
   if (o.bfx) p.bfx = Object.assign({ id: b.id, seq, ms: 80, s: b.cfg.fxs || b.cfg.scale }, o.bfx);
+  if (p.arm) p.life += p.arm;
+  glow(x, y, p.arm ? 34 : 22, b.cfg.wcol, Math.max(.15, p.arm || 0)); // every boss shot flashes where it starts
   PROJ.push(p); return p;
 }
+function bmove(p, dt) {
+  if (p.mine) return; // reflected by a parry: plain flight
+  p.t += dt;
+  if (p.arm > 0) { p.arm -= dt; p.vx = Math.cos(p.ang) * 4; p.vy = Math.sin(p.ang) * 4; return } // crawls so the sprite still points the way it will fly
+  if (p.acc) p.sp = clamp(p.sp + p.acc * dt, p.vmin || 0, p.vmax || 700);
+  if (p.curve && p.t < (p.curveT || 9)) p.ang += p.curve * dt;
+  if (p.home && p.t < p.homeT) p.ang += clamp(angDiff(Math.atan2(P.y - 24 - p.y, P.x - p.x), p.ang), -p.home * dt, p.home * dt);
+  p.vx = Math.cos(p.ang) * p.sp; p.vy = Math.sin(p.ang) * p.sp;
+  if (p.bounce > 0) {
+    const [vx, vy, vw, vh] = camView(), wall = (x, y) => { const c = tileAt(Math.floor(x / TS), Math.floor((y + 20) / TS)); return c === "T" || c === "#" || x < vx + 8 || x > vx + vw - 8 || y < vy + 8 || y > vy + vh - 8 };
+    let hit = 0; if (wall(p.x + p.vx * dt, p.y)) { p.ang = Math.PI - p.ang; hit = 1 } if (wall(p.x, p.y + p.vy * dt)) { p.ang = -p.ang; hit = 1 }
+    if (hit) { p.bounce--; p.vx = Math.cos(p.ang) * p.sp; p.vy = Math.sin(p.ang) * p.sp; burst(p.x, p.y, 6, ["#ffffff", p.from.col2], 140, .25, 3) }
+    p.ghost = p.bounce > 0;
+  }
+  const s = p.split; if (!s) return;
+  if (!p.warned && p.t > s.t - .3) { p.warned = 1; glow(p.x, p.y, 40, "rgba(255,255,255,.8)", .3) } // flash just before it bursts
+  if (p.t >= s.t) { p.life = 0; const q = rand(0, 6.283); for (let i = 0; i < s.n; i++) bshot(p.from, s.seq || p.bfx.seq, p.x, p.y, q + i / s.n * 6.283, s.sp, Object.assign({ r: 8, dmg: p.dmg * .7, bfx: { rot: p.bfx.rot, s: p.bfx.s * .75 } }, s.o)) }
+}
+// Where the hero will be in t s (k: how much of that lead to trust), with j px of jitter.
+const ahead = (t, k = 1, j = 0) => ({ x: P.x + P.vx * t * k + rand(-j, j), y: P.y + P.vy * t * k + rand(-j, j) });
+// Aim from (x, y) at where the hero will be when a shot of speed sp gets there; trusts 40-100 % of the lead, so it is never exact.
+function leadAng(x, y, sp, k) { const q = ahead(dist(x, y, P.x, P.y - 24) / sp, k ?? rand(.4, 1)); return Math.atan2(q.y - 24 - y, q.x - x) }
 // A wave born with the impact that just hit the hero cannot hit again (one landing = one hit).
 function bwave(b, x, y, seq, o = {}) { const h = Object.assign({ kind: "wave", x, y, r: 12, sp: 300, w: 22, life: 1.3, t: 0, dmg: b.atk * .8, col: b.cfg.wcol, from: b, bfx: { id: b.id, seq }, hit: b.hitAt !== undefined && b.clock - b.hitAt < .05 }, o); HAZ.push(h); return h }
 function bmark(b, x, y, r, life, done, col) { const h = { kind: "mark", x, y, r, life, t: 0, col: col || "rgba(255,90,90,.45)", from: b, done }; HAZ.push(h); return h }
@@ -96,7 +122,15 @@ const fxFront = (b, a, seq, o) => { const p = bFront(b, a.seq, 2, .85); bfx(b, s
 // Red ground decal for the rest of the telegraph.
 const tele = (b, a, x, y, r) => { const left = a.stages.slice(a.si).filter(s => s.tell).reduce((s, q) => s + q.d, 0) / a.spd; bmark(b, x, y, r, Math.max(.2, left)) };
 const nPh = (b, list) => list[Math.min(list.length, b.phase) - 1];
-function fan(b, seq, x, y, n, spread, sp, o) { const base = towardP(b, x, y); for (let i = 0; i < n; i++) bshot(b, seq, x, y, base + (i - (n - 1) / 2) * spread, sp, o) }
+// Spread of n shots. m: { lead: aim ahead of the hero, jit: random angle per shot, stag: max random delay per shot (volleys never fire in sync) }.
+function fan(b, seq, x, y, n, spread, sp, o, m = {}) {
+  const base = (m.lead ? leadAng(x, y, sp) : towardP(b, x, y)) + rand(-.08, .08);
+  for (let i = 0; i < n; i++) { const a = base + (i - (n - 1) / 2) * spread + rand(-(m.jit || 0), m.jit || 0); if (m.stag) bq(b, rand(0, m.stag), () => bshot(b, seq, x, y, a, sp, o)); else bshot(b, seq, x, y, a, sp, o) }
+}
+// Ring of n shots with a random start angle.
+function ringShot(b, seq, x, y, n, sp, o) { const q = rand(0, 6.283); for (let i = 0; i < n; i++) bshot(b, seq, x, y, q + i / n * 6.283, sp, o) }
+// Spiral: n shots over dur s, turning `turns` times, random start and direction.
+function spiral(b, seq, x, y, n, turns, dur, sp, o) { const q = rand(0, 6.283), dir = pick([-1, 1]); for (let i = 0; i < n; i++) bq(b, i * dur / n, () => bshot(b, seq, x, y, q + dir * i / n * turns * 6.283, sp, o)) }
 function charge(b, a, dt, sp, dustSeq) { // run in a line; a wall leaves the boss stuck (punish window)
   if (a.ang === undefined) a.ang = Math.atan2(P.y - b.y, P.x - b.x), b.face = Math.cos(a.ang) < 0 ? -1 : 1;
   const bump = moveEnt(b, Math.cos(a.ang) * sp * dt, Math.sin(a.ang) * sp * dt);
@@ -114,7 +148,7 @@ function charge(b, a, dt, sp, dustSeq) { // run in a line; a wall leaves the bos
    chain: attacks in a row per phase before the long rest; phases: hp fractions that start phase 2, 3. */
 const BCFG = {
   golem: {
-    scale: .625, r: 46, h: 118, wcol: "rgba(255,170,90,.9)", hw: 30, hh: 12, spd: 55, keep: 110, rest: 1.3, chain: [1, 2], phases: [.5],
+    scale: .625, r: 46, h: 118, wcol: "rgba(255,170,90,.9)", hw: 30, hh: 12, spd: 62, keep: 110, rest: 1.15, chain: [2, 2], phases: [.5], pace: 1.2,
     ms: { dormant: 700, idle: 230, move: 170 },
     atk: {
       punch: { t: [.35, .35, .12, .15, 1.0], rng: [0, 150], cd: 2.2, w: 3, hit: { r: 58, dmg: 1.1 }, strike: (b, a) => { fxFront(b, a, "fx-burst"); snd("swing-heavy", { rate: .6 }); shake(.3) } },
@@ -122,87 +156,98 @@ const BCFG = {
         strike: (b, a) => { const p = groundFront(b, a); shake(.6); snd("boss-slam"); areaHit(b, p.x, p.y, 70, 1.3); bwave(b, p.x, p.y, "fx-shockwave", { sp: 300 }); if (b.phase > 1) bq(b, .4, () => bwave(b, p.x, p.y, "fx-shockwave", { sp: 260 })) } },
       ember: { t: [.3, .35, .15, .15, .8], rng: [140, 520], cd: 3, w: 2, strike: (b, a) => {
         const s = bFront(b, a.seq, 2, .6); snd("fireball-cast", { rate: .7 });
-        for (let i = 0; i < nPh(b, [3, 5]); i++) { const tx = P.x + rand(-110, 110), ty = P.y + rand(-80, 80), ld = .9 + i * .08; bmark(b, tx, ty, 38, ld);
+        for (let i = 0, n = nPh(b, [4, 6]); i < n; i++) { const ld = .85 + i * .07 + rand(0, .12), q = i < 2 ? ahead(ld, rand(.4, 1), 30) : { x: P.x + rand(-120, 120), y: P.y + rand(-85, 85) }, tx = q.x, ty = q.y, split = b.phase > 1 && i === n - 1; bmark(b, tx, ty, 38, ld); // the first two land where the hero is heading
           PROJ.push({ lob: 1, sx: s.x, sy: s.y, tx, ty, lt: 0, ld, arc: 150, x: s.x, y: s.y, vx: tx - s.x, vy: 0, r: 10, kind: "bfx", life: 9, from: b, hits: new Set(), bfx: { id: b.id, seq: "fx-ember", ms: 80, rot: "dir", s: .5 },
-            land: p => { bfx(b, "fx-burst", p.tx, p.ty - 10, { ms: 50, s: .4 }); areaHit(b, p.tx, p.ty, 38, .8); if (b.phase > 1) bpool(b, p.tx, p.ty, "fx-lava-pool", 34, 2.5, b.atk * .3, { fx: { ms: 130 } }) } }) } } },
-      pools: { seq: "cast", stages: () => castSt(.7, .3, .6), ph: 2, rng: [0, 700], cd: 9, w: 1, strike: b => { snd("fireball-cast", { rate: .5 }); for (let i = 0; i < 3; i++) { const x = P.x + rand(-150, 150), y = P.y + rand(-100, 100); bmark(b, x, y, 60, .8, () => bpool(b, x, y, "fx-lava-pool", 60, 4.5, b.atk * .45, { fx: { ms: 130 } }), "rgba(255,120,60,.45)") } } }
+            land: p => { bfx(b, "fx-burst", p.tx, p.ty - 10, { ms: 50, s: .4 }); areaHit(b, p.tx, p.ty, 38, .8); if (b.phase > 1) bpool(b, p.tx, p.ty, "fx-lava-pool", 34, 2.5, b.atk * .3, { fx: { ms: 130 } }); if (split) ringShot(b, "fx-ember", p.tx, p.ty - 10, 5, 170, { arm: .2, r: 8, dmg: b.atk * .6, bfx: { rot: "dir", s: .35 } }) } }) } } },
+      pools: { seq: "cast", stages: () => castSt(.7, .3, .6), ph: 2, rng: [0, 700], cd: 9, w: 1, strike: b => { snd("fireball-cast", { rate: .5 }); for (let i = 0; i < 3; i++) { const q = i ? { x: P.x + rand(-150, 150), y: P.y + rand(-100, 100) } : ahead(.8, .7), x = q.x, y = q.y; bmark(b, x, y, 60, .8, () => bpool(b, x, y, "fx-lava-pool", 60, 4.5, b.atk * .45, { fx: { ms: 130 } }), "rgba(255,120,60,.45)") } } }
     }
   },
   dragon: {
-    scale: .75, r: 54, h: 150, wcol: "rgba(255,170,110,.9)", hw: 38, hh: 14, spd: 70, keep: 170, rest: 1.2, chain: [1, 2, 2], phases: [.66, .33],
+    scale: .75, r: 54, h: 150, wcol: "rgba(255,170,110,.9)", hw: 38, hh: 14, spd: 78, keep: 170, rest: 1.0, chain: [2, 3, 3], phases: [.66, .33], pace: 1.2,
     ms: { dormant: 650, idle: 200, move: 140 },
     atk: {
       claw: { t: [.3, .3, .1, .12, .8], rng: [0, 170], cd: 2, w: 3, hit: { r: 64, dmg: 1.1 }, strike: (b, a) => { fxFront(b, a, "fx-smear"); snd("swing-heavy", { rate: .7 }) } },
-      fireball: { seq: "cast", stages: () => castSt(.8, .3, .6), rng: [150, 600], cd: 2.5, w: 3, strike: (b, a) => { const p = bFront(b, "cast", 1); fan(b, "fx-fireball", p.x, p.y, nPh(b, [3, 4, 5]), .2, 280, { r: 12 }); snd("fireball-cast", { rate: .8 }) } },
+      fireball: { seq: "cast", stages: () => castSt(.8, .3, .6), rng: [150, 600], cd: 2.5, w: 3, strike: (b, a) => { const p = bFront(b, "cast", 1), n = nPh(b, [3, 4, 5]), base = leadAng(p.x, p.y, 280); snd("fireball-cast", { rate: .8 });
+        for (let i = 0; i < n; i++) { const o = i - (n - 1) / 2; bq(b, rand(0, .18), () => bshot(b, "fx-fireball", p.x, p.y, base + o * .3, rand(250, 310), { r: 12, curve: -Math.sign(o) * rand(.3, .7), curveT: .8 })) } // outer shots bend back in
+        if (b.phase > 1) bshot(b, "fx-fireball", p.x, p.y, base + rand(-.3, .3), 220, { r: 16, acc: -200, vmin: 30, split: { t: 1, n: nPh(b, [0, 6, 8]), sp: 230 }, bfx: { s: .95 } }) } }, // slows, flashes, bursts
       breath: { stages: () => [{ f: 0, d: .45, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .4, tell: 1, face: 1, ev: "hold" }, { f: 2, d: 1.0, ev: "strike", tick: breathTick }, { f: 3, d: .2 }, { f: [4, 5], d: .9, rec: 1 }],
         rng: [0, 320], cd: 5, w: 2, tell: (b, a) => { a.ang = towardP(b, bFront(b, a.seq, 2).x, bFront(b, a.seq, 2).y); snd("fire-breath", { rate: .6, vol: .4 }) }, strike: () => snd("fire-breath", { vol: 1.2 }) },
-      leap: { stages: () => leapSt(.8), rng: [160, 600], cd: 5, w: 2, hold: b => b.leapT = { x: P.x, y: P.y },
+      leap: { stages: () => leapSt(.8), rng: [160, 600], cd: 5, w: 2, hold: b => b.leapT = ahead(.8, rand(.3, .8), 20),
         strike: b => { snd("jump", { rate: .5 }); bjump(b, b.leapT.x, b.leapT.y, .8, 170, () => { shake(.7); snd("boss-slam"); bfx(b, "fx-meteor-hit", b.x, b.y - 30, { ms: 70 }); areaHit(b, b.x, b.y, 90, 1.3); if (b.phase > 1) bwave(b, b.x, b.y, "fx-meteor-hit", { sp: 280, dmg: b.atk * .7, bfx: null }) }) } },
-      meteor: { t: [.4, .5, .4, .3, .9], ph: 2, rng: [0, 700], cd: 8, w: 1.5, strike: b => { snd("boss-roar", { rate: 1.2, vol: .5 }); for (let i = 0; i < nPh(b, [0, 6, 9]); i++) bq(b, i * .2, () => meteorAt(b, P.x + rand(-160, 160), P.y + rand(-110, 110))) } }
+      meteor: { t: [.4, .5, .4, .3, .9], ph: 2, rng: [0, 700], cd: 8, w: 1.5, strike: b => { snd("boss-roar", { rate: 1.2, vol: .5 }); let w = 0; for (let i = 0; i < nPh(b, [0, 6, 9]); i++) bq(b, w += rand(.1, .28), () => { const q = i % 3 ? { x: P.x + rand(-160, 160), y: P.y + rand(-110, 110) } : ahead(.9, .8, 25); meteorAt(b, q.x, q.y) }) } }
     },
     onPhase: (b, n) => { if (n === 3) for (let i = 0; i < 4; i++) { const q = i * 1.57 + .4; bpool(b, b.hx + Math.cos(q) * 200, b.hy + Math.sin(q) * 130, "fx-meteor-hit", 56, 30, b.atk * .4, { fill: "rgba(255,110,50,.4)", cols: ["#ffb86a", "#ff7a3a"], bfx: null }) } }
   },
   boar: {
-    scale: .625, r: 50, h: 100, wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 85, keep: 120, rest: 1.1, chain: [1, 2, 3], phases: [.66, .33],
+    scale: .625, r: 50, h: 100, wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, keep: 120, rest: 1.0, chain: [2, 3, 3], phases: [.66, .33], pace: 1.4,
     ms: { dormant: 650, idle: 200, move: 110 },
     atk: {
       gore: { t: [.25, .25, .1, .12, .7], rng: [0, 150], cd: 2, w: 3, hit: { r: 60, dmg: 1.1 }, strike: (b, a) => { fxFront(b, a, "fx-smear", { ms: 45 }); snd("swing-heavy", { rate: .9 }) } },
-      charge: { stages: () => chargeSt(), rng: [120, 650], cd: 4, w: 3, hold: (b, a) => { a.ang = Math.atan2(P.y - b.y, P.x - b.x); a.n = a.n || 0 }, strike: () => snd("boss-roar", { rate: 1.4, vol: .5 }), run: (b, a, dt) => charge(b, a, dt, 540, "fx-dust"), reps: [1, 2, 3] },
-      thorns: { t: [.3, .3, .12, .12, .8], rng: [120, 520], cd: 3, w: 2, strike: (b, a) => { const p = bFront(b, a.seq, 2, .5); fan(b, "fx-thorn", p.x, p.y - 20, nPh(b, [5, 6, 7]), .17, 300, { bfx: { rot: "spin", s: .4 }, r: 9 }); snd("swing", { rate: .7 }) } },
-      stomp: { t: [.35, .35, .1, .15, .9], rng: [0, 300], cd: 3.5, w: 2, tell: b => tele(b, b.act, b.x, b.y, 80), strike: b => { shake(.5); snd("boss-slam", { rate: 1.1 }); areaHit(b, b.x, b.y, 80, 1.1); bwave(b, b.x, b.y, "fx-leafwave", { sp: 280 }) } }
+      charge: { stages: () => chargeSt(), rng: [120, 650], cd: 4, w: 3, hold: (b, a) => { const q = ahead(.35, rand(.3, 1)); a.ang = Math.atan2(q.y - b.y, q.x - b.x); a.n = a.n || 0 }, strike: () => snd("boss-roar", { rate: 1.4, vol: .5 }), run: (b, a, dt) => charge(b, a, dt, 540, "fx-dust"), reps: [1, 2, 3] },
+      thorns: { t: [.3, .3, .12, .12, .8], rng: [120, 520], cd: 3, w: 2, strike: (b, a) => { const p = bFront(b, a.seq, 2, .5); snd("swing", { rate: .7 }); // phase 2 thorns bounce once, phase 3 start slow and speed up
+        fan(b, "fx-thorn", p.x, p.y - 20, nPh(b, [5, 6, 7]), .17, nPh(b, [300, 300, 120]), { bfx: { rot: "spin", s: .4 }, r: 9, bounce: nPh(b, [0, 1, 1]), life: 3.5, acc: nPh(b, [0, 0, 520]), vmax: 380 }, { lead: 1, jit: .06, stag: .15 }) } },
+      stomp: { t: [.35, .35, .1, .15, .9], rng: [0, 300], cd: 3.5, w: 2, tell: b => tele(b, b.act, b.x, b.y, 80), strike: b => { shake(.5); snd("boss-slam", { rate: 1.1 }); areaHit(b, b.x, b.y, 80, 1.1); bwave(b, b.x, b.y, "fx-leafwave", { sp: 280 }); if (b.phase > 1) ringShot(b, "fx-thorn", b.x, b.y - 30, 8, 240, { arm: .2, r: 9, bfx: { rot: "spin", s: .4 } }) } }
     }
   },
   mushroom: {
-    scale: .625, r: 50, h: 135, wcol: "rgba(255,200,215,.9)", hw: 32, hh: 12, spd: 60, keep: 130, rest: 1.2, chain: [1, 2, 2], phases: [.66, .33],
+    scale: .625, r: 50, h: 135, wcol: "rgba(255,200,215,.9)", hw: 32, hh: 12, spd: 68, keep: 130, rest: 1.05, chain: [2, 2, 3], phases: [.66, .33], pace: 1.3,
     ms: { dormant: 750, idle: 220, move: 160 },
     atk: {
       bash: { t: [.3, .3, .1, .12, .8], rng: [0, 150], cd: 2, w: 3, hit: { r: 64, dmg: 1.1 }, strike: (b, a) => { fxFront(b, a, "fx-stars", { ms: 50 }); snd("boss-slam", { rate: 1.5, vol: .6 }) } },
       bounce: { stages: b => bounceSt(nPh(b, [2, 3, 3])), rng: [0, 500], cd: 4, w: 2 },
-      spores: { t: [.35, .3, .15, .15, .8], rng: [0, 600], cd: 5, w: 2, strike: b => { snd("spore-burst"); for (let i = 0; i < nPh(b, [3, 4, 5]); i++) { const x = P.x + rand(-140, 140), y = P.y + rand(-90, 90); bpool(b, x, y, "fx-spore-cloud", 62, 4.5, b.atk * .4, { delay: .5, fx: { ms: 140, hold: [2, 3], end: 1, k: .9 } }) } } },
+      spores: { t: [.35, .3, .15, .15, .8], rng: [0, 600], cd: 5, w: 2, strike: b => { snd("spore-burst"); for (let i = 0; i < nPh(b, [3, 4, 5]); i++) { const q = i ? ahead(.5, rand(0, 1.2), 120) : ahead(.5, .8), x = q.x, y = q.y; bpool(b, x, y, "fx-spore-cloud", 62, 4.5, b.atk * .4, { delay: .5, fx: { ms: 140, hold: [2, 3], end: 1, k: .9 } }) } } },
+      // Spore balls that drift, steer toward the hero for a moment, then (phase 2+) burst.
+      puff: { seq: "cast", stages: () => castSt(.55, .2, .6), rng: [100, 650], cd: 4, w: 2, strike: b => { snd("spore-burst", { rate: 1.3 }); const p = bFront(b, "cast", 1);
+        for (let i = 0; i < nPh(b, [3, 4, 5]); i++) bq(b, i * rand(.08, .16), () => bshot(b, "fx-spore-cloud", p.x, p.y - 20, towardP(b, p.x, p.y) + rand(-1, 1), rand(110, 150), { r: 12, life: 4, home: 1.8, homeT: rand(.6, 1), acc: 90, vmax: 260, bfx: { rot: 0, s: .28, ms: 120 }, split: b.phase > 1 ? { t: rand(1.3, 1.7), n: 5, sp: 190 } : null })) } },
       summon: { t: [.35, .4, .2, .2, .9], rng: [0, 700], cd: 10, w: 1, strike: b => { snd("spore-burst", { rate: .8 }); for (let i = 0; i < 3; i++) { const q = i * 2.1 + rand(0, .5); bsummon(b, "sproutling", b.x + Math.cos(q) * 120, b.y + Math.sin(q) * 80, "fx-sprout", 4) } } }
     }
   },
   scarab: {
-    scale: .6875, r: 50, h: 120, wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 80, keep: 140, rest: 1.1, chain: [1, 2, 2], phases: [.66, .33],
+    scale: .6875, r: 50, h: 120, wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, keep: 140, rest: 1.0, chain: [2, 2, 3], phases: [.66, .33], pace: 1.35,
     ms: { dormant: 700, idle: 190, move: 120 },
     atk: {
       thrust: { t: [.3, .25, .1, .12, .8], rng: [0, 160], cd: 2, w: 3, hit: { r: 58, dmg: 1.1 }, strike: (b, a) => { fxFront(b, a, "fx-smear", { ms: 50 }); snd("swing-heavy", { rate: 1.1 }) } },
-      spit: { t: [.3, .3, .1, .1, .7], rng: [120, 560], cd: 2.5, w: 3, strike: (b, a) => { const p = bFront(b, a.seq, 2); fan(b, "fx-gold", p.x, p.y, nPh(b, [3, 4, 5]), .18, 290, { bfx: { rot: 0, s: .4 }, r: 10 }); snd("sand-rumble", { rate: 1.5, vol: .6 }) } },
-      storm: { t: [.4, .45, .25, .3, 1.0], rng: [0, 700], cd: 9, w: 1.5, strike: b => { snd("sand-rumble"); shake(.4); for (let i = 0; i < nPh(b, [1, 2, 3]); i++) bq(b, i * .45, () => bwave(b, b.x, b.y, "fx-sandwave", { sp: 260 })); for (let i = 0; i < 2; i++) { const q = rand(0, 6.28); bsummon(b, "scorpion", b.x + Math.cos(q) * 140, b.y + Math.sin(q) * 90, "fx-scorpion", 4) } } },
-      leap: { stages: () => leapSt(.75), ph: 2, rng: [150, 600], cd: 5, w: 2, hold: b => b.leapT = { x: P.x, y: P.y },
+      spit: { t: [.3, .3, .1, .1, .7], rng: [120, 560], cd: 2.5, w: 3, strike: (b, a) => { const p = bFront(b, a.seq, 2), g = { bfx: { rot: 0, s: .4 }, r: 10 }; fan(b, "fx-gold", p.x, p.y, nPh(b, [3, 4, 5]), .18, 290, g, { lead: 1, jit: .05, stag: .12 }); snd("sand-rumble", { rate: 1.5, vol: .6 });
+        const q = towardP(b, p.x, p.y); for (const s of [-1, 1]) bq(b, rand(.1, .3), () => bshot(b, "fx-gold", p.x, p.y, q - s * rand(.9, 1.2), 260, Object.assign({ curve: s * rand(1.3, 1.8), curveT: 1, life: 3.5 }, g))) } }, // two golden boomerangs swing in from the sides
+      storm: { t: [.4, .45, .25, .3, 1.0], rng: [0, 700], cd: 9, w: 1.5, strike: b => { snd("sand-rumble"); shake(.4); for (let i = 0; i < nPh(b, [1, 2, 3]); i++) bq(b, i * rand(.35, .55), () => bwave(b, b.x, b.y, "fx-sandwave", { sp: 260 })); if (b.phase > 2) spiral(b, "fx-gold", b.x, b.y - 40, 18, 1.5, 1.4, 210, { bfx: { rot: 0, s: .35 }, r: 9, life: 3 }); for (let i = 0; i < 2; i++) { const q = rand(0, 6.28); bsummon(b, "scorpion", b.x + Math.cos(q) * 140, b.y + Math.sin(q) * 90, "fx-scorpion", 4) } } },
+      leap: { stages: () => leapSt(.75), ph: 2, rng: [150, 600], cd: 5, w: 2, hold: b => b.leapT = ahead(.75, rand(.3, .8), 20),
         strike: b => { snd("jump", { rate: .6 }); bjump(b, b.leapT.x, b.leapT.y, .75, 150, () => { shake(.6); snd("boss-slam"); areaHit(b, b.x, b.y, 84, 1.2); bwave(b, b.x, b.y, "fx-sandwave", { sp: 300 }) }) } }
     }
   },
   sandworm: {
-    scale: .75, r: 50, h: 160, wcol: "rgba(240,210,150,.9)", hw: 34, hh: 14, spd: 65, keep: 150, rest: 1.2, chain: [1, 2, 2], phases: [.66, .33], noHop: 1,
+    scale: .75, r: 50, h: 160, wcol: "rgba(240,210,150,.9)", hw: 34, hh: 14, spd: 72, keep: 150, rest: 1.05, chain: [2, 3, 3], phases: [.66, .33], noHop: 1, pace: 1.4,
     ms: { dormant: 800, idle: 200, move: 150 },
     atk: {
       tail: { t: [.3, .3, .12, .15, .8], rng: [0, 170], cd: 2.2, w: 3, hit: { r: 90, dmg: 1, ground: 1 }, strike: (b, a) => { fxFront(b, a, "fx-smear", { ms: 50 }); snd("swing-heavy", { rate: .6 }); shake(.3) } },
       burrow: { stages: () => burrowSt(), rng: [0, 700], cd: 6, w: 2 },
-      spit: { t: [.3, .35, .1, .1, .7], rng: [120, 600], cd: 2.5, w: 3, strike: (b, a) => { const p = bFront(b, a.seq, 2); for (let k = 0; k < nPh(b, [1, 2, 3]); k++) bq(b, k * .25, () => fan(b, "fx-sand", p.x, p.y, 5, .17, 280, { bfx: { rot: "spin", s: .35 }, r: 10 })); snd("sand-rumble", { rate: 1.5, vol: .6 }) } },
-      thrash: { t: [.35, .35, .15, .25, .9], rng: [0, 500], cd: 4.5, w: 2, strike: b => { shake(.5); snd("sand-rumble", { vol: .8 }); const n = nPh(b, [3, 4, 5]), base = towardP(b, b.x, b.y); for (let i = 0; i < n; i++) bline(b, b.x, b.y, base + (i - (n - 1) / 2) * .45, "fx-sandwave") } },
+      spit: { t: [.3, .35, .1, .1, .7], rng: [120, 600], cd: 2.5, w: 3, strike: (b, a) => { const p = bFront(b, a.seq, 2); let w = 0; for (let k = 0; k < nPh(b, [1, 2, 3]); k++) bq(b, w += rand(.18, .34), () => fan(b, "fx-sand", p.x, p.y, 5, rand(.14, .22), 150, { bfx: { rot: "spin", s: .35 }, r: 10, acc: rand(350, 550), vmax: 440 }, { lead: k % 2 })); snd("sand-rumble", { rate: 1.5, vol: .6 }) } }, // bursts start slow, then surge
+      thrash: { t: [.35, .35, .15, .25, .9], rng: [0, 500], cd: 4.5, w: 2, strike: b => { shake(.5); snd("sand-rumble", { vol: .8 }); const n = nPh(b, [3, 4, 5]), base = towardP(b, b.x, b.y) + rand(-.25, .25); for (let i = 0; i < n; i++) bline(b, b.x, b.y, base + (i - (n - 1) / 2) * rand(.38, .5), "fx-sandwave", { sp: rand(260, 340) }) } },
       quicksand: { seq: "cast", stages: () => castSt(.7, 3, .6), ph: 3, rng: [0, 600], cd: 12, w: 1, strike: b => { snd("sand-rumble", { rate: .6, vol: 1.2 }); bfx(b, "fx-erupt", b.x, b.y - 10, { ms: 90, ground: true }) }, tick: quickTick }
     }
   },
   wraith: {
-    scale: .6875, r: 40, h: 150, wcol: "rgba(210,235,255,.9)", hw: 22, hh: 10, spd: 75, keep: 170, rest: 1.1, chain: [1, 2, 3], phases: [.66, .33], hover: 18, noHop: 1,
+    scale: .6875, r: 40, h: 150, wcol: "rgba(210,235,255,.9)", hw: 22, hh: 10, spd: 85, keep: 170, rest: 1.0, chain: [2, 3, 3], phases: [.66, .33], hover: 18, noHop: 1, pace: 1.5,
     ms: { dormant: 800, idle: 210, move: 160 },
     atk: {
       claw: { t: [.3, .25, .1, .12, .7], rng: [0, 160], cd: 2, w: 3, hit: { r: 58, dmg: 1.1 }, strike: (b, a) => { fxFront(b, a, "fx-smear", { ms: 50 }); snd("ice-shatter", { rate: 1.3, vol: .6 }) } },
-      blink: { stages: () => blinkSt(), rng: [0, 700], cd: 4, w: 2 },
-      volley: { t: [.3, .35, .12, .12, .7], rng: [120, 600], cd: 2.5, w: 3, strike: (b, a) => { const p = bFront(b, a.seq, 2); fan(b, "fx-shard", p.x, p.y, nPh(b, [3, 5, 7]), .16, 300, { bfx: { rot: "dir", s: .45 }, r: 9 }); snd("ice-shatter") } },
-      glacier: { t: [.35, .4, .2, .2, .9], rng: [0, 600], cd: 5, w: 2, strike: b => { snd("ice-shatter", { rate: .6 }); for (let i = 0; i < nPh(b, [4, 6, 8]); i++) spikeAt(b, P.x + rand(-150, 150), P.y + rand(-100, 100), .8 + i * .05) } },
-      blizzard: { seq: "cast", stages: () => castSt(.7, .4, .8), ph: 3, rng: [0, 800], cd: 11, w: 1, strike: b => { snd("boss-roar", { rate: 1.6, vol: .5 }); for (let i = 0; i < 14; i++) bq(b, i * .15, () => spikeAt(b, P.x + rand(-200, 200), P.y + rand(-140, 140), .75)) } }
+      // The ice reaper: a string of teleport-slashes (see rendSt), then a long slump to punish.
+      blink: { stages: (b, a) => rendSt(b, a), rng: [0, 800], cd: 2.5, w: 4, hit: { r: 60, dmg: 1 } },
+      volley: { t: [.3, .35, .12, .12, .7], rng: [120, 600], cd: 2.5, w: 3, strike: (b, a) => { const p = bFront(b, a.seq, 2); fan(b, "fx-shard", p.x, p.y, nPh(b, [3, 3, 5]), .16, 320, { bfx: { rot: "dir", s: .45 }, r: 9 }, { lead: 1, jit: .05, stag: .1 }); shardsAround(b, nPh(b, [2, 4, 5]), .45); snd("ice-shatter") } },
+      glacier: { t: [.35, .4, .2, .2, .9], rng: [0, 600], cd: 5, w: 2, strike: b => { snd("ice-shatter", { rate: .6 }); for (let i = 0; i < nPh(b, [4, 6, 8]); i++) { const q = i < 2 ? ahead(.8, rand(.5, 1), 20) : { x: P.x + rand(-150, 150), y: P.y + rand(-100, 100) }; spikeAt(b, q.x, q.y, .7 + i * .05 + rand(0, .1)) } } },
+      blizzard: { seq: "cast", stages: () => castSt(.7, .4, .8), ph: 3, rng: [0, 800], cd: 11, w: 1, strike: b => { snd("boss-roar", { rate: 1.6, vol: .5 }); for (let i = 0; i < 14; i++) bq(b, i * .15, () => { const q = i % 3 ? { x: P.x + rand(-200, 200), y: P.y + rand(-140, 140) } : ahead(.75, .8, 30); spikeAt(b, q.x, q.y, .75) }); for (let i = 0; i < 3; i++) bq(b, .4 + i * .7, () => shardsAround(b, 3, .4)) } }
     }
   },
   yeti: {
-    scale: .8125, r: 56, h: 170, wcol: "rgba(215,235,255,.95)", hw: 40, hh: 14, spd: 70, keep: 130, rest: 1.5, chain: [1, 2, 3], phases: [.66, .33],
+    scale: .8125, r: 56, h: 170, wcol: "rgba(215,235,255,.95)", hw: 40, hh: 14, spd: 80, keep: 130, rest: 1.3, chain: [2, 3, 3], phases: [.66, .33], pace: 1.45,
     ms: { dormant: 750, idle: 220, move: 150 },
     atk: {
       punch: { t: [.3, .3, .1, .12, .8], rng: [0, 160], cd: 2, w: 3, hit: { r: 66, dmg: 1.15 }, strike: (b, a) => { fxFront(b, a, "fx-burst", { ms: 50 }); snd("swing-heavy", { rate: .55 }); shake(.35) } },
-      charge: { stages: () => chargeSt(), rng: [140, 650], cd: 4.5, w: 2, hold: (b, a) => { a.ang = Math.atan2(P.y - b.y, P.x - b.x) }, strike: () => snd("boss-roar", { rate: 1.3, vol: .6 }), run: (b, a, dt) => charge(b, a, dt, 560, "fx-snow"), reps: [1, 1, 2] },
-      boulder: { t: [.3, .4, .12, .12, .8], rng: [140, 650], cd: 3, w: 2, strike: (b, a) => { const p = bFront(b, a.seq, 2, .7); for (let k = 0; k < nPh(b, [1, 1, 2]); k++) bq(b, k * .3, () => bshot(b, "fx-boulder", p.x, p.y, towardP(b, p.x, p.y), 300, { r: 22, dmg: b.atk * 1.3, dmgMult: 1.2, bfx: { rot: "spin", s: .5 }, onGone: q => bfx(b, "fx-boulder-shatter", q.x, q.y, { ms: 70, s: .5 }) })); snd("swing-heavy", { rate: .5 }) } },
-      slam: { t: [.35, .4, .1, .2, 1.0], rng: [0, 340], cd: 3.5, w: 2, tell: b => tele(b, b.act, b.x + b.face * 40, b.y, 85), strike: b => { shake(.7); snd("boss-slam"); snd("ice-shatter"); areaHit(b, b.x + b.face * 40, b.y, 85, 1.3); bwave(b, b.x, b.y, "fx-spikewave", { sp: 290 }); if (b.phase > 1) bq(b, .4, () => bwave(b, b.x, b.y, "fx-spikewave", { sp: 250 })) } }
+      charge: { stages: () => chargeSt(), rng: [140, 650], cd: 4.5, w: 2, hold: (b, a) => { const q = ahead(.35, rand(.3, 1)); a.ang = Math.atan2(q.y - b.y, q.x - b.x) }, strike: () => snd("boss-roar", { rate: 1.3, vol: .6 }), run: (b, a, dt) => charge(b, a, dt, 560, "fx-snow"), reps: [1, 1, 2] },
+      boulder: { t: [.3, .4, .12, .12, .8], rng: [140, 650], cd: 3, w: 2, strike: (b, a) => { const p = bFront(b, a.seq, 2, .7); for (let k = 0; k < nPh(b, [1, 2, 2]); k++) bq(b, k * rand(.25, .4), () => bshot(b, "fx-boulder", p.x, p.y, leadAng(p.x, p.y, 300), 300, { r: 22, dmg: b.atk * 1.3, dmgMult: 1.2, life: 3.5, bounce: nPh(b, [1, 1, 2]), bfx: { rot: "spin", s: .5 },
+          onGone: q => { bfx(b, "fx-boulder-shatter", q.x, q.y, { ms: 70, s: .5 }); if (b.phase > 1 && !q.mine) ringShot(b, "fx-boulder", q.x, q.y, 5, 220, { arm: .15, r: 9, dmg: b.atk * .6, bfx: { rot: "spin", s: .2 } }) } })); snd("swing-heavy", { rate: .5 }) } }, // bounces off walls; from phase 2 it shatters into chunks
+      slam: { t: [.35, .4, .1, .2, 1.0], rng: [0, 340], cd: 3.5, w: 2, tell: b => tele(b, b.act, b.x + b.face * 40, b.y, 85), strike: b => { shake(.7); snd("boss-slam"); snd("ice-shatter"); areaHit(b, b.x + b.face * 40, b.y, 85, 1.3); bwave(b, b.x, b.y, "fx-spikewave", { sp: 290 }); for (let i = 1; i < b.phase; i++) bq(b, i * rand(.3, .45), () => bwave(b, b.x, b.y, "fx-spikewave", { sp: rand(230, 300) })) } },
+      // Boulders drop from the sky: the first where the hero is heading, the rest scattered, at uneven times.
+      avalanche: { t: [.35, .4, .2, .2, .9], ph: 2, rng: [0, 700], cd: 7, w: 1.5, strike: b => { snd("boss-roar", { rate: 1.1, vol: .5 }); shake(.4); let w = 0; for (let i = 0; i < nPh(b, [0, 5, 7]); i++) bq(b, w += rand(.12, .3), () => { const q = i % 3 ? { x: P.x + rand(-170, 170), y: P.y + rand(-120, 120) } : ahead(.8, .8, 20); rockAt(b, q.x, q.y) }) } }
     }
   }
 };
@@ -211,21 +256,35 @@ const leapSt = air => [{ f: 0, d: .35, tell: 1, face: 1, ev: "tell" }, { f: 1, d
 const chargeSt = () => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .35, tell: 1, ev: "hold" }, { f: [2, 3], cyc: .08, d: 1.1, ev: "strike", tick: (b, a, dt) => a.def.run(b, a, dt) }, { f: 3, d: .15, ev: "again" }, { f: [4, 5], d: .9, rec: 1 }];
 const bounceSt = n => { const s = [{ f: 0, d: .3, tell: 1, face: 1 }, { f: 1, d: .3, tell: 1, face: 1 }]; for (let i = 0; i < n; i++) s.push({ f: 2, d: .55, ev: "hop" }, { f: 3, d: .14, live: 0 }); s.push({ f: [4, 5], d: .9, rec: 1 }); return s };
 const burrowSt = () => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .25, ev: "dive" }, { f: 2, d: .2, inv: 1 }, { hide: 1, d: 1.5, ev: "under", tick: burrowTick }, { hide: 1, d: .6, ev: "rise" }, { f: 3, d: .12, ev: "erupt" }, { f: 4, d: .15 }, { f: 5, d: .9, rec: 1 }];
-const blinkSt = () => [{ f: 0, d: .2, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .15, inv: 1 }, { f: 2, d: .15, inv: 1, ev: "vanish" }, { hide: 1, d: .45, ev: "mark" }, { f: 3, d: .12, ev: "appear" }, { f: 4, d: .15 }, { f: 5, d: .6, rec: 1 }];
+// Ice reaper teleport-slash: fade out in frost, reappear behind or beside the hero, flash for 0.25-0.35 s (real time,
+// whatever the pace), slash; 1-2 in a row in phase 1, 2-4 in phase 2, 3-5 in phase 3, then a 0.85-1.1 s slump to punish.
+const rendSt = (b, a) => {
+  const [lo, hi] = nPh(b, [[1, 2], [2, 4], [3, 5]]), tell = (b.phase > 2 ? rand(.25, .3) : rand(.27, .35)) * a.spd; a.reps = Math.round(rand(lo - .49, hi + .49));
+  return [{ seq: "atk-blink", f: 0, d: .1, face: 1, ev: "tpOut" }, { seq: "atk-blink", f: [1, 2], d: .14, inv: 1 }, { hide: 1, d: .22, ev: "tpMark" }, { seq: "atk-blink", f: 3, d: .06, ev: "tpIn" },
+    { seq: "atk-claw", f: [0, 1], d: tell, tell: 1, face: 1, ev: "rendTell" }, { seq: "atk-claw", f: 2, d: .07, live: 1, ev: "rendCut" }, { seq: "atk-claw", f: 3, d: .1, live: 1 },
+    { seq: "atk-claw", f: 3, d: .14, ev: "rendNext" }, { seq: "stagger", f: [0, 1], cyc: .3, d: rand(.85, 1.1) * a.rspd, rec: 1 }];
+};
 // Special events shared by those rows.
 const BEV = {
-  hop: (b, a) => { const tx = P.x, ty = P.y; snd("jump", { rate: .7 }); bjump(b, tx, ty, .5 / a.spd, 110, () => { shake(.45); snd("boss-slam", { rate: 1.3 }); bfx(b, "fx-stars", b.x, b.y - 20, { ms: 45 }); areaHit(b, b.x, b.y, 76, 1); bwave(b, b.x, b.y, "fx-shockwave", { sp: 260 }) }) },
+  hop: (b, a) => { const q = ahead(.4, rand(0, 1), 25), tx = q.x, ty = q.y; snd("jump", { rate: .7 }); bjump(b, tx, ty, .5 / a.spd, 110, () => { shake(.45); snd("boss-slam", { rate: 1.3 }); bfx(b, "fx-stars", b.x, b.y - 20, { ms: 45 }); areaHit(b, b.x, b.y, 76, 1); bwave(b, b.x, b.y, "fx-shockwave", { sp: 260 }) }) },
   again: (b, a) => { a.n = (a.n || 0) + 1; if (a.n < nPh(b, a.def.reps)) { a.si = 0; a.st = 0; a.ang = undefined; a.hit = 0; a.repeat = 1 } },
   dive: b => { snd("sand-rumble"); bfx(b, "fx-erupt", b.x, b.y - 10, { ms: 80, ground: true }) },
   under: b => { b.mound = bfx(b, "fx-mound", b.x, b.y - 6, { loop: 1, ms: 90, life: 99, ground: true, follow: e => { e.x = b.x; e.y = b.y - 6 } }) },
-  rise: (b, a) => { if (b.mound) b.mound.life = 0; a.tx = P.x; a.ty = P.y; bmark(b, a.tx, a.ty, 84, .6 / a.spd, null, "rgba(255,200,120,.5)"); snd("sand-rumble", { rate: 1.4 }) },
-  erupt: (b, a) => { b.x = a.tx; b.y = a.ty; shake(.6); snd("boss-slam"); bfx(b, "fx-erupt", b.x, b.y - 20, { ms: 70 }); areaHit(b, b.x, b.y, 84, 1.4); if (b.phase > 1) bwave(b, b.x, b.y, "fx-sandwave", { sp: 300, bfx: null }) },
-  vanish: b => { bfx(b, "fx-blink", b.x, b.y - bLift(b) - 60, { ms: 60 }); snd("ice-shatter", { rate: .7 }) },
-  mark: (b, a) => { const q = rand(0, 6.283); let x = P.x + Math.cos(q) * 170, y = P.y + Math.sin(q) * 110; if (!walkable(x, y)) { x = P.x; y = P.y - 120 } if (!walkable(x, y)) { x = b.x; y = b.y } b.x = x; b.y = y; bmark(b, x, y, 60, .45 / a.spd, null, "rgba(170,220,255,.5)") },
-  appear: b => { b.face = P.x < b.x ? -1 : 1; bfx(b, "fx-blink", b.x, b.y - bLift(b) - 60, { ms: 60 }); shake(.3); snd("ice-shatter"); if (b.phase > 1) for (let i = 0; i < 10; i++) bshot(b, "fx-shard", b.x, b.y - 60, i / 10 * 6.283, 220, { bfx: { rot: "dir", s: .4 }, r: 8 }) }
+  rise: (b, a) => { if (b.mound) b.mound.life = 0; let q = ahead(.6 / a.spd, rand(.3, .9)); if (!walkable(q.x, q.y)) q = P; a.tx = q.x; a.ty = q.y; bmark(b, a.tx, a.ty, 84, .6 / a.spd, null, "rgba(255,200,120,.5)"); snd("sand-rumble", { rate: 1.4 }) },
+  erupt: (b, a) => { b.x = a.tx; b.y = a.ty; shake(.6); snd("boss-slam"); bfx(b, "fx-erupt", b.x, b.y - 20, { ms: 70 }); areaHit(b, b.x, b.y, 84, 1.4); if (b.phase > 1) { bwave(b, b.x, b.y, "fx-sandwave", { sp: 300, bfx: null }); ringShot(b, "fx-sand", b.x, b.y - 40, 8, 120, { arm: .2, acc: 400, vmax: 400, r: 10, bfx: { rot: "spin", s: .35 } }) } },
+  tpOut: b => { snd("boss-teleport"); bfx(b, "fx-blink", b.x, b.y - bLift(b) - 60, { ms: 45 }); burst(b.x, b.y - 60, 14, ["#ffffff", "#bfe6ff", "#8fd0ff"], 200, .4, 4); if (b.phase > 1 && Math.random() < .4) shardsAround(b, nPh(b, [0, 3, 4]), .35) },
+  tpMark: (b, a) => { // the spot: mostly behind the hero (or at its front side), level with where it is heading; a frost mark shows it while the boss is gone
+    const q = ahead(.25, .8), c = Math.cos(P.aim), back = Math.abs(c) > .3 ? -Math.sign(c) : pick([-1, 1]), side = Math.random() < .65 ? back : -back; let x = b.x, y = b.y;
+    for (const sx of [side, -side]) { const tx = q.x + sx * rand(62, 80), ty = q.y + rand(-18, 18); if (walkable(tx, ty)) { x = tx; y = ty; break } } // the claw sweeps sideways, so stay level
+    a.tx = x; a.ty = y; bmark(b, x, y, 40, .22 / a.spd, null, "rgba(170,220,255,.6)"); for (let i = 0; i < 6; i++) part({ x: x + rand(-30, 30), y: y - rand(0, 80), vy: -rand(20, 60), life: .3, size: 4, col: pick(["#ffffff", "#bfe6ff"]), add: 1 });
+  },
+  tpIn: (b, a) => { b.x = a.tx; b.y = a.ty; b.face = P.x < b.x ? -1 : 1; snd("boss-teleport"); bfx(b, "fx-blink", b.x, b.y - bLift(b) - 60, { ms: 40 }) },
+  rendTell: b => { b.tellFlash = .12; snd("boss-tell"); glow(b.x, b.y - 70, 70, "rgba(190,230,255,.9)", .2) },
+  rendCut: (b, a) => { fxFront(b, a, "fx-smear", { ms: 40 }); snd("swing-heavy", { rate: 1.3 }); snd("ice-shatter", { rate: 1.4, vol: .5 }) },
+  rendNext: (b, a) => { if (++a.n < a.reps) { Object.assign(a, { si: 0, st: 0, hit: 0, repeat: 1 }); enterStage(b, a) } }
 };
 function breathTick(b, a, dt) { // fire stream from the mouth: sprites for the eye, a cone check for damage
-  const m = bFront(b, a.seq, 2, .95); a.ang += clamp(angDiff(towardP(b, m.x, m.y), a.ang), -.6 * dt, .6 * dt);
+  const m = bFront(b, a.seq, 2, .95); a.ang += clamp(angDiff(towardP(b, m.x, m.y), a.ang), -.9 * dt, .9 * dt);
   const base = b.face > 0 ? 0 : Math.PI; a.ang = base + clamp(angDiff(a.ang, base), -1.1, 1.1); // the stream stays in front of the head
   if ((a.fx = (a.fx || 0) - dt) <= 0) { a.fx = .07; const v = 360; bfx(b, "fx-breath", m.x, m.y, { ms: 60, loop: 1, life: .55, vx: Math.cos(a.ang) * v, vy: Math.sin(a.ang) * v, rot: b.face > 0 ? a.ang : a.ang - Math.PI, s: .55, fade: .2 }) }
   if ((a.tk = (a.tk || 0) - dt) <= 0 && dist(m.x, m.y, P.x, P.y - 20) < 250 && Math.abs(angDiff(Math.atan2(P.y - 20 - m.y, P.x - m.x), a.ang)) < .3) { a.tk = .3; hurtPlayer(b.atk * .7, { x: m.x, y: m.y, noJump: 1 }, "unparryable") }
@@ -240,6 +299,16 @@ function meteorAt(b, x, y) {
   const tell = .9, m = bfx(b, "fx-meteor", x - 140, y - 420, { loop: 1, ms: 80, life: tell, vx: 140 / tell, vy: 420 / tell, s: .55 });
   bmark(b, x, y, 60, tell, () => { bfx(b, "fx-meteor-hit", x, y - 20, { ms: 70, s: .6 }); shake(.3); snd("fireball-explode", { vol: .8 }); areaHit(b, x, y, 60, 1) }, "rgba(255,90,40,.5)");
   return m;
+}
+// Ice shards that appear around the hero at random angles, glow for `arm` s (staggered), then fly at where the hero was.
+function shardsAround(b, n, arm) {
+  for (let i = 0; i < n; i++) { const q = rand(0, 6.283), r = rand(210, 280), x = P.x + Math.cos(q) * r, y = P.y - 24 + Math.sin(q) * r * .75, w = arm + i * rand(.06, .14);
+    bshot(b, "fx-shard", x, y, Math.atan2(P.y - 24 - y, P.x - x) + rand(-.1, .1), 340, { arm: w, r: 9, ghost: 1, life: 2, bfx: { rot: "dir", s: .45 } }) }
+}
+// Yeti boulder dropping from the sky onto a marked spot.
+function rockAt(b, x, y) {
+  const tell = .8; bfx(b, "fx-boulder", x, y - 380, { loop: 1, ms: 70, life: tell, vy: 380 / tell, s: .5 });
+  bmark(b, x, y, 50, tell, () => { bfx(b, "fx-boulder-shatter", x, y - 20, { ms: 70, s: .5 }); shake(.3); snd("boss-slam", { rate: 1.4, vol: .6 }); areaHit(b, x, y, 50, 1) }, "rgba(200,230,255,.55)");
 }
 function spikeAt(b, x, y, tell) { // ice spike: grows (c1-2) during the tell, holds (c3-4) when it hits, shatters (c5-6)
   bfx(b, "fx-spike", x, y - 26, { s: .5, life: tell + .5, frame: e => e.t < tell ? Math.min(1, Math.floor(e.t / tell * 2)) : e.t < tell + .25 ? 2 + Math.floor((e.t - tell) / .125) % 2 : 4 + Math.min(1, Math.floor((e.t - tell - .25) / .12)) });
@@ -265,20 +334,22 @@ function bossDie(b) {
   b.dead = true; b.state = "dying"; b.t = 2.4; b.hide = false; b.inv = true; b.z = 0; me.bosses[b.id] = true;
   slowmo(1, .3); hitstop(.3); flash(.7, "#ffffff"); shake(.8); snd("boss-roar", { rate: .7 }); FOES.forEach(e => { if (!e.dead) killFoe(e) });
 }
+// Speed of everything a boss does: its base pace, +15 % per phase.
+const bPace = b => (b.cfg.pace || 1) * (1 + .15 * (b.phase - 1));
 function startAct(b, k) {
-  const d = b.cfg.atk[k], a = { k, def: d, seq: d.seq || "atk-" + k, si: 0, st: 0, spd: 1 + .1 * (b.phase - 1), n: 0, hit: 0 };
-  a.stages = d.stages ? d.stages(b) : std(...d.t); b.act = a; b.mode = "atk"; b.lastK = k; b.face = P.x < b.x ? -1 : 1; enterStage(b, a);
+  const d = b.cfg.atk[k], spd = bPace(b), a = { k, def: d, seq: d.seq || "atk-" + k, si: 0, st: 0, spd, rspd: 1 + (spd - 1) * .4, n: 0, hit: 0 }; // recoveries shrink less than tells: punish windows stay
+  a.stages = d.stages ? d.stages(b, a) : std(...d.t); b.act = a; b.mode = "atk"; b.lastK = k; b.face = P.x < b.x ? -1 : 1; enterStage(b, a);
 }
 function enterStage(b, a) {
-  const st = a.stages[a.si]; b.hide = !!st.hide; b.inv = !!(st.inv || st.hide); a.live = 0;
+  const st = a.stages[a.si]; b.hide = !!st.hide; b.inv = !!(st.inv || st.hide); a.live = 0; if (st.seq) a.seq = st.seq;
   if (a.si === 0 && !a.repeat) { b.tellFlash = .1; snd("boss-slam", { rate: 2, vol: .25 }) } // every attack opens with a white flash and a tick
   if (st.ev) { const f = a.def[st.ev] || BEV[st.ev]; if (f) f(b, a) }
 }
 function endAct(b, cancelled) {
   const a = b.act; if (!a) return; b.act = null; b.hide = false; b.inv = false; b.mode = "idle"; b.modeT = 0; b.jump = null; b.z = 0;
   if (b.mound) { b.mound.life = 0; b.mound = null }
-  b.cds[a.k] = b.clock + (a.def.cd || 2);
-  b.chain++; if (cancelled || b.chain >= nPh(b, b.cfg.chain)) { b.chain = 0; b.cd = b.cfg.rest / a.spd } else b.cd = .35;
+  b.cds[a.k] = b.clock + (a.def.cd || 2) / a.spd;
+  b.chain++; if (cancelled || b.chain >= nPh(b, b.cfg.chain)) { b.chain = 0; b.cd = b.cfg.rest / a.spd * rand(.75, 1.15) } else b.cd = rand(.1, .3) / a.spd; // jittered gaps so the rhythm can't be counted
 }
 function runAct(b, a, dt) {
   const st = a.stages[a.si]; a.st += dt;
@@ -292,7 +363,7 @@ function runAct(b, a, dt) {
     a.box = { x: hx, y: hy, r: h.r };
     if (!P.dead && P.z < (h.ground ? 12 : 40) && dist(hx, hy, P.x, P.y - 24) < h.r + 12) { const r = hurtPlayer(b.atk * h.dmg, b, h.kind); if (r) a.hit = 1; if (b.act !== a) return }
   } else a.box = null;
-  if (a.st >= st.d / a.spd && !b.jump) {
+  if (a.st >= st.d / (st.rec ? a.rspd : a.spd) && !b.jump) {
     a.si++; a.st = 0;
     if (a.si >= a.stages.length) return endAct(b);
     enterStage(b, a);
@@ -333,9 +404,9 @@ function updBosses(dt) {
     if (b.mode === "stagger") b.mode = "idle";
     if (b.act) { runAct(b, b.act, dt); continue }
     b.face = P.x < b.x ? -1 : 1; b.moving = false;
-    if (dp > c.keep + 30) { const a = Math.atan2(P.y - b.y, P.x - b.x), s = c.spd * (1 + .15 * (b.phase - 1)) * dt; moveEnt(b, Math.cos(a) * s, Math.sin(a) * s); b.moving = true }
+    if (dp > c.keep + 30) { const a = Math.atan2(P.y - b.y, P.x - b.x), s = c.spd * bPace(b) * dt; moveEnt(b, Math.cos(a) * s, Math.sin(a) * s); b.moving = true }
     b.cd -= dt;
-    if (b.cd <= 0) { const k = chooseAct(b, dp); if (k) startAct(b, k); else b.cd = .3 }
+    if (b.cd <= 0) { const k = chooseAct(b, dp); if (k) startAct(b, k); else b.cd = .15 }
   }
 }
 function chooseAct(b, dp) {
