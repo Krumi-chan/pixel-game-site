@@ -5,7 +5,13 @@ const AUDIO = (() => {
     'fireball-cast', 'fireball-explode', 'arrow-shoot', 'arrow-hit', 'magic-cast', 'ultimate', 'level-up',
     'coin', 'buy', 'potion', 'hurt', 'player-death', 'enemy-hit', 'enemy-die', 'boss-roar', 'boss-slam',
     'ice-shatter', 'sand-rumble', 'spore-burst', 'fire-breath', 'ui-click', 'ui-open', 'ui-close', 'chest',
-    'save', 'error'];
+    'save', 'error', 'sword-charge', 'sword-charged', 'charged-slash', 'roll', 'boss-teleport', 'boss-tell'];
+  // Sounds with several takes (files name-1 … name-N), one picked at random per play, never the same twice running.
+  // Counts come from tools/sfx/build.py, which rebuilds every file here.
+  const VARIANTS = { 'arrow-hit': 3, 'arrow-shoot': 3, 'boss-roar': 2, 'boss-slam': 3, 'boss-teleport': 2, 'boss-tell': 2,
+    'charged-slash': 2, coin: 3, dash: 3, 'enemy-die': 3, 'enemy-hit': 5, 'fireball-cast': 2, 'fireball-explode': 2,
+    footstep: 6, hit: 3, 'hit-crit': 2, hurt: 3, 'ice-shatter': 3, jump: 3, land: 3, 'magic-cast': 2, parry: 2, roll: 3,
+    'sand-rumble': 2, 'spore-burst': 2, swing: 4, 'swing-heavy': 3 };
   const LOOPS = ['title', 'hub', 'grassland', 'snow', 'volcano', 'desert', 'boss', 'victory',
     'amb-water', 'amb-lava', 'amb-wind'];
   const KEY = 'er-audio';
@@ -15,7 +21,7 @@ const AUDIO = (() => {
   try { Object.assign(vol, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 
   let ctx = null, master, musicBus, sfxBus;
-  const buffers = {}, loading = {}, playing = {};
+  const buffers = {}, loading = {}, playing = {}, last = {};
   let cur = null, wantMusic;          // current music track; request made before unlock
   const ambs = {}, wantAmb = {};      // live ambience layers; requests made before unlock
 
@@ -83,7 +89,14 @@ const AUDIO = (() => {
         master = bus(ctx.destination, vol.master);
         musicBus = bus(master, vol.music);
         sfxBus = bus(master, vol.sfx);
-        SFX.forEach((n) => load(`assets/audio/sfx/${n}.mp3`).then((b) => { if (b) buffers[n] = b; }));
+        // Sound effects are OGG Vorbis, with MP3 copies for browsers that cannot decode Vorbis (older Safari).
+        const ext = new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
+        const sfxFile = (f) => load(`assets/audio/sfx/${f}.${ext}`)
+          .then((b) => b || (ext === 'ogg' ? load(`assets/audio/sfx/${f}.mp3`) : null));
+        SFX.forEach((n) => {
+          const files = VARIANTS[n] ? Array.from({ length: VARIANTS[n] }, (_, i) => `${n}-${i + 1}`) : [n];
+          Promise.all(files.map(sfxFile)).then((bs) => { bs = bs.filter(Boolean); if (bs.length) buffers[n] = bs; });
+        });
         if (wantMusic !== undefined) music(wantMusic);
         Object.keys(wantAmb).forEach((n) => amb(n, wantAmb[n]));
       }
@@ -92,10 +105,13 @@ const AUDIO = (() => {
   }
 
   function sfx(name, { vol: v = 1, rate = 1, vary = 0.08 } = {}) {
-    const buf = ctx && buffers[name];
-    if (!buf || (playing[name] || 0) >= MAX_SAME) return;
+    const bufs = ctx && buffers[name];
+    if (!bufs || (playing[name] || 0) >= MAX_SAME) return;
+    let i = Math.floor(Math.random() * bufs.length);
+    if (bufs.length > 1 && i === last[name]) i = (i + 1) % bufs.length;
+    last[name] = i;
     const src = ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = bufs[i];
     src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary);
     const g = ctx.createGain();
     g.gain.value = v;
@@ -138,6 +154,8 @@ const AUDIO = (() => {
     apply();
   }
 
-  return Object.freeze({ unlock, sfx, music, amb, setVolume, get volumes() { return { ...vol }; } });
+  // `ready` lists which sound names have loaded (for tests and dev tools).
+  return Object.freeze({ unlock, sfx, music, amb, setVolume, get volumes() { return { ...vol }; },
+    get ready() { return SFX.filter((n) => buffers[n]); }, names: SFX });
 })();
 window.AUDIO = AUDIO; // a top-level const is not a window property, and the game checks window.AUDIO
