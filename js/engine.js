@@ -180,8 +180,9 @@ function sparks(x, y, n, cols, sp, ang, spread) { for (let i = 0; i < n; i++) { 
 function ring(x, y, r0, r1, col, life, w) { part({ x, y, life, size: w || 4, col, kind: "ring", r0, r1 }) }
 function glow(x, y, r, col, life) { part({ x, y, life, size: r, col, kind: "glow", add: 1 }) }
 function popText(x, y, s, col, big) { part({ x, y, vx: rand(-20, 20), vy: -90, life: big ? 1.1 : .8, size: big ? 22 : 15, col, kind: "txt", s, g: 160 }) }
-function slashFx(x, y, ang, r, arc, col, life, w) { part({ x, y, life, size: w || 10, col, kind: "slash", ang, r, arc, add: 1 }) }
+function slashFx(x, y, ang, r, arc, col, life, w) { if (FX.slash && FX.slash(x, y, ang, r, arc, col)) return; part({ x, y, life, size: w || 10, col, kind: "slash", ang, r, arc, add: 1 }) }
 function updParts(dt) {
+  if (FX.update) FX.update(dt); // sprite-sheet effects (js/fx.js)
   PARTS = PARTS.filter(p => {
     p.t += dt; if (p.t >= p.max) return false;
     if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k }
@@ -191,6 +192,7 @@ function updParts(dt) {
   });
 }
 function drawParts(front) {
+  if (!front && FX.draw) FX.draw(false); // sprite-sheet effects over the characters (js/fx.js)
   for (const p of PARTS) {
     const k = p.t / p.max, a = 1 - k;
     if (!!p.front !== front) continue;

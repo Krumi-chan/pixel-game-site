@@ -1,0 +1,854 @@
+{
+ "swing-sword": {
+  "id": "swing-sword",
+  "src": "melee/sword-slash",
+  "file": "assets/fx/swing-sword.png",
+  "w": 136,
+  "h": 104,
+  "cols": 5,
+  "frames": 24,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,79],
+  "speed": 1,
+  "act": {
+   "windup": 0.55,
+   "hits": [
+    {
+     "t": 0.06,
+     "freeze": 0.14
+    }
+   ]
+  }
+ },
+ "fin-sword": {
+  "id": "fin-sword",
+  "src": "melee/double-slash",
+  "file": "assets/fx/fin-sword.png",
+  "w": 164,
+  "h": 108,
+  "cols": 5,
+  "frames": 25,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,79],
+  "speed": 1,
+  "act": {
+   "windup": 0.42,
+   "hits": [
+    {
+     "t": 0.06,
+     "freeze": 0.05
+    },
+    {
+     "t": 0.16,
+     "freeze": 0.14
+    }
+   ]
+  }
+ },
+ "swing-dagger": {
+  "id": "swing-dagger",
+  "src": "melee/sword-slash",
+  "file": "assets/fx/swing-dagger.png",
+  "w": 136,
+  "h": 104,
+  "cols": 5,
+  "frames": 24,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,79],
+  "speed": 1.3,
+  "act": {
+   "windup": 0.55,
+   "hits": [
+    {
+     "t": 0.06,
+     "freeze": 0.14
+    }
+   ]
+  }
+ },
+ "fin-dagger": {
+  "id": "fin-dagger",
+  "src": "melee/thrust",
+  "file": "assets/fx/fin-dagger.png",
+  "w": 196,
+  "h": 76,
+  "cols": 4,
+  "frames": 24,
+  "fps": 30,
+  "loop": false,
+  "pivot": [34,49],
+  "speed": 1,
+  "act": {
+   "windup": 0.46,
+   "hits": [
+    {
+     "t": 0.07,
+     "freeze": 0.12
+    }
+   ]
+  }
+ },
+ "swing-axe": {
+  "id": "swing-axe",
+  "src": "melee/sword-slash",
+  "file": "assets/fx/swing-axe.png",
+  "w": 136,
+  "h": 104,
+  "cols": 5,
+  "frames": 24,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,79],
+  "speed": 0.9,
+  "act": {
+   "windup": 0.55,
+   "hits": [
+    {
+     "t": 0.06,
+     "freeze": 0.14
+    }
+   ]
+  }
+ },
+ "fin-axe": {
+  "id": "fin-axe",
+  "src": "melee/heavy-cleave",
+  "file": "assets/fx/fin-axe.png",
+  "w": 208,
+  "h": 116,
+  "cols": 5,
+  "frames": 39,
+  "fps": 20,
+  "loop": false,
+  "pivot": [68,96],
+  "speed": 1.4,
+  "act": {
+   "windup": 0.42,
+   "hits": [
+    {
+     "t": 0.335,
+     "freeze": 0.2
+    }
+   ]
+  }
+ },
+ "swing-mace": {
+  "id": "swing-mace",
+  "src": "melee/sword-slash",
+  "file": "assets/fx/swing-mace.png",
+  "w": 136,
+  "h": 104,
+  "cols": 5,
+  "frames": 24,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,79],
+  "speed": 1,
+  "act": {
+   "windup": 0.55,
+   "hits": [
+    {
+     "t": 0.06,
+     "freeze": 0.14
+    }
+   ]
+  }
+ },
+ "fin-mace": {
+  "id": "fin-mace",
+  "src": "melee/hammer-smash",
+  "file": "assets/fx/fin-mace.png",
+  "w": 208,
+  "h": 112,
+  "cols": 5,
+  "frames": 41,
+  "fps": 20,
+  "loop": false,
+  "pivot": [80,92],
+  "speed": 1.4,
+  "act": {
+   "windup": 0.72,
+   "hits": [
+    {
+     "t": 0.15,
+     "freeze": 0.2
+    }
+   ]
+  }
+ },
+ "swing-spear": {
+  "id": "swing-spear",
+  "src": "melee/thrust",
+  "file": "assets/fx/swing-spear.png",
+  "w": 196,
+  "h": 76,
+  "cols": 4,
+  "frames": 24,
+  "fps": 30,
+  "loop": false,
+  "pivot": [34,49],
+  "speed": 1,
+  "act": {
+   "windup": 0.46,
+   "hits": [
+    {
+     "t": 0.07,
+     "freeze": 0.12
+    }
+   ]
+  }
+ },
+ "fin-spear": {
+  "id": "fin-spear",
+  "src": "melee/thrust",
+  "file": "assets/fx/fin-spear.png",
+  "w": 196,
+  "h": 76,
+  "cols": 4,
+  "frames": 24,
+  "fps": 30,
+  "loop": false,
+  "pivot": [34,49],
+  "speed": 1,
+  "act": {
+   "windup": 0.46,
+   "hits": [
+    {
+     "t": 0.07,
+     "freeze": 0.12
+    }
+   ]
+  }
+ },
+ "hit-sword": {
+  "id": "hit-sword",
+  "src": "impacts/hit-spark",
+  "file": "assets/fx/hit-sword.png",
+  "w": 136,
+  "h": 80,
+  "cols": 4,
+  "frames": 16,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,64],
+  "speed": 1.2,
+  "act": null
+ },
+ "crit-sword": {
+  "id": "crit-sword",
+  "src": "impacts/crit-hit",
+  "file": "assets/fx/crit-sword.png",
+  "w": 216,
+  "h": 136,
+  "cols": 5,
+  "frames": 28,
+  "fps": 30,
+  "loop": false,
+  "pivot": [84,106],
+  "speed": 1.2,
+  "act": null
+ },
+ "hit-mage": {
+  "id": "hit-mage",
+  "src": "impacts/hit-spark",
+  "file": "assets/fx/hit-mage.png",
+  "w": 136,
+  "h": 80,
+  "cols": 4,
+  "frames": 16,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,64],
+  "speed": 1.2,
+  "act": null
+ },
+ "crit-mage": {
+  "id": "crit-mage",
+  "src": "impacts/crit-hit",
+  "file": "assets/fx/crit-mage.png",
+  "w": 216,
+  "h": 136,
+  "cols": 5,
+  "frames": 28,
+  "fps": 30,
+  "loop": false,
+  "pivot": [84,106],
+  "speed": 1.2,
+  "act": null
+ },
+ "hit-dagger": {
+  "id": "hit-dagger",
+  "src": "impacts/hit-spark",
+  "file": "assets/fx/hit-dagger.png",
+  "w": 136,
+  "h": 80,
+  "cols": 4,
+  "frames": 16,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,64],
+  "speed": 1.2,
+  "act": null
+ },
+ "crit-dagger": {
+  "id": "crit-dagger",
+  "src": "impacts/crit-hit",
+  "file": "assets/fx/crit-dagger.png",
+  "w": 216,
+  "h": 136,
+  "cols": 5,
+  "frames": 28,
+  "fps": 30,
+  "loop": false,
+  "pivot": [84,106],
+  "speed": 1.2,
+  "act": null
+ },
+ "hit-bow": {
+  "id": "hit-bow",
+  "src": "impacts/hit-spark",
+  "file": "assets/fx/hit-bow.png",
+  "w": 136,
+  "h": 80,
+  "cols": 4,
+  "frames": 16,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,64],
+  "speed": 1.2,
+  "act": null
+ },
+ "crit-bow": {
+  "id": "crit-bow",
+  "src": "impacts/crit-hit",
+  "file": "assets/fx/crit-bow.png",
+  "w": 216,
+  "h": 136,
+  "cols": 5,
+  "frames": 28,
+  "fps": 30,
+  "loop": false,
+  "pivot": [84,106],
+  "speed": 1.2,
+  "act": null
+ },
+ "hit-axe": {
+  "id": "hit-axe",
+  "src": "impacts/hit-spark",
+  "file": "assets/fx/hit-axe.png",
+  "w": 136,
+  "h": 80,
+  "cols": 4,
+  "frames": 16,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,64],
+  "speed": 1.2,
+  "act": null
+ },
+ "crit-axe": {
+  "id": "crit-axe",
+  "src": "impacts/crit-hit",
+  "file": "assets/fx/crit-axe.png",
+  "w": 216,
+  "h": 136,
+  "cols": 5,
+  "frames": 28,
+  "fps": 30,
+  "loop": false,
+  "pivot": [84,106],
+  "speed": 1.2,
+  "act": null
+ },
+ "hit-mace": {
+  "id": "hit-mace",
+  "src": "impacts/hit-spark",
+  "file": "assets/fx/hit-mace.png",
+  "w": 136,
+  "h": 80,
+  "cols": 4,
+  "frames": 16,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,64],
+  "speed": 1.2,
+  "act": null
+ },
+ "crit-mace": {
+  "id": "crit-mace",
+  "src": "impacts/crit-hit",
+  "file": "assets/fx/crit-mace.png",
+  "w": 216,
+  "h": 136,
+  "cols": 5,
+  "frames": 28,
+  "fps": 30,
+  "loop": false,
+  "pivot": [84,106],
+  "speed": 1.2,
+  "act": null
+ },
+ "hit-spear": {
+  "id": "hit-spear",
+  "src": "impacts/hit-spark",
+  "file": "assets/fx/hit-spear.png",
+  "w": 136,
+  "h": 80,
+  "cols": 4,
+  "frames": 16,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,64],
+  "speed": 1.2,
+  "act": null
+ },
+ "crit-spear": {
+  "id": "crit-spear",
+  "src": "impacts/crit-hit",
+  "file": "assets/fx/crit-spear.png",
+  "w": 216,
+  "h": 136,
+  "cols": 5,
+  "frames": 28,
+  "fps": 30,
+  "loop": false,
+  "pivot": [84,106],
+  "speed": 1.2,
+  "act": null
+ },
+ "arrow": {
+  "id": "arrow",
+  "src": "projectiles/arrow",
+  "file": "assets/fx/arrow.png",
+  "w": 112,
+  "h": 32,
+  "cols": 3,
+  "frames": 18,
+  "fps": 30,
+  "loop": true,
+  "pivot": [92,16],
+  "speed": 1,
+  "act": null
+ },
+ "arrow-charged": {
+  "id": "arrow-charged",
+  "src": "projectiles/arrow",
+  "file": "assets/fx/arrow-charged.png",
+  "w": 112,
+  "h": 32,
+  "cols": 3,
+  "frames": 18,
+  "fps": 30,
+  "loop": true,
+  "pivot": [92,16],
+  "speed": 1,
+  "act": null
+ },
+ "bow-release": {
+  "id": "bow-release",
+  "src": "melee/thrust",
+  "file": "assets/fx/bow-release.png",
+  "w": 196,
+  "h": 76,
+  "cols": 4,
+  "frames": 24,
+  "fps": 30,
+  "loop": false,
+  "pivot": [34,49],
+  "speed": 1.4,
+  "act": {
+   "windup": 0.46,
+   "hits": [
+    {
+     "t": 0.07,
+     "freeze": 0.12
+    }
+   ]
+  }
+ },
+ "bolt": {
+  "id": "bolt",
+  "src": "projectiles/plasma-shot",
+  "file": "assets/fx/bolt.png",
+  "w": 144,
+  "h": 60,
+  "cols": 4,
+  "frames": 24,
+  "fps": 30,
+  "loop": true,
+  "pivot": [108,30],
+  "speed": 1,
+  "act": null
+ },
+ "bolt-hit": {
+  "id": "bolt-hit",
+  "src": "explosions/plasma-explosion",
+  "file": "assets/fx/bolt-hit.png",
+  "w": 224,
+  "h": 200,
+  "cols": 6,
+  "frames": 24,
+  "fps": 20,
+  "loop": false,
+  "pivot": [112,100],
+  "speed": 2,
+  "act": null
+ },
+ "fireball": {
+  "id": "fireball",
+  "src": "fire/fireball",
+  "file": "assets/fx/fireball.png",
+  "w": 136,
+  "h": 56,
+  "cols": 4,
+  "frames": 36,
+  "fps": 30,
+  "loop": true,
+  "pivot": [112,28],
+  "speed": 1,
+  "act": null
+ },
+ "explode": {
+  "id": "explode",
+  "src": "explosions/small-explosion",
+  "file": "assets/fx/explode.png",
+  "w": 300,
+  "h": 240,
+  "cols": 9,
+  "frames": 39,
+  "fps": 15,
+  "loop": false,
+  "pivot": [150,196],
+  "speed": 2,
+  "act": null
+ },
+ "crescent": {
+  "id": "crescent",
+  "src": "melee/sword-slash",
+  "file": "assets/fx/crescent.png",
+  "w": 136,
+  "h": 104,
+  "cols": 5,
+  "frames": 24,
+  "fps": 30,
+  "loop": false,
+  "pivot": [44,79],
+  "speed": 1,
+  "act": {
+   "windup": 0.55,
+   "hits": [
+    {
+     "t": 0.06,
+     "freeze": 0.14
+    }
+   ]
+  }
+ },
+ "blade-storm": {
+  "id": "blade-storm",
+  "src": "melee/spin-slash",
+  "file": "assets/fx/blade-storm.png",
+  "w": 208,
+  "h": 104,
+  "cols": 4,
+  "frames": 25,
+  "fps": 30,
+  "loop": false,
+  "pivot": [104,84],
+  "speed": 1,
+  "act": {
+   "windup": 0.46,
+   "hits": [
+    {
+     "t": 0.17,
+     "freeze": 0.12
+    }
+   ]
+  }
+ },
+ "frost-nova": {
+  "id": "frost-nova",
+  "src": "ice/frost-nova",
+  "file": "assets/fx/frost-nova.png",
+  "w": 288,
+  "h": 192,
+  "cols": 7,
+  "frames": 56,
+  "fps": 20,
+  "loop": false,
+  "pivot": [144,150],
+  "speed": 1.6,
+  "act": {
+   "windup": 0.34,
+   "hits": [
+    {
+     "t": 0.42,
+     "freeze": 0.1
+    },
+    {
+     "t": 0.66,
+     "freeze": 0
+    },
+    {
+     "t": 2.9,
+     "freeze": 0
+    }
+   ]
+  }
+ },
+ "meteor": {
+  "id": "meteor",
+  "src": "fire/meteor",
+  "file": "assets/fx/meteor.png",
+  "w": 272,
+  "h": 232,
+  "cols": 10,
+  "frames": 52,
+  "fps": 20,
+  "loop": false,
+  "pivot": [150,208],
+  "speed": 0.89,
+  "act": null
+ },
+ "shadow-out": {
+  "id": "shadow-out",
+  "src": "arcane/blink-out",
+  "file": "assets/fx/shadow-out.png",
+  "w": 136,
+  "h": 96,
+  "cols": 5,
+  "frames": 33,
+  "fps": 20,
+  "loop": false,
+  "pivot": [68,80],
+  "speed": 2,
+  "act": {
+   "windup": 0.36,
+   "hits": []
+  }
+ },
+ "shadow-in": {
+  "id": "shadow-in",
+  "src": "arcane/blink-in",
+  "file": "assets/fx/shadow-in.png",
+  "w": 136,
+  "h": 96,
+  "cols": 5,
+  "frames": 29,
+  "fps": 20,
+  "loop": false,
+  "pivot": [68,80],
+  "speed": 2,
+  "act": {
+   "windup": 0,
+   "hits": [
+    {
+     "t": 0.48,
+     "freeze": 0.03
+    }
+   ]
+  }
+ },
+ "thousand-cuts": {
+  "id": "thousand-cuts",
+  "src": "melee/dagger-flurry",
+  "file": "assets/fx/thousand-cuts.png",
+  "w": 148,
+  "h": 104,
+  "cols": 5,
+  "frames": 30,
+  "fps": 30,
+  "loop": false,
+  "pivot": [36,73],
+  "speed": 1.6,
+  "act": {
+   "windup": 0.4,
+   "hits": [
+    {
+     "t": 0.05,
+     "freeze": 0.015
+    },
+    {
+     "t": 0.105,
+     "freeze": 0.015
+    },
+    {
+     "t": 0.16,
+     "freeze": 0.015
+    },
+    {
+     "t": 0.215,
+     "freeze": 0.015
+    },
+    {
+     "t": 0.27,
+     "freeze": 0.015
+    },
+    {
+     "t": 0.325,
+     "freeze": 0.015
+    },
+    {
+     "t": 0.42,
+     "freeze": 0.12
+    }
+   ]
+  }
+ },
+ "arrow-rain": {
+  "id": "arrow-rain",
+  "src": "arcane/star-fall",
+  "file": "assets/fx/arrow-rain.png",
+  "w": 232,
+  "h": 172,
+  "cols": 7,
+  "frames": 51,
+  "fps": 20,
+  "loop": false,
+  "pivot": [124,150],
+  "speed": 0.8,
+  "act": null
+ },
+ "whirlwind": {
+  "id": "whirlwind",
+  "src": "melee/spin-slash",
+  "file": "assets/fx/whirlwind.png",
+  "w": 208,
+  "h": 104,
+  "cols": 4,
+  "frames": 25,
+  "fps": 30,
+  "loop": false,
+  "pivot": [104,84],
+  "speed": 1.1,
+  "act": {
+   "windup": 0.46,
+   "hits": [
+    {
+     "t": 0.17,
+     "freeze": 0.12
+    }
+   ]
+  }
+ },
+ "blood-fury": {
+  "id": "blood-fury",
+  "src": "fire/fire-ring",
+  "file": "assets/fx/blood-fury.png",
+  "w": 224,
+  "h": 128,
+  "cols": 7,
+  "frames": 52,
+  "fps": 20,
+  "loop": false,
+  "pivot": [112,92],
+  "speed": 1.6,
+  "act": {
+   "windup": 0.32,
+   "hits": [
+    {
+     "t": 0.32,
+     "freeze": 0.1
+    },
+    {
+     "t": 0.6,
+     "freeze": 0
+    },
+    {
+     "t": 3.5,
+     "freeze": 0
+    }
+   ]
+  }
+ },
+ "holy-light": {
+  "id": "holy-light",
+  "src": "holy/heal-aoe",
+  "file": "assets/fx/holy-light.png",
+  "w": 256,
+  "h": 136,
+  "cols": 6,
+  "frames": 48,
+  "fps": 20,
+  "loop": false,
+  "pivot": [128,104],
+  "speed": 1.4,
+  "act": null
+ },
+ "divine-judgment": {
+  "id": "divine-judgment",
+  "src": "holy/smite",
+  "file": "assets/fx/divine-judgment.png",
+  "w": 224,
+  "h": 176,
+  "cols": 7,
+  "frames": 57,
+  "fps": 20,
+  "loop": false,
+  "pivot": [112,148],
+  "speed": 1.4,
+  "act": null
+ },
+ "dragon-breath": {
+  "id": "dragon-breath",
+  "src": "fire/fire-breath",
+  "file": "assets/fx/dragon-breath.png",
+  "w": 160,
+  "h": 116,
+  "cols": 6,
+  "frames": 45,
+  "fps": 30,
+  "loop": true,
+  "pivot": [12,72],
+  "speed": 1,
+  "act": null
+ },
+ "wyrm-descent": {
+  "id": "wyrm-descent",
+  "src": "impacts/ground-slam",
+  "file": "assets/fx/wyrm-descent.png",
+  "w": 288,
+  "h": 208,
+  "cols": 7,
+  "frames": 48,
+  "fps": 20,
+  "loop": false,
+  "pivot": [144,164],
+  "speed": 1.4,
+  "act": null
+ },
+ "charge-loop": {
+  "id": "charge-loop",
+  "src": "arcane/spell-charge",
+  "file": "assets/fx/charge-loop.png",
+  "w": 120,
+  "h": 86,
+  "cols": 6,
+  "frames": 48,
+  "fps": 30,
+  "loop": true,
+  "pivot": [44,80],
+  "speed": 1,
+  "act": {
+   "windup": 0.46,
+   "hits": []
+  }
+ },
+ "charge-full": {
+  "id": "charge-full",
+  "src": "pickups/collect-burst",
+  "file": "assets/fx/charge-full.png",
+  "w": 112,
+  "h": 108,
+  "cols": 7,
+  "frames": 42,
+  "fps": 30,
+  "loop": false,
+  "pivot": [56,94],
+  "speed": 1.6,
+  "act": null
+ }
+}

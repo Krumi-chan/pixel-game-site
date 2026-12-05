@@ -1,0 +1,127 @@
+{
+ "name": "awake_ring",
+ "type": "dust",
+ "canvas": "auto",
+ "anchor": "bottom",
+ "fps": 30,
+ "seed": 6,
+ "palette": "default",
+ "ramps": {
+  "dust": {
+   "colors": [
+    "#2e2234",
+    "#5a4a5a",
+    "#8a7a80",
+    "#c8bab4"
+   ]
+  }
+ },
+ "phases": [
+  {
+   "name": "pop",
+   "ticks": 3
+  },
+  {
+   "name": "billow",
+   "ticks": 9
+  },
+  {
+   "name": "fade",
+   "ticks": 22
+  }
+ ],
+ "layers": [
+  {
+   "id": "puffs",
+   "kind": "particles",
+   "during": [
+    "pop",
+    "billow",
+    "fade"
+   ],
+   "ramp": "dust",
+   "role": "smoke",
+   "emit": {
+    "mode": "burst",
+    "count": 14,
+    "from": {
+     "area": "rect",
+     "size": [
+      60,
+      4
+     ],
+     "at": [
+      0,
+      -2
+     ]
+    }
+   },
+   "velocity": {
+    "speed": [
+     0.6,
+     1.1
+    ],
+    "angle": [
+     170,
+     370
+    ]
+   },
+   "drag": 0.06,
+   "wind": [
+    0,
+    -0.05
+   ],
+   "life": [
+    24,
+    32
+   ],
+   "stamp": {
+    "kind": "puff",
+    "r": {
+     "keys": [
+      [
+       0,
+       3.0
+      ],
+      [
+       0.25,
+       6
+      ],
+      [
+       0.6,
+       6
+      ],
+      [
+       1,
+       2.0999999999999996
+      ]
+     ],
+     "ease": "out"
+    },
+    "erode": "crescent",
+    "erode_angle": 120
+   },
+   "value_over_life": {
+    "keys": [
+     [
+      0,
+      1.0
+     ],
+     [
+      0.45,
+      0.6
+     ],
+     [
+      0.85,
+      0.1
+     ],
+     [
+      1,
+      0.0
+     ]
+    ],
+    "ease": "inout"
+   }
+  }
+ ]
+}

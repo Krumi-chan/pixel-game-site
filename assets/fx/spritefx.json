@@ -1,0 +1,258 @@
+{
+ "awake_ring": {
+  "id": "awake_ring",
+  "file": "assets/fx/awake_ring.png",
+  "w": 92,
+  "h": 36,
+  "cols": 34,
+  "frames": 34,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   46,
+   26
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "boss_hit_fire": {
+  "id": "boss_hit_fire",
+  "file": "assets/fx/boss_hit_fire.png",
+  "w": 30,
+  "h": 32,
+  "cols": 10,
+  "frames": 10,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   15,
+   16
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "boss_hit_gold": {
+  "id": "boss_hit_gold",
+  "file": "assets/fx/boss_hit_gold.png",
+  "w": 32,
+  "h": 30,
+  "cols": 10,
+  "frames": 10,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   16,
+   15
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "boss_hit_ice": {
+  "id": "boss_hit_ice",
+  "file": "assets/fx/boss_hit_ice.png",
+  "w": 30,
+  "h": 30,
+  "cols": 10,
+  "frames": 10,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   15,
+   15
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "boss_hit_sand": {
+  "id": "boss_hit_sand",
+  "file": "assets/fx/boss_hit_sand.png",
+  "w": 32,
+  "h": 32,
+  "cols": 10,
+  "frames": 10,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "boss_hit_spore": {
+  "id": "boss_hit_spore",
+  "file": "assets/fx/boss_hit_spore.png",
+  "w": 30,
+  "h": 32,
+  "cols": 10,
+  "frames": 10,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   15,
+   16
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "boss_hit_thorn": {
+  "id": "boss_hit_thorn",
+  "file": "assets/fx/boss_hit_thorn.png",
+  "w": 32,
+  "h": 32,
+  "cols": 10,
+  "frames": 10,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "boss_slam": {
+  "id": "boss_slam",
+  "file": "assets/fx/boss_slam.png",
+  "w": 112,
+  "h": 56,
+  "cols": 42,
+  "frames": 42,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   56,
+   37
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "death_poof": {
+  "id": "death_poof",
+  "file": "assets/fx/death_poof.png",
+  "w": 28,
+  "h": 30,
+  "cols": 29,
+  "frames": 29,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   14,
+   15
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "enemy_hit": {
+  "id": "enemy_hit",
+  "file": "assets/fx/enemy_hit.png",
+  "w": 30,
+  "h": 30,
+  "cols": 10,
+  "frames": 10,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   15,
+   15
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "heal": {
+  "id": "heal",
+  "file": "assets/fx/heal.png",
+  "w": 48,
+  "h": 69,
+  "cols": 44,
+  "frames": 44,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   24,
+   48
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "land_dust": {
+  "id": "land_dust",
+  "file": "assets/fx/land_dust.png",
+  "w": 42,
+  "h": 25,
+  "cols": 26,
+  "frames": 26,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   21,
+   18
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "level_up": {
+  "id": "level_up",
+  "file": "assets/fx/level_up.png",
+  "w": 48,
+  "h": 64,
+  "cols": 54,
+  "frames": 54,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   24,
+   43
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "parry_flash": {
+  "id": "parry_flash",
+  "file": "assets/fx/parry_flash.png",
+  "w": 32,
+  "h": 32,
+  "cols": 10,
+  "frames": 10,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   16,
+   16
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "pickup_sparkle": {
+  "id": "pickup_sparkle",
+  "file": "assets/fx/pickup_sparkle.png",
+  "w": 22,
+  "h": 24,
+  "cols": 10,
+  "frames": 10,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   11,
+   12
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "roll_dust": {
+  "id": "roll_dust",
+  "file": "assets/fx/roll_dust.png",
+  "w": 28,
+  "h": 20,
+  "cols": 30,
+  "frames": 30,
+  "fps": 30,
+  "loop": false,
+  "pivot": [
+   14,
+   14
+  ],
+  "speed": 1,
+  "act": null
+ }
+}
