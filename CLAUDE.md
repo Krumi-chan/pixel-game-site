@@ -6,14 +6,17 @@ Shared by two people, each using their own Claude on their own device. Both Clau
 
 - Plain HTML, CSS and JS. No framework, no build step. The site works by opening `index.html`.
 - Files: `index.html` (landing page), `style.css` (landing look), `main.js` (landing sprite), `assets/` (images).
-- `play.html` is the game itself, Eternal Realms. It holds the markup and CSS, then loads plain scripts in this order: `world/terrain.js`, `world/surfaces.js`, `js/engine.js`, `js/audio.js`, `js/game.js`, `js/foes.js`, `js/ui.js`. They share top-level names, so never declare the same name in two of them.
+- `play.html` is the game itself, Eternal Realms. It holds the markup and CSS, then loads plain scripts in this order: `world/terrain.js`, `world/surfaces.js`, `js/engine.js`, `js/audio.js`, `js/game.js`, `js/foes.js`, `js/bosses.js`, `js/ui.js`. They share top-level names, so never declare the same name in two of them.
   - `js/engine.js`: map drawing, animated water and lava, collision, particles, screen effects, camera, input bindings, sprite loading.
   - `js/game.js`: hero, classes and their signature abilities, stat points, combat (slash-parry, dash, jump, weapon swing), skills, ultimates, projectiles, loot, levels, items.
-  - `js/foes.js`: area enemies, the eight bosses and their awakening cutscenes, quests, town buildings, NPCs, signs and chests.
+  - `js/foes.js`: area enemies, the boss list (`BOSSES`), quests, town buildings, NPCs, signs and chests.
+  - `js/bosses.js`: the boss controller shared by all eight bosses (per-boss config `BCFG`, attacks, phases, awakening cutscenes, sprite drawing) and the dev tools: `play.html?dev` adds a boss selector, hitboxes and god mode, `play.html?bosslab` opens the animation viewer.
   - `js/ui.js`: title, intro, hero creation, menus, shops, HUD, minimap, world map, saving, main loop.
   - `js/audio.js`: music and sound effects (`assets/audio/`, all CC0, see `assets/audio/CREDITS.md`).
 - The map is one painting, `assets/map/map.png` (1254 px), drawn 8192 x 8192 px in the game (256 x 256 tiles of 32 px). Collision and heights are the generated `world/surfaces.js`; `world/terrain.js` is a coarse tile grid for spawns and regions. How they are built and edited: `WORLD.md`.
 - Sprites live in `assets/sprites/` with `sprites.json`. They are drawn in code by `tools/sprites/` with the Codixel skill.
+- The player hero is a sprite atlas (`assets/sprites/hero.png` + `hero.json`) built from the painted sheet `assets/hero-raw/hero-all.webp` by `tools/hero/build.js`. The hero look is fixed (no hair or outfit choice). NPCs are still drawn in code by `drawChar`.
+- Bosses are sprite atlases in `assets/sprites/bosses/`, built from painted sheets by `tools/bosses/build.py` (see `tools/bosses/README.md`).
 - Ideas for what to add next: `SUGGESTIONS.md`.
 - Landing colors live in the `:root` variables in `style.css` and match the game. Reuse them; don't add new hex colors in other places.
 

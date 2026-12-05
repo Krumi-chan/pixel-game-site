@@ -16,9 +16,8 @@ const WPN = {
   axe: { rng: 70, arc: 2.7, m: [1.4, 1.4, 2.5], rate: .4 }, mace: { rng: 60, arc: 2.3, m: [1.2, 1.2, 2.1], rate: .32 },
   spear: { rng: 88, arc: 1.2, m: [1, 1.1, 2], rate: .28 }, bow: { ranged: "arrow", rate: .24, m: [1] }, staff: { ranged: "bolt", rate: .28, m: [1.1] }
 };
-const HAIR = ["#2b1b17", "#f2d16b", "#e06b8b", "#5a86d8", "#e8e8f0", "#9b6bd8"], OUTF = ["#4a7fd0", "#c1474d", "#3e9a6a", "#7b5fbf", "#3b3b52", "#d0a030"];
 const xpNeed = l => Math.round(40 * l ** 1.55);
-const me = { name: "Hero", ci: 0, hair: HAIR[0], out: OUTF[0], cape: true, lvl: 1, xp: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 };
+const me = { name: "Hero", ci: 0, lvl: 1, xp: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 };
 // Levelling works like Blox Fruits: each level gives a small base boost plus 3 stat points to spend.
 const STATS = [
   { k: "mel", n: "Melee", d: "+2.5% weapon damage per point" },
@@ -52,7 +51,7 @@ function hurtPlayer(raw, src, kind) {
   let guard = 1; // Paladin Holy Guard: a held shield soaks frontal hits
   if (me.ci === 5 && (act("parry") || MOUSE.r) && Math.abs(angDiff(Math.atan2(sy - P.y, sx - P.x), P.aim)) < 1.3) { guard = .3; sparks(P.x + Math.cos(P.aim) * 20, P.y - 30 + Math.sin(P.aim) * 20, 8, ["#fff7c0", "#ffd45c"], 260); snd("parry", { rate: .7, vol: .6 }) }
   const st = stats(), d = Math.max(1, Math.round(raw * guard * 50 / (50 + st.def)));
-  me.hp -= d; P.iframes = .7; P.lastHit = T; shake(.35); hitstop(.06); flash(.25, "#ff4d6a");
+  me.hp -= d; P.iframes = .7; P.lastHit = T; heroPose("hurt", .25); shake(.35); hitstop(.06); flash(.25, "#ff4d6a");
   const a = Math.atan2(P.y - sy, P.x - sx); if (src) moveEnt(P, Math.cos(a) * 26, Math.sin(a) * 26);
   popText(P.x, P.y - 70, "-" + d, "#ff7a8a"); burst(P.x, P.y - 30, 10, ["#ff6a7a", "#ffffff"], 160, .4, 4); snd("hurt");
   if (me.hp <= 0) playerDie();
@@ -73,17 +72,17 @@ function doParry(src, perfect) {
 }
 function riposte(e) {
   const a = Math.atan2(e.y - P.y, e.x - P.x), d = Math.max(0, dist(P.x, P.y, e.x, e.y) - (e.r || 16) - 24);
-  for (let i = 0; i < 5; i++) GHOST.push({ x: P.x + Math.cos(a) * d * i / 5, y: P.y + Math.sin(a) * d * i / 5, z: P.z, dir: P.dir, t: .25 });
+  for (let i = 0; i < 5; i++) GHOST.push({ x: P.x + Math.cos(a) * d * i / 5, y: P.y + Math.sin(a) * d * i / 5, z: P.z, dir: P.dir, f: P.lastF, t: .25 });
   moveEnt(P, Math.cos(a) * d, Math.sin(a) * d); P.aim = a;
   setTimeout(() => { if (e.dead) return; slashFx(e.x, e.y - (e.h || 40) / 2, a, 90, 3.4, "#ffffff", .3, 18); slashFx(e.x, e.y - (e.h || 40) / 2, a + 1.2, 80, 2.6, CLS[0].ac, .3, 12); dealDmg(e, 3, { kb: 120, ang: a, stop: .1, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, "RIPOSTE!", "#cfe6ff", true) }, 60);
 }
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; return d };
 function playerDie() {
-  P.dead = true; me.hp = 0; snd("player-death"); slowmo(1, .25); flash(.6, "#000"); burst(P.x, P.y - 30, 40, ["#ffffff", me.out, "#c58bff"], 260, 1.2, 6);
+  P.dead = true; P.deadAt = T; me.hp = 0; snd("player-death"); slowmo(1, .25); flash(.6, "#000"); burst(P.x, P.y - 30, 40, ["#ffffff", "#4a7fd0", "#c58bff"], 260, 1.2, 6);
   setTimeout(() => { if (window.UI) UI.death() }, 1300);
 }
 function respawn() {
-  P.dead = false; const st = stats(); me.hp = st.mhp; me.mp = st.mmp; P.x = SPAWN.x; P.y = SPAWN.y; P.iframes = 2; P.z = 0;
+  P.dead = false; P.pose = null; const st = stats(); me.hp = st.mhp; me.mp = st.mmp; P.x = SPAWN.x; P.y = SPAWN.y; P.iframes = 2; P.z = 0;
   me.gold = Math.floor(me.gold * .85); if (window.resetFoes) resetFoes(); CAM.x = P.x; CAM.y = P.y;
 }
 // Damage an enemy or boss from the player. Returns damage dealt.
@@ -141,11 +140,11 @@ function updPlayer(dt) {
   let ix = (act("right") ? 1 : 0) - (act("left") ? 1 : 0), iy = (act("down") ? 1 : 0) - (act("up") ? 1 : 0);
   if (TOUCH.on && (TOUCH.mx || TOUCH.my)) { ix = TOUCH.mx; iy = TOUCH.my }
   const il = Math.hypot(ix, iy); if (il > 1) { ix /= il; iy /= il }
-  P.mv = il > .1;
+  const was = P.mv; P.mv = il > .1; if (was && !P.mv && P.z === 0) P.stopAt = T;
   if (P.mv && !MOUSE.used) P.aim = Math.atan2(iy, ix);
   const slow = (P.fireCh >= 0 || P.bowCh >= 0 ? .55 : 1) * (P.atkT > 0 ? .45 : 1) * (P.breath > 0 ? .5 : 1);
   const sp = 175 * st.spd * slow, k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * dt);
-  if (P.dash > 0) { const u = 1 - P.dash / .15; const s = 900 * (1 - u * u * .7); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; if (Math.random() < .9) GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, t: .22 }) }
+  if (P.dash > 0) { const u = 1 - P.dash / .15; const s = 900 * (1 - u * u * .7); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; if (Math.random() < .9) GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, f: P.lastF, t: .22 }) }
   else if (P.hop) { P.vx *= .98; P.vy = Math.max(P.vy, 160) }
   else { P.vx = lerp(P.vx, ix * sp, k); P.vy = lerp(P.vy, iy * sp, k) }
   if (P.cuts) P.vx = P.vy = 0;
@@ -156,7 +155,7 @@ function updPlayer(dt) {
   if (fa !== null) { const cs = Math.cos(fa), sn = Math.sin(fa); P.dir = Math.abs(cs) > Math.abs(sn) * .9 ? (cs < 0 ? 2 : 3) : (sn < 0 ? 1 : 0) }
   if (P.mv && P.z === 0) { P.walkT += dt; if (P.walkT > .28) { P.walkT = 0; footDust() } }
   // Jump: fake height with gravity. Jumps never cross cliffs, water or lava.
-  if (P.buf.jump && P.z === 0 && !P.hop) { delete P.buf.jump; P.vz = me.ci === 6 ? 470 : 340; P.z = .1; P.sq = -.18; snd("jump"); burst(P.x, P.y, 6, dustCols(), 80, .3, 4) }
+  if (P.buf.jump && P.z === 0 && !P.hop) { delete P.buf.jump; P.vz = me.ci === 6 ? 470 : 340; P.z = .1; P.jumpAt = T; P.sq = -.18; snd("jump"); burst(P.x, P.y, 6, dustCols(), 80, .3, 4) }
   if (P.z > 0) {
     P.vz -= 1150 * dt; P.z += P.vz * dt;
     if (P.z <= 0) {
@@ -171,7 +170,7 @@ function updPlayer(dt) {
   if (P.buf.dash && P.charges > 0 && P.dash <= 0 && !P.cuts) {
     delete P.buf.dash; P.charges--; P.chargeT = 0; P.dash = .15; P.iframes = Math.max(P.iframes, .18); P.atkCd = Math.min(P.atkCd, .05); P.atkT = 0;
     let dx = ix, dy = iy; if (!dx && !dy) { dx = Math.cos(P.aim); dy = Math.sin(P.aim) } const l = Math.hypot(dx, dy); P.dashV = [dx / l, dy / l];
-    P.dashEnd = .2; snd("dash"); burst(P.x, P.y - 4, 10, dustCols(), 140, .35, 4); ring(P.x, P.y, 4, 30, "rgba(255,255,255,.7)", .25, 3); P.sq = .15;
+    P.dashEnd = .2; if (me.ci === 1) P.castAt = T; else P.rollAt = T; snd("dash"); burst(P.x, P.y - 4, 10, dustCols(), 140, .35, 4); ring(P.x, P.y, 4, 30, "rgba(255,255,255,.7)", .25, 3); P.sq = .15;
     if (me.ci === 1) { // Mage: Blink
       const ox = P.x, oy = P.y; ring(ox, oy - 20, 8, 90, "#cfeeff", .4, 6); burst(ox, oy - 20, 20, ["#ffffff", "#bfe6ff", "#c58bff"], 260, .5, 5); snd("ice-shatter", { vol: .6 });
       for (const e of allFoes()) if (!e.dead && dist(ox, oy, e.x, e.y) < 90 + (e.r || 16)) { e.frozen = Math.max(e.frozen || 0, 1.4); dealDmg(e, .6, { kb: 0, stop: 0, mag: 1 }) }
@@ -209,7 +208,7 @@ function updPlayer(dt) {
   for (const g of GHOST) g.t -= dt; while (GHOST.length && GHOST[0].t <= 0) GHOST.shift();
 }
 function land() {
-  P.sq = .22; snd("land", { vol: .7 }); burst(P.x, P.y, 8, dustCols(), 110, .35, 4);
+  P.sq = .22; P.landAt = T; snd("land", { vol: .7 }); burst(P.x, P.y, 8, dustCols(), 110, .35, 4);
   if (me.ci === 6) { // Dragon Knight: Dragon Leap
     ring(P.x, P.y, 8, 90, "#ff9a4a", .35, 6); burst(P.x, P.y - 6, 22, ["#ffd27a", "#ff8a3a", "#ff5a3a"], 260, .45, 6, -60); snd("fireball-explode", { vol: .5, rate: 1.3 }); shake(.15);
     for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < 90 + (e.r || 16)) { dealDmg(e, 1.2, { kb: 90, stop: 0, cols: ["#ffd27a", "#ff8a3a"] }); e.burn = 2 }
@@ -227,7 +226,7 @@ function footDust() { part({ x: P.x + rand(-6, 6), y: P.y, vx: rand(-15, 15), vy
 function meleeSwing(st, wp) {
   P.combo = P.comboT > 0 ? (P.combo + 1) % 3 : 0; P.comboT = wp.rate + .35;
   const fin = P.combo === 2, dashStrike = P.dashEnd > 0;
-  P.atkCd = wp.rate * (fin ? 1.5 : 1); P.atkT = .16; P.hitSet = new Set(); P.swingM = wp.m[P.combo] * (dashStrike ? 1.3 : 1); P.fin = fin;
+  P.atkCd = wp.rate * (fin ? 1.5 : 1); P.atkT = .16; P.swingAt = T; P.hitSet = new Set(); P.swingM = wp.m[P.combo] * (dashStrike ? 1.3 : 1); P.fin = fin;
   P.aim = assist(P.aim, wp.rng + 60, .5);
   const lunge = fin ? 34 : 18; moveEnt(P, Math.cos(P.aim) * lunge, Math.sin(P.aim) * lunge, P.z > 0, 0);
   const cx0 = P.x, cy0 = P.y - 26, side = P.combo === 1 ? -1 : 1, col = CLS[me.ci].ac;
@@ -266,14 +265,15 @@ function shoot(o) { const p = Object.assign({ life: 1.6, r: 6, hits: new Set(), 
 function shootArrow(ch) {
   const full = ch > .9, a = assist(P.aim, 560, .3), sp = full ? 980 : 720, x = P.x + Math.cos(a) * 20, y = P.y - 28 + Math.sin(a) * 20;
   shoot({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, kind: "arrow", mine: true, mult: full ? 2.6 : 1 + ch * .8, pierce: full ? 4 : 0, life: 1.2, r: 6, trail: full ? "#e9ffcf" : "#ffffff" });
-  snd("arrow-shoot", { rate: full ? .85 : 1.1 }); if (full) { ring(x, y, 4, 30, "#e9ffcf", .25, 3); shake(.12) } P.vx -= Math.cos(a) * 60; P.vy -= Math.sin(a) * 60;
+  P.relAt = T; snd("arrow-shoot", { rate: full ? .85 : 1.1 }); if (full) { ring(x, y, 4, 30, "#e9ffcf", .25, 3); shake(.12) } P.vx -= Math.cos(a) * 60; P.vy -= Math.sin(a) * 60;
 }
 function magicBolt(m) {
+  P.castAt = T;
   const a = assist(P.aim, 520, .4), x = P.x + Math.cos(a) * 22, y = P.y - 30 + Math.sin(a) * 22;
   shoot({ x, y, vx: Math.cos(a) * 470, vy: Math.sin(a) * 470, kind: "bolt", mine: true, mult: WPN.staff.m[0] * m, life: 1.3, r: 8, homing: 5, splash: 26, col: CLS[1].ac });
   snd("magic-cast", { rate: 1.3, vol: .7 }); glow(x, y, 26, "rgba(200,150,255,.8)", .15);
 }
-function castFireball(ch) { P.casting = 1; castFire(ch); P.casting = 0 }
+function castFireball(ch) { P.castAt = T; P.casting = 1; castFire(ch); P.casting = 0 }
 function castFire(ch) {
   const cost = Math.round(12 + ch * 10); if (me.mp < cost) return; me.mp -= cost;
   const a = assist(P.aim, 600, .25), mageK = me.ci === 1 ? 1.3 : 1, r = 7 + ch * 9, x = P.x + Math.cos(a) * 26, y = P.y - 30 + Math.sin(a) * 26;
@@ -322,7 +322,7 @@ function updProj(dt) {
         if (r) { gone = true; if (p.onHit) p.onHit(p) }
       }
     }
-    if (gone) { if (p.kind === "fire" && p.life > 0 && !p.mine) explode(p.x, p.y, 40, 0, ["#ffd27a", "#ff8a3a"], false); else burst(p.x, p.y, 5, [p.tint || p.col || "#ffffff"], 120, .25, 3); PROJ.splice(i, 1) }
+    if (gone) { if (p.onGone) p.onGone(p); if (p.kind === "fire" && p.life > 0 && !p.mine) explode(p.x, p.y, 40, 0, ["#ffd27a", "#ff8a3a"], false); else burst(p.x, p.y, 5, [p.tint || p.col || "#ffffff"], 120, .25, 3); PROJ.splice(i, 1) }
   }
 }
 function drawProj() {
@@ -336,6 +336,7 @@ function drawProj() {
       case "fire": { const r = p.r, f = Math.sin(T * 30) * 1.5; cx.globalCompositeOperation = "lighter"; const g = cx.createRadialGradient(0, 0, 0, 0, 0, r * 2.2); g.addColorStop(0, "rgba(255,180,90,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = g; cx.fillRect(-r * 2.2, -r * 2.2, r * 4.4, r * 4.4); cx.globalCompositeOperation = "source-over";
         cx.fillStyle = p.tint || "#ff5a3a"; cx.fillRect(-r, -r + 2, r * 2, r * 2 - 4); cx.fillRect(-r + 2, -r, r * 2 - 4, r * 2); cx.fillStyle = "#ffb347"; cx.fillRect(-r * .6 + f, -r * .6, r * 1.2, r * 1.2); cx.fillStyle = "#fff2c0"; cx.fillRect(-r * .3 + f, -r * .3, r * .6, r * .6) } break;
       case "crescent": cx.rotate(a); cx.globalCompositeOperation = "lighter"; cx.fillStyle = CLS[me.ci].ac; cx.beginPath(); cx.arc(-10, 0, p.r, -1.2, 1.2); cx.arc(-22, 0, p.r - 4, 1.1, -1.1, true); cx.fill(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(-10, 0, p.r, -.6, .6); cx.arc(-16, 0, p.r - 4, .5, -.5, true); cx.fill(); break;
+      case "bfx": if (drawProjBfx(p)) break; // boss effect sprite (js/bosses.js); falls back to the square below
       default: { const col = p.tint || p.col || "#ff7a5a"; if (p.sprite && drawSpr(p.sprite, "idle", T, 0, p.r, false)) break; cx.fillStyle = "rgba(36,20,60,.5)"; cx.fillRect(-p.r - 2, -p.r - 2, p.r * 2 + 4, p.r * 2 + 4); cx.fillStyle = col; cx.fillRect(-p.r, -p.r, p.r * 2, p.r * 2); cx.fillStyle = "rgba(255,255,255,.7)"; cx.fillRect(-p.r * .5, -p.r * .5, p.r * .6, p.r * .6) }
     }
     cx.restore();
@@ -343,7 +344,7 @@ function drawProj() {
 }
 
 /* ---------- Skills and ultimates ---------- */
-function useSkill(st) { P.casting = 1; skillBody(st); P.casting = 0 }
+function useSkill(st) { P.castAt = T; P.casting = 1; skillBody(st); P.casting = 0 }
 function skillBody(st) {
   const c = CLS[me.ci], a = P.aim; P.skillCd = [5, 6, 4, 5, 7, 8, 6][me.ci];
   snd("magic-cast"); flash(.08, c.ac);
@@ -390,7 +391,7 @@ function updSkillsBody(dt, st) {
     }
   }
 }
-function useUlt(st) { P.casting = 1; ultBody(st); P.casting = 0 }
+function useUlt(st) { P.castAt = T; P.casting = 1; ultBody(st); P.casting = 0 }
 function ultBody(st) {
   const c = CLS[me.ci]; me.ult = 0; hitstop(.45); flash(.5, c.ac); shake(.5); FX.zoom = .12; snd("ultimate", { vol: 1.2 });
   if (window.UI) UI.banner(c.u, c.ac);
@@ -434,6 +435,7 @@ function updHaz(dt) {
 }
 function drawHaz() {
   for (const h of HAZ) {
+    if (h.bfx && drawHazBfx(h)) continue; // boss hazards drawn from the boss atlas (js/bosses.js)
     const k = h.t / h.life;
     if (h.kind === "wave") { cx.strokeStyle = h.col || "rgba(255,240,210,.9)"; cx.lineWidth = h.w * (1 - k * .5); cx.globalAlpha = 1 - k * .6; cx.beginPath(); if (h.arc) cx.ellipse(h.x, h.y, h.r, h.r * .6, 0, h.ang - h.arc, h.ang + h.arc); else cx.ellipse(h.x, h.y, h.r, h.r * .6, 0, 0, 6.283); cx.stroke(); cx.globalAlpha = 1 }
     else if (h.kind === "mark") { cx.fillStyle = h.col; cx.globalAlpha = .4 + .4 * k; cx.beginPath(); cx.ellipse(h.x, h.y, h.r * k, h.r * k * .6, 0, 0, 6.283); cx.fill(); cx.globalAlpha = .8; cx.strokeStyle = h.col; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(h.x, h.y, h.r, h.r * .6, 0, 0, 6.283); cx.stroke(); cx.globalAlpha = 1 }
@@ -479,7 +481,7 @@ function gainXp(v) {
   me.xp += v; let up = false;
   while (me.xp >= xpNeed(me.lvl)) { me.xp -= xpNeed(me.lvl); me.lvl++; me.sp += 3; up = true }
   if (up) {
-    const st = stats(); me.hp = st.mhp; me.mp = st.mmp; snd("level-up"); flash(.3, "#fff2a8"); slowmo(.4, .5);
+    const st = stats(); me.hp = st.mhp; me.mp = st.mmp; heroPose("levelup", .8); snd("level-up"); flash(.3, "#fff2a8"); slowmo(.4, .5);
     popText(P.x, P.y - 90, "LEVEL " + me.lvl + "!", "#ffe27a", true); ring(P.x, P.y, 10, 140, "#ffe27a", .7, 6);
     for (let i = 0; i < 50; i++) part({ x: P.x + rand(-24, 24), y: P.y + rand(-4, 4), vy: -rand(120, 320), vx: rand(-20, 20), life: rand(.6, 1.2), size: pick([4, 6]), col: pick(["#ffe27a", "#ffffff", "#8affd0"]), add: 1, front: true });
     glow(P.x, P.y - 40, 160, "rgba(255,240,170,.9)", .6); if (window.UI) { UI.banner("Level " + me.lvl, "#ffe27a", "+3 stat points · spend them in the menu (Tab)"); UI.save() }
@@ -488,7 +490,7 @@ function gainXp(v) {
 const ITEMS = { hp: { n: "Health Potion", d: "Restores 50% HP", c: "#e0566b" }, mp: { n: "Mana Potion", d: "Restores 60% MP", c: "#5a8ae0" }, elixir: { n: "Elixir", d: "Restores all HP and MP, and fills 50% Ultimate", c: "#ffd45c" } };
 function useItem(k) {
   if (P.dead || !me.items[k]) { if (!P.dead) { popText(P.x, P.y - 70, "No " + ITEMS[k].n + "s", "#cccccc"); snd("error") } return }
-  const st = stats(); me.items[k]--; snd("potion");
+  const st = stats(); me.items[k]--; heroPose("drink", .5); snd("potion");
   if (k === "hp") me.hp = Math.min(st.mhp, me.hp + st.mhp * .5);
   if (k === "mp") me.mp = Math.min(st.mmp, me.mp + st.mmp * .6);
   if (k === "elixir") { me.hp = st.mhp; me.mp = st.mmp; me.ult = Math.min(100, me.ult + 50) }
@@ -503,23 +505,25 @@ function drawItemIcon(k, x, y, s) {
   cx.fillStyle = c; cx.fillRect(x + 2 * u, y + 3 * u, 4 * u, 4 * u); cx.fillStyle = "#ffffffaa"; cx.fillRect(x + 2.5 * u, y + 3.5 * u, u, u);
 }
 
-/* ---------- Player drawing (customisable, drawn in code at 2x) ---------- */
+/* ---------- NPC drawing (procedural, recoloured per NPC, drawn in code at 2x) ---------- */
+// Class weapon in a hand at (hx, by), in art pixels. Shared by the NPCs and the hero sprite.
+function drawWpn(R, w, ac, hx, by, dir) {
+  switch (w) {
+    case "sword": R("#e6eaf2", hx, by - 14, 2, 13); R("#c9a227", hx - 1, by - 2, 4, 2); R("#6b4423", hx, by, 2, 3); break;
+    case "staff": R("#6b4423", hx, by - 16, 2, 20); R(ac, hx - 1, by - 19, 4, 4); R("#ffffff", hx, by - 18, 1, 1); break;
+    case "dagger": R("#e6eaf2", hx, by - 6, 2, 6); R("#6b4423", hx, by, 2, 3); break;
+    case "bow": R("#8b5a2b", hx, by - 12, 2, 3); R("#8b5a2b", hx + 1, by - 9, 2, 12); R("#8b5a2b", hx, by + 3, 2, 3); R("#eee", hx + 3, by - 9, 1, 12); break;
+    case "axe": R("#6b4423", hx, by - 14, 2, 17); R("#c7ccd8", hx - 3, by - 14, 6, 6); R("#ffffff", hx - 2, by - 13, 1, 4); break;
+    case "mace": { R("#6b4423", hx, by - 10, 2, 12); R("#f2d16b", hx - 2, by - 14, 6, 5); const sx = dir === 2 ? 5 : -9; R("#e8e8f0", sx, by - 6, 4, 8); R("#c9a227", sx + 1, by - 4, 2, 4); break }
+    case "spear": R("#6b4423", hx, by - 20, 2, 24); R("#e6eaf2", hx - 1, by - 24, 4, 5); break;
+  }
+}
 function drawChar(c, x, y, dir, moving, o, tm, extra) {
   x = Math.round(x); y = Math.round(y);
   const w = moving ? Math.round(Math.sin(tm * 14) * 2) : 0, b = moving ? -Math.abs(Math.round(Math.sin(tm * 14))) : (Math.sin(tm * 2.5) > 0 ? -1 : 0);
   const R = (col, px, py, ww, hh) => { c.fillStyle = o.sil || col; c.fillRect(x + px, y + py, ww, hh) };
   const hx = dir === 2 ? -8 : 7, by = -12 + b, arm = moving ? Math.round(Math.sin(tm * 14) * 2) : 0;
-  const wp = () => { if (o.noW) return;
-    switch (o.w) {
-      case "sword": R("#e6eaf2", hx, by - 14, 2, 13); R("#c9a227", hx - 1, by - 2, 4, 2); R("#6b4423", hx, by, 2, 3); break;
-      case "staff": R("#6b4423", hx, by - 16, 2, 20); R(o.ac, hx - 1, by - 19, 4, 4); R("#ffffff", hx, by - 18, 1, 1); break;
-      case "dagger": R("#e6eaf2", hx, by - 6, 2, 6); R("#6b4423", hx, by, 2, 3); break;
-      case "bow": R("#8b5a2b", hx, by - 12, 2, 3); R("#8b5a2b", hx + 1, by - 9, 2, 12); R("#8b5a2b", hx, by + 3, 2, 3); R("#eee", hx + 3, by - 9, 1, 12); break;
-      case "axe": R("#6b4423", hx, by - 14, 2, 17); R("#c7ccd8", hx - 3, by - 14, 6, 6); R("#ffffff", hx - 2, by - 13, 1, 4); break;
-      case "mace": { R("#6b4423", hx, by - 10, 2, 12); R("#f2d16b", hx - 2, by - 14, 6, 5); const sx = dir === 2 ? 5 : -9; R("#e8e8f0", sx, by - 6, 4, 8); R("#c9a227", sx + 1, by - 4, 2, 4); break }
-      case "spear": R("#6b4423", hx, by - 20, 2, 24); R("#e6eaf2", hx - 1, by - 24, 4, 5); break;
-    }
-  };
+  const wp = () => { if (!o.noW) drawWpn(R, o.w, o.ac, hx, by, dir) };
   if (dir === 1) wp();
   if (o.cape && dir !== 1) { if (dir === 0) { R("#0006", -6, -14 + b, 1, 9); R(o.ac, 5, -14 + b, 1, 9) } else R(o.ac, dir === 2 ? 2 : -6, -14 + b, 4, 10) }
   R("#2a2540", -4, -7 + (w > 0 ? -1 : 0), 3, 7); R("#2a2540", 1, -7 + (w < 0 ? -1 : 0), 3, 7);
@@ -540,7 +544,7 @@ function drawSwing(w) {
   const bl = BLADE[w]; if (!bl) return;
   const wp = WPN[w], fin = P.fin, dur = .16, k = clamp(1 - P.atkT / dur, 0, 1), e = 1 - (1 - k) ** 3;
   const half = wp.arc * (fin ? 1.25 : 1) / 2, side = P.combo === 1 ? -1 : 1, a0 = P.aim - side * half, a = a0 + side * 2 * half * e;
-  const px = P.x + Math.cos(P.aim) * 6, py = P.y - 26 - P.z, L = bl[0] * (fin ? 1.2 : 1), S = Math.max(L * 1.35, fin ? 62 : 52); // smear crescent about 2.5x hero height (Moonshire)
+  const px = P.handX ?? P.x + Math.cos(P.aim) * 6, py = P.handY ?? P.y - 26 - P.z, L = bl[0] * (fin ? 1.2 : 1), S = Math.max(L * 1.35, fin ? 62 : 52); // smear crescent about 2.5x hero height (Moonshire)
   // smear
   const t0 = a - side * Math.min(1.1, Math.abs(a - a0)); // the smear trails the blade by up to ~1 radian
   cx.fillStyle = fin ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.3)"; cx.beginPath(); cx.arc(px, py, S, Math.min(t0, a), Math.max(t0, a)); cx.arc(px, py, S * .5, Math.max(t0, a), Math.min(t0, a), true); cx.fill();
@@ -553,26 +557,75 @@ function drawSwing(w) {
   if (bl[3]) { cx.fillStyle = "#1a1230"; cx.fillRect(L - bl[3] - 1, -bl[3] / 2 - 1, bl[3] + 2, bl[3] + 2); cx.fillStyle = bl[2]; cx.fillRect(L - bl[3], -bl[3] / 2, bl[3], bl[3]); cx.fillStyle = "#ffffff"; cx.fillRect(L - bl[3], -bl[3] / 2, bl[3], 2) }
   cx.restore();
 }
-const look = ci => ({ hair: me.hair, out: me.out, cape: me.cape, w: CLS[ci].w, ac: CLS[ci].ac });
+/* ---------- Hero drawing: sprite atlas made by tools/hero/build.js (assets/sprites/hero.png + hero.json) ---------- */
+const HERO = { j: null, im: null, tint: {} };
+fetch("assets/sprites/hero.json").then(r => r.json()).then(j => { const im = new Image(); im.onload = () => { HERO.j = j; HERO.im = im }; im.src = j.file }).catch(() => { });
+function heroTint(col) { // flat-colour silhouette of the atlas, for dash ghosts
+  if (!HERO.tint[col]) { const w = document.createElement("canvas"); w.width = HERO.im.width; w.height = HERO.im.height; const g = w.getContext("2d"); g.drawImage(HERO.im, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = col; g.fillRect(0, 0, w.width, w.height); HERO.tint[col] = w }
+  return HERO.tint[col];
+}
+const faceOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) * .9 ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
+// Animation for a facing: its own down/up art if the sheet has it, else the side art mirrored toward the aim.
+function heroAnim(base, d) {
+  const A = HERO.j.anims, k = ["down", "up", "right", "right"][d];
+  if (A[base + "-" + k]) return { a: base + "-" + k, flip: d === 2 };
+  if (A[base + "-right"]) return { a: base + "-right", flip: d === 2 || d < 2 && Math.cos(P.aim) < 0 };
+  return { a: A[base + "-down"] ? base + "-down" : base, flip: false };
+}
+const heroLoop = a => { const A = HERO.j.anims[a]; return Math.floor(T * 1000 / A.ms) % A.frames };
+const heroProg = (a, k) => Math.min(HERO.j.anims[a].frames - 1, Math.max(0, Math.floor(k * HERO.j.anims[a].frames)));
+// One-shot poses (drink, pickup, levelup, hurt) play over idle and run.
+function heroPose(n, dur) { P.pose = { n, at: T, dur } }
+// Picks the frame for the hero's current state. wpn: draw the class weapon in hand.
+function heroFrame() {
+  const age = k => T - (P[k] ?? -9), f = (b, d, i, wpn) => { const r = heroAnim(b, d); r.i = i ?? heroLoop(r.a); r.wpn = wpn; return r };
+  const d = P.spin > 0 || P.cuts ? faceOf(Math.cos(P.aim), Math.sin(P.aim)) : P.dir, guard = me.ci === 5 && (act("parry") || MOUSE.r);
+  if (P.dead) return f("death", 0, heroProg("death-down", age("deadAt") / .78));
+  if (age("rollAt") < .3) { const r = heroAnim("roll", faceOf(P.dashV[0], P.dashV[1])); r.i = heroProg(r.a, age("rollAt") / .3); return r }
+  const ps = P.pose; if (ps && T - ps.at < ps.dur && (ps.n === "hurt" || !P.mv)) { const r = f(ps.n, d, 0, ps.n === "hurt"); r.i = heroProg(r.a, (T - ps.at) / ps.dur); return r }
+  if (P.wyrm || P.z > 0 || P.hop) return f("jump", d, P.plunge || P.wyrm && P.vz < 0 ? 3 : age("jumpAt") < .05 ? 0 : P.vz > 150 ? 1 : P.vz > -60 ? 2 : 3, 1);
+  if (age("landAt") < .1) return f("jump", d, 4, 1);
+  if (P.spin > 0 || P.cuts) return f("attack", d, 1);
+  if (age("swingAt") < .22) return f("attack", d, heroProg(heroAnim("attack", d).a, age("swingAt") / .22));
+  if (P.breath > 0) return f("cast", d, 2);
+  if (P.fireCh >= 0 || P.bowCh >= 0) return f("charge", d, Math.floor(T * 6) % 2, 1);
+  if (age("relAt") < .15) return f("charge", d, 2, 1);
+  if (age("castAt") < .3) return f("cast", d, heroProg("cast-right", age("castAt") / .3), 1);
+  if (P.counter > 1) return f("guard", d, 2, 1);
+  if (P.parryT > 0 || guard) return f("guard", d, guard && P.parryT <= 0 ? 1 : heroProg("guard-right", (.2 - P.parryT) / .2 * .66), 1);
+  if (P.mv) return f("run", d, undefined, 1);
+  if (age("stopAt") < .24) return f("stop", d, heroProg(heroAnim("stop", d).a, age("stopAt") / .24), 1);
+  return f("idle", d, undefined, 1);
+}
+// Draws frame fr ({ a, i, flip, wpn }) with the feet at (x, y), s screen px per art pixel. Returns the hand position, or null if not loaded.
+function drawHero(g, x, y, s, fr, w, ac, o = {}) {
+  if (!HERO.im) return null;
+  const j = HERO.j, A = j.anims[fr.a], r = A.rects[fr.i], h = A.hand[fr.i], fl = fr.flip ? -1 : 1, sq = o.sq || 0, back = fr.a.endsWith("-up");
+  g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s * fl * (1 + sq), s * (1 - sq));
+  const wp = () => { if (!fr.wpn || !w || o.tint) return; const ol = j.palette.outline;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawWpn((c, px, py, ww, hh) => { g.fillStyle = ol; g.fillRect(px + dx, py + dy, ww, hh) }, w, ac, h[0], h[1], 3);
+    drawWpn((c, px, py, ww, hh) => { g.fillStyle = c; g.fillRect(px, py, ww, hh) }, w, ac, h[0], h[1], 3) };
+  if (back) wp();
+  g.drawImage(o.tint ? heroTint(o.tint) : HERO.im, r[0], r[1], r[2], r[3], -j.anchor[0], -j.anchor[1], r[2], r[3]);
+  if (!back) wp();
+  g.restore();
+  return [x + h[0] * s * fl, y + h[1] * s];
+}
 function drawPlayer() {
-  if (P.dead) return;
-  const o = look(me.ci);
-  for (const g of GHOST) { cx.globalAlpha = g.t / .22 * .45; cx.save(); cx.translate(g.x, g.y - g.z); cx.scale(2, 2); cx.filter = "none"; drawChar(cx, 0, 0, g.dir, false, Object.assign({}, o, { out: CLS[me.ci].ac, hair: "#ffffff" }), T); cx.restore() }
-  cx.globalAlpha = 1;
+  if (!HERO.im) return;
+  const w = CLS[me.ci].w, fr = heroFrame();
+  for (const g of GHOST) if (g.f) { cx.globalAlpha = g.t / .22 * .45; drawHero(cx, g.x, g.y - g.z, SPRS, g.f, w, null, { tint: CLS[me.ci].ac }) }
+  cx.globalAlpha = 1; P.lastF = fr;
   shadow(P.x, P.y, 13 * (1 - Math.min(.5, P.z / 120)), .3);
   if (P.fury > 0) { glow(P.x, P.y - 30, 50, "rgba(255,80,60,.35)", .05) }
-  const blink = P.iframes > 0 && P.dash <= 0 && !P.cuts && Math.floor(T * 20) % 2 === 0;
+  const blink = P.iframes > 0 && P.dash <= 0 && !P.cuts && !P.dead && Math.floor(T * 20) % 2 === 0;
   if (blink) cx.globalAlpha = .45;
-  cx.save(); cx.translate(Math.round(P.x), Math.round(P.y - P.z));
-  const sq = P.sq + (P.z > 0 ? -.08 : 0); cx.scale(2 * (1 + sq), 2 * (1 - sq));
-  if (P.dash > 0) cx.rotate(P.dashV[0] * .15);
-  if (P.atkT > 0) cx.translate(Math.cos(P.aim) * 1.5, Math.sin(P.aim) * 1);
-  const swing = P.atkT > 0 && !WPN[o.w].ranged, oo = swing ? Object.assign({}, o, { noW: 1 }) : o;
-  // One-pixel dark outline: the silhouette drawn four times around the hero, then the hero on top.
-  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawChar(cx, dx, dy, P.dir, P.mv && P.z === 0, Object.assign({}, oo, { sil: "#1a1230" }), T);
-  drawChar(cx, 0, 0, P.dir, P.mv && P.z === 0, oo, T);
-  cx.restore(); cx.globalAlpha = 1;
-  if (swing) drawSwing(o.w);
+  const lean = P.atkT > 0 ? [Math.cos(P.aim) * 3, Math.sin(P.aim) * 2] : [0, 0];
+  const swing = P.atkT > 0 && !WPN[w].ranged, hand = drawHero(cx, P.x + lean[0], P.y - P.z + lean[1], SPRS, fr, swing ? null : w, CLS[me.ci].ac, { sq: P.sq + (P.z > 0 ? -.08 : 0) });
+  cx.globalAlpha = 1;
+  if (P.dead) return;
+  [P.handX, P.handY] = hand;
+  if (swing) drawSwing(w);
   if (P.parryT > 0) { cx.strokeStyle = "rgba(255,246,216,.9)"; cx.lineWidth = 3; cx.beginPath(); cx.arc(P.x, P.y - 28 - P.z, 26, 0, 6.283); cx.stroke() }
   if (P.fireCh >= 0) { const r = 6 + P.fireCh * 10, hx = P.x + Math.cos(P.aim) * 24, hy = P.y - 30 - P.z + Math.sin(P.aim) * 24; glow(hx, hy, r * 3, "rgba(255,170,80,.5)", .03); cx.fillStyle = "#ff8a3a"; cx.fillRect(hx - r, hy - r, r * 2, r * 2); cx.fillStyle = "#fff2c0"; cx.fillRect(hx - r / 2, hy - r / 2, r, r) }
   if (P.bowCh >= 0) { const k = Math.min(1, P.bowCh / .9); cx.strokeStyle = k >= 1 ? "#e9ffcf" : "rgba(255,255,255,.5)"; cx.lineWidth = 2; cx.beginPath(); cx.arc(P.x, P.y - 28, 30, P.aim - .3 * (1 - k) - .1, P.aim + .3 * (1 - k) + .1); cx.stroke() }
