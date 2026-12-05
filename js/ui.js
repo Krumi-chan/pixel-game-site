@@ -28,20 +28,17 @@ $("#bNew").onclick = () => { if (UI.load() && !confirm("Start a new game? Your s
 $("#bCont").onclick = () => { const s = UI.load(); if (!s) return; startGame(s) };
 $("#bHow").onclick = () => openMenu("Controls", true);
 $("#bSet").onclick = () => openMenu("Settings", true);
-const fresh = () => ({ name: "Hero", ci: me.ci, hair: me.hair, out: me.out, cape: me.cape, lvl: 1, xp: 0, gold: 30, hp: 1, mp: 1, ult: 0, items: { hp: 3, mp: 2, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 });
+const fresh = () => ({ name: "Hero", ci: me.ci, lvl: 1, xp: 0, gold: 30, hp: 1, mp: 1, ult: 0, items: { hp: 3, mp: 2, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 });
 function buildCreate() {
-  $("#hairSw").innerHTML = sw(HAIR, "h"); $("#outSw").innerHTML = sw(OUTF, "o");
   $("#cls").innerHTML = CLS.map((c, i) => `<button class="card" data-i="${i}" aria-pressed="${i === me.ci}" style="--ac:${c.ac}"><canvas width="72" height="84"></canvas><b>${c.n}</b><small>${c.k}</small></button>`).join("");
   document.querySelectorAll("#cls .card").forEach(b => b.onclick = () => { me.ci = +b.dataset.i; snd("ui-click"); buildCreate() });
-  document.querySelectorAll("#create .sw").forEach(b => b.onclick = () => { me[b.dataset.k === "h" ? "hair" : "out"] = b.dataset.c; snd("ui-click"); buildCreate() });
   const c = CLS[me.ci]; $("#info").innerHTML = `<b style="color:${c.ac}">${c.n}</b> — ${c.d}<br><span class="dim">HP ${c.s[0]} · MP ${c.s[1]} · ATK ${c.s[2]} · DEF ${c.s[3]} · SPD ${c.s[4]}</span><br>E: ${c.k} · Q: ${c.u}<br><b style="color:${c.ac}">Signature: ${c.p}</b> <span class="dim">${c.pd}</span>`;
 }
-const sw = (arr, k) => arr.map(c => `<button class="sw" style="background:${c}" data-k="${k}" data-c="${c}" aria-label="Colour ${c}" aria-pressed="${(k === "h" ? me.hair : me.out) === c}"></button>`).join("");
 function previews() {
-  document.querySelectorAll("#cls canvas").forEach((c2, i) => { const g = c2.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 72, 84); g.imageSmoothingEnabled = false; g.setTransform(3, 0, 0, 3, 0, 0); drawChar(g, 12, 27, 0, i === me.ci, look(i), T) });
+  document.querySelectorAll("#cls canvas").forEach((c2, i) => { const g = c2.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 72, 84); g.imageSmoothingEnabled = false; if (HERO.im) { const a = i === me.ci ? "run-down" : "idle-down"; drawHero(g, 36, 80, 2, { a, i: heroLoop(a), wpn: 1 }, CLS[i].w, CLS[i].ac) } });
 }
 $("#bPlay").onclick = () => {
-  const keep = { ci: me.ci, hair: me.hair, out: me.out, cape: me.cape };
+  const keep = { ci: me.ci };
   Object.assign(me, fresh(), keep); me.name = $("#nm").value.trim().slice(0, 14) || "Hero";
   mode = "intro"; show("intro"); introT = 0; si = 0; typeStory();
 };
@@ -175,7 +172,7 @@ function drawHUD(dt) {
   cx.save(); cx.scale(s, s);
   // Player panel
   const px = 14, py = 14; rr(px, py, 300, 96, 12, "#241a3dd9", "#0f0a1e", 3);
-  rr(px + 10, py + 10, 56, 56, 10, c.ac + "55", c.ac, 3); cx.save(); cx.translate(px + 38, py + 62); cx.scale(2, 2); drawChar(cx, 0, 0, 0, false, look(me.ci), T); cx.restore();
+  rr(px + 10, py + 10, 56, 56, 10, c.ac + "55", c.ac, 3); if (HERO.im) drawHero(cx, px + 38, py + 62, 2, { a: "idle-down", i: heroLoop("idle-down"), wpn: 1 }, CLS[me.ci].w, CLS[me.ci].ac);
   rr(px + 18, py + 66, 40, 20, 6, "#ffe27a", "#1a1230", 2); txt("Lv" + me.lvl, px + 38, py + 81, 14, "#1a1230", "center", false);
   txt(me.name, px + 78, py + 26, 16, "#ffffff"); txt(c.n, px + 290, py + 26, 12, c.ac, "right");
   hpGhost.v = Math.max(me.hp / st.mhp, hpGhost.v - dt * .5);

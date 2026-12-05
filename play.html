@@ -36,8 +36,6 @@ h3{margin:0 0 8px}
 .card canvas{display:block;margin:0 auto;width:72px;height:84px;image-rendering:pixelated}
 .card b{display:block;font-size:15px}.card small{opacity:.75}
 #nm{font:inherit;font-size:20px;text-align:center;color:var(--cream);background:#1a1230;border:3px solid #4a3a6a;border-radius:10px;padding:8px;width:240px;user-select:text;-webkit-user-select:text}
-.sw{display:inline-block;width:28px;height:28px;border:3px solid #0f0a1e;border-radius:8px;margin:2px;cursor:pointer;padding:0}
-.sw[aria-pressed="true"]{outline:3px solid var(--gold)}
 #info{max-width:620px;font-size:15px}.dim{opacity:.72}
 #toast{position:fixed;left:50%;top:22%;transform:translate(-50%,10px);max-width:min(680px,92vw);color:var(--cream);background:var(--panel);border:3px solid #0f0a1e;border-radius:10px;padding:8px 14px;font-size:16px;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -82,8 +80,7 @@ input[type=range]{width:180px;accent-color:#c58bff}
 
 <section id="create" class="scr" hidden>
   <h3 style="font-size:28px;color:var(--cream)">Create your hero</h3>
-  <div class="box"><input id="nm" type="text" maxlength="14" placeholder="Hero name" aria-label="Hero name" autocomplete="off">
-    <p style="margin:8px 0 0">Hair <span id="hairSw"></span></p><p style="margin:0">Outfit <span id="outSw"></span></p></div>
+  <div class="box"><input id="nm" type="text" maxlength="14" placeholder="Hero name" aria-label="Hero name" autocomplete="off"></div>
   <div class="cls" id="cls"></div>
   <div class="box" id="info"></div>
   <button class="btn" id="bPlay" data-sfx>Enter the realm</button>
