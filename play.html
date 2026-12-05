@@ -54,6 +54,7 @@ input[type=range]{width:180px;accent-color:#c58bff}
 #stick{position:absolute;left:18px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:140px;height:140px;border-radius:50%;background:#ffffff14;border:3px solid #ffffff40;pointer-events:auto;display:flex;align-items:center;justify-content:center}
 #knob{width:60px;height:60px;border-radius:50%;background:#ffe9c4aa;border:3px solid #1a1230}
 #tbtns{position:absolute;right:14px;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,64px);gap:8px;pointer-events:auto}
+#tbtns button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #tbtns button,#tMenu{font:inherit;font-weight:700;font-size:13px;width:64px;height:64px;border-radius:50%;border:3px solid #1a1230;background:#9a6ad8dd;color:#fff}
 #tbtns [data-a=attack]{background:#e0566bdd}#tbtns [data-a=ult]{background:#ffe27add;color:#1a1230}
 #tpots{position:absolute;left:14px;top:130px;display:flex;gap:6px;pointer-events:auto}
@@ -94,7 +95,7 @@ input[type=range]{width:180px;accent-color:#c58bff}
 <div id="death" class="overlay" hidden><div class="box" style="text-align:center"><h2>You fell</h2><p>The realm is not done with you. You wake in Aurelia Plaza and drop 15% of your gold.</p><button class="btn" id="bRise">Rise again</button></div></div>
 <div id="touch" hidden>
   <div id="stick"><div id="knob"></div></div>
-  <div id="tbtns"><button data-a="skill">Skill</button><button data-a="fire">Fire</button><button data-a="ult">ULT</button><button data-a="parry">Parry</button><button data-a="jump">Jump</button><button data-a="dash">Dash</button><span></span><button data-a="interact">Use</button><button data-a="attack">Attack</button></div>
+  <div id="tbtns"><button data-a="skill">Skill</button><button data-a="fire">Fire</button><button data-a="ult">ULT</button><button data-a="parry">Parry</button><button data-a="jump">Jump</button><button data-a="dash">Dash</button><span></span><button data-a="interact">Use</button><button data-a="attack" title="Tap to attack, hold to charge">Attack</button></div>
   <button id="tMenu" aria-label="Menu">☰</button>
   <div id="tpots"><button data-a="hp" aria-label="Health potion">HP</button><button data-a="mp" aria-label="Mana potion">MP</button><button data-a="elixir" aria-label="Elixir">EL</button></div>
 </div>
