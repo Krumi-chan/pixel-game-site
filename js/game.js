@@ -256,7 +256,8 @@ function explode(x, y, R, mult, cols, mine) {
 }
 function updProj(dt) {
   for (let i = PROJ.length - 1; i >= 0; i--) {
-    const p = PROJ[i]; p.life -= dt;
+    const p = PROJ[i]; if (!p) continue; // a death or boss kill can clear PROJ mid-loop
+    p.life -= dt;
     if (p.homing && p.mine) { let best = null, bd = 300; for (const e of allFoes()) { if (e.dead) continue; const d = dist(p.x, p.y, e.x, e.y - (e.h || 40) / 2); if (d < bd) { bd = d; best = e } } if (best) { const a = Math.atan2(best.y - (best.h || 40) / 2 - p.y, best.x - p.x), sp = Math.hypot(p.vx, p.vy), ca = Math.atan2(p.vy, p.vx), na = ca + clamp(angDiff(a, ca), -p.homing * dt, p.homing * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp } }
     if (p.lob) { p.lt += dt; const k = p.lt / p.ld; p.x = lerp(p.sx, p.tx, k); p.y = lerp(p.sy, p.ty, k) - Math.sin(Math.PI * Math.min(1, k)) * p.arc; if (k >= 1) { p.land(p); PROJ.splice(i, 1) } continue }
     p.x += p.vx * dt; p.y += p.vy * dt;
@@ -385,7 +386,8 @@ function updHaz(dt) {
     if (P.vz < 0 && P.z < 30) { P.wyrm = null; P.z = 0; P.vz = 0; if (boxHits(P.x, P.y, P.hw, P.hh, false, 0)) P.hop = true; explode(P.x, P.y, 170, 4.2, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); ring(P.x, P.y, 20, 260, "#ff9a4a", .7, 10); shake(.8) }
   }
   for (let i = HAZ.length - 1; i >= 0; i--) {
-    const h = HAZ[i]; h.t += dt;
+    const h = HAZ[i]; if (!h) continue; // same for HAZ
+    h.t += dt;
     if (h.kind === "wave") { h.r += h.sp * dt; if (!h.hit && P.z < 10 && Math.abs(dist(h.x, h.y, P.x, P.y) - h.r) < h.w / 2 + 6 && (!h.arc || Math.abs(angDiff(Math.atan2(P.y - h.y, P.x - h.x), h.ang)) < h.arc)) { if (hurtPlayer(h.dmg, h, "area")) h.hit = true } }
     else if (h.kind === "line") { h.d += h.sp * dt; const px = h.x + Math.cos(h.ang) * h.d, py = h.y + Math.sin(h.ang) * h.d; h.px = px; h.py = py; if (!h.hit && P.z < 10) { const qx = P.x - px, qy = P.y - py, along = qx * Math.cos(h.ang) + qy * Math.sin(h.ang), side = -qx * Math.sin(h.ang) + qy * Math.cos(h.ang); if (Math.abs(along) < 16 && Math.abs(side) < h.len / 2) { if (hurtPlayer(h.dmg, { x: px, y: py }, "area")) h.hit = true } } if (Math.random() < .6) part({ x: px + rand(-h.len / 2, h.len / 2) * -Math.sin(h.ang), y: py + rand(-h.len / 2, h.len / 2) * Math.cos(h.ang), vy: -rand(40, 100), life: .4, size: 4, col: pick(h.cols), g: 200 }) }
     else if (h.kind === "pool") { h.tick -= dt; if (h.tick <= 0 && dist(h.x, h.y, P.x, P.y) < h.r && P.z < 10) { h.tick = .5; hurtPlayer(h.dmg, null, "area") } if (Math.random() < .3) part({ x: h.x + rand(-h.r, h.r) * .8, y: h.y + rand(-h.r, h.r) * .45, vy: -rand(20, 50), life: .8, size: 4, col: pick(h.cols), a: .5 }) }

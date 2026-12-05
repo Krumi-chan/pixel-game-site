@@ -183,7 +183,7 @@ function updBosses(dt) {
       b.t -= dt; if (Math.random() < .35) explode(b.x + rand(-60, 60), b.y - rand(0, b.h), rand(30, 60), 0, [b.col, b.col2, "#ffffff"], false);
       if (b.t <= 0) { b.state = "gone"; explode(b.x, b.y - b.h / 2, 160, 0, [b.col, b.col2, "#ffffff"], false); dropLoot(b.x, b.y, b.gold, b.xp); me.items.elixir++; activeBoss = null;
         const left = BOSSES.filter(x => !me.bosses[x.id]).length; me.title = left ? b.n.split(" ").pop() + " Slayer" : "Realm Savior";
-        if (window.UI) { UI.banner("VICTORY", "#ffe27a", b.n + " defeated! +1 Elixir"); UI.music(); UI.save(); if (!left) setTimeout(() => UI.banner("The Realm is Saved!", "#ffe27a", "All four guardians have fallen"), 3500) } snd("victory") }
+        if (window.UI) { UI.banner("VICTORY", "#ffe27a", b.n + " defeated! +1 Elixir"); UI.music("victory"); setTimeout(() => UI.music(), 7000); UI.save(); if (!left) setTimeout(() => UI.banner("The Realm is Saved!", "#ffe27a", "All four guardians have fallen"), 3500) } }
       continue;
     }
     const dp = dist(b.x, b.y, P.x, P.y);

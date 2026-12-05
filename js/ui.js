@@ -243,6 +243,10 @@ function ambientTitle(vx, vy, vw, vh) { if (Math.random() < .4) part({ x: vx + M
 /* ---------- Main loop ---------- */
 function bufferOnly() { if (actTap("attack") || MOUSE.lp) P.buf.atk = .18; if (actTap("parry") || MOUSE.rp) P.buf.parry = .12; if (actTap("dash")) P.buf.dash = .14; if (actTap("jump")) P.buf.jump = .12 }
 function frame(now) {
+  requestAnimationFrame(frame); // queued first so one error never freezes the game
+  try { frameBody(now) } catch (e) { console.error(e); endFrameInput() }
+}
+function frameBody(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
   if (mode === "game") {
     if (tapped("pause") || TPRESS.pause) { if (!$("#shop").hidden) closeShop(); else if (mapOpen) mapOpen = false; else if (!$("#menu").hidden) closeMenu(); else if ($("#death").hidden) openMenu(tapped("bag") ? "Bag" : "Hero") }
@@ -266,7 +270,7 @@ function frame(now) {
   } else {
     drawTitleBg(); updParts(dt); if (mode === "create") previews();
   }
-  endFrameInput(); requestAnimationFrame(frame);
+  endFrameInput();
 }
 function drawGame(dt) {
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#241a3d"; cx.fillRect(0, 0, cv.width, cv.height);
