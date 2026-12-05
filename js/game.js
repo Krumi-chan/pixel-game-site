@@ -293,6 +293,7 @@ function updProj(dt) {
     p.life -= dt;
     if (p.homing && p.mine) { let best = null, bd = 300; for (const e of allFoes()) { if (e.dead) continue; const d = dist(p.x, p.y, e.x, e.y - (e.h || 40) / 2); if (d < bd) { bd = d; best = e } } if (best) { const a = Math.atan2(best.y - (best.h || 40) / 2 - p.y, best.x - p.x), sp = Math.hypot(p.vx, p.vy), ca = Math.atan2(p.vy, p.vx), na = ca + clamp(angDiff(a, ca), -p.homing * dt, p.homing * dt); p.vx = Math.cos(na) * sp; p.vy = Math.sin(na) * sp } }
     if (p.lob) { p.lt += dt; const k = p.lt / p.ld; p.x = lerp(p.sx, p.tx, k); p.y = lerp(p.sy, p.ty, k) - Math.sin(Math.PI * Math.min(1, k)) * p.arc; if (k >= 1) { p.land(p); PROJ.splice(i, 1) } continue }
+    if (p.move) p.move(p, dt); // boss shot behaviours (curve, home, accelerate, bounce, split): bmove in js/bosses.js
     p.x += p.vx * dt; p.y += p.vy * dt;
     // trails
     if (p.kind === "fire") { part({ x: p.x + rand(-p.r / 2, p.r / 2), y: p.y + rand(-p.r / 2, p.r / 2), vx: -p.vx * .1, vy: -p.vy * .1 - 20, life: .35, size: Math.max(4, p.r * .7), col: pick(["#ffd27a", "#ff8a3a", "#ff5a3a"]), add: 1 }); if (Math.random() < .3) smoke(p.x, p.y, "#7a5a6a", .2) }
