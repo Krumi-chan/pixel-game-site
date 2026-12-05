@@ -256,7 +256,7 @@ function frame(now) {
   try { frameBody(now) } catch (e) { console.error(e); endFrameInput() }
 }
 function frameBody(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; T += dt; // the first rAF time can be older than the load-time last, so never step backwards
   if (DEV && DEV.lab) { drawBossLab(); endFrameInput(); return } // ?bosslab: animation viewer instead of the game
   if (mode === "game") {
     if (tapped("pause") || TPRESS.pause) { if (!$("#shop").hidden) closeShop(); else if (mapOpen) mapOpen = false; else if (!$("#menu").hidden) closeMenu(); else if ($("#death").hidden) openMenu(tapped("bag") ? "Bag" : "Hero") }
