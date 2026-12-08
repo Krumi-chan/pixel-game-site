@@ -32,22 +32,15 @@ const CHG = { start: .2, half: .6, full: 1.2, mult: [1, 1.8, 3], wind: .07, rng:
 // Effects from js/fx.js (weapon-fx) when it is loaded; drawCharge keeps its own glow when it is not.
 const fxOn = () => typeof (window.FX || FX).play === "function";
 const fxPlay = (n, x, y, o) => { if (fxOn()) (window.FX || FX).play(n, x, y, o) };
-const xpNeed = l => Math.round(40 * l ** 1.55);
-const me = { name: "Hero", ci: 0, lvl: 1, xp: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 };
-// Levelling works like Blox Fruits: each level gives a small base boost plus 3 stat points to spend.
-const STATS = [
-  { k: "mel", n: "Melee", d: "+2.5% weapon damage per point" },
-  { k: "def", n: "Defense", d: "+3% max HP and +0.4 defence per point" },
-  { k: "mag", n: "Magic", d: "+3% skill, fireball and ultimate damage, +2% max MP per point" },
-  { k: "agi", n: "Agility", d: "+0.6% move speed and faster dash recharge per point (up to +30%)" }
-];
+const me = { name: "Hero", ci: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", quest: null };
+// No levels or XP: the hero only grows through gold upgrades, so every fight is about skill.
 function stats() {
-  const c = CLS[me.ci].s, L = me.lvl - 1, u = me.up, s = me.stat, agi = Math.min(.3, s.agi * .006);
+  const c = CLS[me.ci].s, u = me.up;
   return {
-    mhp: Math.round(c[0] * (1 + .06 * L) * (1 + .03 * s.def) + u.heart * 20), mmp: Math.round(c[1] * (1 + .03 * L) * (1 + .02 * s.mag)),
-    atk: c[2] * (1 + .05 * L) * (1 + .12 * u.wpn) * (P.fury > 0 ? 1.6 : 1), def: c[3] * (1 + .04 * L) + u.arm * 3 + s.def * .4,
-    mel: 1 + .025 * s.mel, mag: 1 + .03 * s.mag, dashT: .55 * (1 - agi),
-    spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1) * (1 + agi), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
+    mhp: c[0] + u.heart * 20, mmp: c[1],
+    atk: c[2] * (1 + .12 * u.wpn) * (P.fury > 0 ? 1.6 : 1), def: c[3] + u.arm * 3,
+    mel: 1, mag: 1, dashT: .55,
+    spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
   };
 }
 const P = { x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, windT: 0, queued: 0, mash: 0, held: 0, chg: 0, chgT: 0, chgOn: false, rel: 0, swingLv: 0, chgLv: 0, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
@@ -118,13 +111,14 @@ function respawn() {
 // Damage an enemy or boss from the player. Returns damage dealt.
 function dealDmg(e, mult, o = {}) {
   if (!e || e.dead || e.inv) return 0;
+  if (e.immune && e.immune(o)) return 0; // boss hooks in js/bosses.js: shields, the Scarab King while his Queen lives
   const st = stats(), back = me.ci === 2 && !e.boss && Math.sign(P.x - e.x) === -Math.sign(e.face || 1); // Assassin: Backstab
   let crit = back || Math.random() < st.crit + (o.critBonus || 0) || P.counter > 0 && !o.noCounter;
   if (back) mult *= 1.5;
   if (me.ci === 4) mult *= 1 + .6 * (1 - Math.max(0, me.hp) / st.mhp); // Berserker: Bloodlust
   if (P.counter > 0 && !o.noCounter) { P.counter = 0; mult *= 1.5 }
   if (e.stagger > 0) mult *= 1.5;
-  const d = Math.max(1, Math.round(st.atk * mult * ((o.mag ?? P.casting) ? st.mag : st.mel) * rand(.9, 1.1) * (crit ? 1.8 : 1)));
+  const d = Math.max(1, Math.round(st.atk * mult * ((o.mag ?? P.casting) ? st.mag : st.mel) * rand(.9, 1.1) * (crit ? 1.8 : 1) * (e.dmgMul ? e.dmgMul(o) : 1))); // dmgMul: boss armour (Golem), stuck or cracked bosses take more
   e.hp -= d; e.flash = .12; me.ult = Math.min(100, me.ult + (o.ultGain ?? 2.5));
   if (P.fury > 0) me.hp = Math.min(stats().mhp, me.hp + d * .1);
   const kb = o.kb ?? 60, a = o.ang ?? Math.atan2(e.y - P.y, e.x - P.x);
@@ -156,6 +150,7 @@ function updPlayer(dt) {
   const st = stats(), c = CLS[me.ci], wp = WPN[c.w];
   for (const k of ["iframes", "dash", "atkCd", "atkT", "comboT", "parryT", "parryCd", "skillCd", "fireCd", "fury", "storm", "spin", "breath", "counter"]) P[k] -= dt;
   for (const k in P.buf) if ((P.buf[k] -= dt) <= 0) delete P.buf[k];
+  if (P.pin && P.pin(dt)) return; // held by a boss (grab, swallow, frozen): js/bosses.js runs it
   if (P.charges < 2) { P.chargeT += dt; if (P.chargeT > st.dashT) { P.charges++; P.chargeT = 0 } }
   me.mp = Math.min(st.mmp, me.mp + (4 + st.mmp * .02) * dt);
   if (T - P.lastHit > 5) me.hp = Math.min(st.mhp, me.hp + st.mhp * .012 * dt);
@@ -173,7 +168,7 @@ function updPlayer(dt) {
   const was = P.mv; P.mv = il > .1; if (was && !P.mv && P.z === 0) P.stopAt = T;
   if (P.mv && !MOUSE.used) P.aim = Math.atan2(iy, ix);
   const slow = (P.fireCh >= 0 || P.bowCh >= 0 ? .55 : 1) * (P.atkT > 0 ? .45 : 1) * (P.breath > 0 ? .5 : 1) * (P.chgOn ? .5 : 1);
-  const sp = 175 * st.spd * slow, k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * dt);
+  const sp = 175 * st.spd * slow * (P.mud || 1), k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * (P.ice ? .12 : 1) * dt); // mud: icy water slows, ice: slippery floor (set by bosses each frame)
   if (P.dash > 0) { const u = 1 - P.dash / .15; const s = 900 * (1 - u * u * .7); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; if (Math.random() < .9) GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, f: P.lastF, t: .22 }) }
   else if (P.hop) { P.vx *= .98; P.vy = Math.max(P.vy, 160) }
   else { P.vx = lerp(P.vx, ix * sp, k); P.vy = lerp(P.vy, iy * sp, k) }
@@ -325,7 +320,7 @@ function meleeHits(st, wp) {
 function reflectProj(p, perfect) {
   const tgt = p.from && !p.from.dead ? p.from : null, sp = Math.hypot(p.vx, p.vy) * 1.6 + 120;
   const a = tgt ? Math.atan2(tgt.y - (tgt.h || 40) / 2 - p.y, tgt.x - p.x) : Math.atan2(-p.vy, -p.vx);
-  p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.mine = true; p.mult = (p.dmgMult || 1) * (perfect ? 4 : 2.5); p.life = 2.5; p.tint = "#ffe27a"; p.hits = new Set();
+  p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.mine = true; p.refl = 1; p.mult = (p.dmgMult || 1) * (perfect ? 4 : 2.5); p.life = 2.5; p.tint = "#ffe27a"; p.hits = new Set();
   const lv = doParry({ x: p.x, y: p.y + 28 }, perfect); if (lv) { p.mult *= 1 + .6 * lv; p.tint = "#ffffff" } // a charged parry sends it back harder
 }
 
@@ -378,7 +373,7 @@ function updProj(dt) {
         if (dist(p.x, p.y, e.x, e.y - (e.h || 40) / 2) < p.r + (e.r || 16)) {
           p.hits.add(e);
           if (p.boom) { P.casting = p.mag; explode(p.x, p.y, p.boom, p.mult, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0; gone = true; break }
-          dealDmg(e, p.mult, { mag: p.mag, kb: p.kind === "arrow" ? 40 : 30, ang: Math.atan2(p.vy, p.vx), stop: .03 });
+          dealDmg(e, p.mult, { refl: p.refl, mag: p.mag, kb: p.kind === "arrow" ? 40 : 30, ang: Math.atan2(p.vy, p.vx), stop: .03 });
           if (p.splash) { ring(p.x, p.y, 4, p.splash, p.col || "#c58bff", .25, 3); burst(p.x, p.y, 8, ["#e6ccff", "#c58bff"], 160, .3, 3) }
           if (p.pierce-- <= 0) { gone = true; break }
         }
@@ -519,12 +514,10 @@ function drawHaz() {
   }
 }
 
-/* ---------- Loot, items, levels ---------- */
-function dropLoot(x, y, gold, xp) {
+/* ---------- Loot, items ---------- */
+function dropLoot(x, y, gold) {
   const n = Math.min(12, Math.ceil(gold / 6));
   for (let i = 0; i < n; i++) LOOT.push({ x, y, z: 10, vx: rand(-120, 120), vy: rand(-90, 90), vz: rand(150, 260), kind: "coin", v: Math.ceil(gold / n), t: 0 });
-  const m = Math.min(10, Math.ceil(xp / 8));
-  for (let i = 0; i < m; i++) LOOT.push({ x, y, z: 10, vx: rand(-100, 100), vy: rand(-80, 80), vz: rand(120, 220), kind: "xp", v: Math.ceil(xp / m), t: 0 });
   if (Math.random() < .07) LOOT.push({ x, y, z: 10, vx: rand(-60, 60), vy: rand(-60, 60), vz: 200, kind: pick(["hp", "hp", "mp"]), v: 1, t: 0 });
 }
 function updLoot(dt) {
@@ -538,7 +531,6 @@ function updLoot(dt) {
     if (l.t > .45 && d < 18) {
       LOOT.splice(i, 1);
       if (l.kind === "coin") { me.gold += l.v; snd("coin", { vol: .5, rate: rand(.95, 1.15) }); part({ x: P.x, y: P.y - 40, vy: -60, life: .4, size: 4, col: "#ffd86b", add: 1 }) }
-      else if (l.kind === "xp") { gainXp(l.v); part({ x: P.x, y: P.y - 40, vy: -60, life: .4, size: 4, col: "#8affd0", add: 1 }) }
       else { me.items[l.kind]++; popText(P.x, P.y - 70, "+1 " + ITEMS[l.kind].n, "#ffffff"); snd("chest", { vol: .6 }) }
     }
   }
@@ -547,18 +539,7 @@ function drawLoot() {
   for (const l of LOOT) {
     shadow(l.x, l.y, 5, .2); const y = Math.round(l.y - l.z - 6 + Math.sin(l.t * 6) * 1.5);
     if (l.kind === "coin") { const w = Math.abs(Math.cos(l.t * 6)) * 6 + 2; cx.fillStyle = "#a8701a"; cx.fillRect(Math.round(l.x - w / 2), y - 6, w, 12); cx.fillStyle = "#ffd86b"; cx.fillRect(Math.round(l.x - w / 2 + 1), y - 5, Math.max(1, w - 2), 10) }
-    else if (l.kind === "xp") { cx.globalCompositeOperation = "lighter"; cx.fillStyle = "#5affc8"; cx.fillRect(Math.round(l.x) - 3, y - 3, 6, 6); cx.fillStyle = "rgba(90,255,200,.35)"; cx.fillRect(Math.round(l.x) - 6, y - 6, 12, 12); cx.globalCompositeOperation = "source-over" }
     else drawItemIcon(l.kind, l.x - 12, y - 18, 24);
-  }
-}
-function gainXp(v) {
-  me.xp += v; let up = false;
-  while (me.xp >= xpNeed(me.lvl)) { me.xp -= xpNeed(me.lvl); me.lvl++; me.sp += 3; up = true }
-  if (up) {
-    const st = stats(); me.hp = st.mhp; me.mp = st.mmp; heroPose("levelup", .8); snd("level-up"); flash(.3, "#fff2a8"); slowmo(.4, .5);
-    popText(P.x, P.y - 90, "LEVEL " + me.lvl + "!", "#ffe27a", true); ring(P.x, P.y, 10, 140, "#ffe27a", .7, 6);
-    for (let i = 0; i < 50; i++) part({ x: P.x + rand(-24, 24), y: P.y + rand(-4, 4), vy: -rand(120, 320), vx: rand(-20, 20), life: rand(.6, 1.2), size: pick([4, 6]), col: pick(["#ffe27a", "#ffffff", "#8affd0"]), add: 1, front: true });
-    glow(P.x, P.y - 40, 160, "rgba(255,240,170,.9)", .6); if (window.UI) { UI.banner("Level " + me.lvl, "#ffe27a", "+3 stat points · spend them in the menu (Tab)"); UI.save() }
   }
 }
 const ITEMS = { hp: { n: "Health Potion", d: "Restores 50% HP", c: "#e0566b" }, mp: { n: "Mana Potion", d: "Restores 60% MP", c: "#5a8ae0" }, elixir: { n: "Elixir", d: "Restores all HP and MP, and fills 50% Ultimate", c: "#ffd45c" } };
