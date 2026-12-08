@@ -1,0 +1,15 @@
+# The shared-world server (one Durable Object). Deploy with: npx wrangler deploy (from this folder).
+# The Pages project then binds it as WORLD: Settings > Bindings > Durable Object > namespace "World" of Worker "er-world".
+name = "er-world"
+main = "index.js"
+compatibility_date = "2025-06-01"
+workers_dev = false   # no public address: only the game site reaches it, through the binding
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "WORLD"
+class_name = "World"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["World"]   # SQLite-backed, which the Workers free plan allows
