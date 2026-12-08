@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Clean the eight generated boss sheets and pack one atlas per boss.
+"""Clean the generated boss sheets and pack one atlas per boss.
 
 Usage: python3 tools/bosses/build.py [source-dir] [--review out-dir]
 
 Reads tools/bosses/sheets.json (which PNG is which boss and sheet), never changes the
 originals, and writes assets/sprites/bosses/<boss>.png + .json and tools/bosses/REPORT.md.
+A boss is either the old three-sheet entry (body/attacks/effects + atk/fx) or a "sheets" list
+of any length, each sheet with its own rows [seq, row, col0, count, kind]; see README.md.
 Each sheet is 1536x1024: 6 columns x 4 rows of 256 px cells on a #FF00FF background.
 
 Steps per sheet:
@@ -21,9 +23,10 @@ Steps per sheet:
     their shape, only the whole frame moves). Loops that should stand still (dormant, idle,
     move, stagger, remains) also get their foot centre steadied. Attack frames keep their
     position in the cell, so lunges survive. Each sheet is shifted as a whole so its
-    median foot centre matches the body sheet. Sheet scale differences are measured and
-    written as a per-sheet draw scale, never resampled.
- 5. Trim, pack into one atlas (256-colour PNG). JSON per frame: [x, y, w, h, ox, oy, fx, fy]:
+    median foot centre matches the body sheet. Minions (props, coffins, ghosts) keep their
+    place in the cell around their own resting baseline. Sheet scale differences are measured
+    and written as a draw scale (atkScale, or per sequence in "sc"), never resampled.
+ 5. Trim, pack into one atlas (256-colour PNG, or RGBA for "fullColour" bosses). JSON per frame: [x, y, w, h, ox, oy, fx, fy]:
     atlas rect, top-left offset from the anchor, and the front point (rightmost reach) from the anchor.
 """
 import json, os, sys
@@ -42,7 +45,7 @@ BODY = [  # name, row, first column, frame count (0-based)
     ("stagger", 2, 0, 2), ("phase", 2, 2, 2), ("cast", 2, 4, 2),
     ("death", 3, 0, 4), ("remains", 3, 4, 1),
 ]
-STEADY = {"dormant", "idle", "move", "stagger", "remains"}
+STEADY = {"dormant", "idle", "move", "stagger", "remains", "e-idle", "e-move"}
 
 
 def dilate(m, n=1):
@@ -134,9 +137,10 @@ def label(mask):
     return lab.reshape(h, w), np.array(sizes)
 
 
-def split_cells(alpha):
+def split_cells(alpha, cut=()):
     """Assign every blob to the cell holding most of it. Returns per-cell masks (full-sheet
-    size) and notes on spill-over."""
+    size) and notes on spill-over. Rows listed in cut (art meant to run edge to edge, like a
+    lightning chain) are split at the cell lines instead."""
     lab, sizes = label(alpha)
     cells = {}
     notes = []
@@ -154,6 +158,9 @@ def split_cells(alpha):
     owner = np.array([best[b][0] for b in range(len(sizes))])
     own = owner[lab.clip(0)]
     own[lab < 0] = -1
+    for r in cut:
+        sel = own // COLS == r
+        own[sel] = r * COLS + np.minimum(np.nonzero(sel)[1] // CELL, COLS - 1)
     for cell in range(ROWS * COLS):
         m = own == cell
         cells[cell] = m
@@ -200,17 +207,28 @@ def mass_y(m):
     return float(ys.mean())
 
 
-def frames_for(boss_cfg):
-    """Yields (sheet, seq name, row, col0, count, kind)."""
-    out = [("body", n, r, c, k, "body") for n, r, c, k in BODY]
-    for r, n in enumerate(boss_cfg["atk"]):
-        if n:
-            out.append(("attacks", "atk-" + n, r, 0, 6, "atk"))
-    for r, spec in enumerate(boss_cfg["fx"]):
+def sheets_for(cfg):
+    """Normalise a boss entry to a list of sheets: {key, file, src, body, specs}, where specs are
+    (seq name, row, col0, count, kind). Old entries (body/attacks/effects + atk/fx) give the same
+    three sheets and frame order as before."""
+    if "sheets" in cfg:
+        out = []
+        for i, sh in enumerate(cfg["sheets"]):
+            specs = [(n, r, c, k, kind) for n, r, c, k, kind in sh.get("rows", [])]
+            if sh.get("body"):
+                specs = [(n, r, c, k, "body") for n, r, c, k in BODY] + specs
+            out.append({"key": f"s{i}", "file": sh["file"], "src": sh.get("src", cfg.get("src")),
+                        "body": bool(sh.get("body")), "cut": sh.get("cut", []), "scale": sh.get("scale"), "specs": specs})
+        return out
+    atk = [("atk-" + n, r, 0, 6, "atk") for r, n in enumerate(cfg["atk"]) if n]
+    fx = []
+    for r, spec in enumerate(cfg["fx"]):
         for i in range(0, len(spec), 3):
             n, c0, k = spec[i:i + 3]
-            out.append(("effects", "fx-" + n, r, c0, k, "fx"))
-    return out
+            fx.append(("fx-" + n, r, c0, k, "fx"))
+    return [{"key": "body", "file": cfg["body"], "src": None, "body": True, "cut": [], "scale": None, "specs": [(n, r, c, k, "body") for n, r, c, k in BODY]},
+            {"key": "attacks", "file": cfg["attacks"], "src": None, "body": False, "cut": [], "scale": None, "specs": atk},
+            {"key": "effects", "file": cfg["effects"], "src": None, "body": False, "cut": [], "scale": None, "specs": fx}]
 
 
 def pack(rects, width=2048):
@@ -227,74 +245,114 @@ def pack(rects, width=2048):
 
 def build_boss(bid, cfg, src, review):
     report = [f"## {bid} ({cfg['name']})", ""]
+    shl = sheets_for(cfg)
+    old = "sheets" not in cfg
     sheets = {}
-    for sh in ("body", "attacks", "effects"):
-        path = os.path.join(src, cfg[sh])
+    for sh in shl:
+        path = os.path.join(os.path.expanduser(sh["src"] or src), sh["file"])
         im = Image.open(path)
         if im.size != (COLS * CELL, ROWS * CELL):
             raise SystemExit(f"{path}: expected 1536x1024, got {im.size}")
         a = np.asarray(im.convert("RGB")).astype(float)
         rgb, alpha, st = key_out(a)
-        cells, notes, _, _ = split_cells(alpha)
-        sheets[sh] = (rgb, cells)
-        report.append(f"- **{sh}** `{cfg[sh]}`: keyed {st['keyed']} px, unmixed edge {st['unmixed']} px, peeled fringe {st['peeled']} px, magenta-hued pixels left inside the art {st['magenta-left']}.")
+        # A frame line drawn round the whole sheet is not art. Where its sides were half keyed
+        # out already, one solid edge is enough to clear all four.
+        if max(e.mean() for e in (alpha[0], alpha[-1], alpha[:, 0], alpha[:, -1])) > 0.9:
+            alpha[0] = alpha[-1] = alpha[:, 0] = alpha[:, -1] = False
+            st["border"] = True
+        cells, notes, _, _ = split_cells(alpha, sh["cut"])
+        sheets[sh["key"]] = (rgb, cells)
+        name = sh["key"] if old else "sheet"
+        report.append(f"- **{name}** `{sh['file']}`: keyed {st['keyed']} px, unmixed edge {st['unmixed']} px, peeled fringe {st['peeled']} px, magenta-hued pixels left inside the art {st['magenta-left']}.")
+        if st.get("border"):
+            report.append("  - 1 px frame line round the sheet removed")
+        for r in sh["cut"]:
+            report.append(f"  - r{r+1} split at the cell lines (edge-to-edge art)")
         for n in notes:
             report.append(f"  - {n}")
     # Gather frames.
     F = []  # dicts
     issues = []
-    for sh, seq, r, c0, k, kind in frames_for(cfg):
-        rgb, cells = sheets[sh]
-        for i in range(k):
-            cell = r * COLS + c0 + i
-            m = cells[cell]
-            m, specks = tidy(m)
-            n = int(m.sum())
-            f = {"sheet": sh, "seq": seq, "i": i, "cell": cell, "kind": kind, "n": n, "m": m}
-            ys, xs = np.nonzero(m)
-            if n < (25 if kind == "fx" else 400):
-                f["empty"] = True
-                issues.append(f"{seq} frame {i} (r{r+1}c{c0+i+1}): empty or nearly empty ({n} px)")
-            else:
-                f["bbox"] = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
-                cx0, cy0 = (cell % COLS) * CELL, (cell // COLS) * CELL
-                bx0, by0, bx1, by1 = f["bbox"]
-                if bx0 <= 0 or by0 <= 0 or bx1 >= COLS * CELL or by1 >= ROWS * CELL:
-                    issues.append(f"{seq} frame {i}: touches the sheet edge (may be clipped)")
-                if kind != "fx":
-                    f["base"] = baseline(m)
-                    f["foot"] = foot_x(m, f["base"])
-                    f["massy"] = mass_y(m)
-                    f["h"] = f["base"] - by0 + 1
-            F.append(f)
-    # Per-sheet scale: body idle vs attack frames 0 and 5 (anticipation start and the end of
-    # recovery stand closest to idle). Compared by sqrt of solid area, which poses change less than height.
+    for sh in shl:
+        rgb, cells = sheets[sh["key"]]
+        for seq, r, c0, k, kind in sh["specs"]:
+            for i in range(k):
+                cell = r * COLS + c0 + i
+                m = cells[cell]
+                m, specks = tidy(m)
+                n = int(m.sum())
+                f = {"sheet": sh["key"], "seq": seq, "i": i, "k": k, "cell": cell, "kind": kind, "n": n, "m": m}
+                ys, xs = np.nonzero(m)
+                if n < (25 if kind == "fx" else 400):
+                    f["empty"] = True
+                    issues.append(f"{seq} frame {i} (r{r+1}c{c0+i+1}): empty or nearly empty ({n} px)")
+                else:
+                    f["bbox"] = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+                    bx0, by0, bx1, by1 = f["bbox"]
+                    if bx0 <= 0 or by0 <= 0 or bx1 >= COLS * CELL or by1 >= ROWS * CELL:
+                        issues.append(f"{seq} frame {i}: touches the sheet edge (may be clipped)")
+                    if kind != "fx":
+                        f["base"] = baseline(m)
+                        f["foot"] = foot_x(m, f["base"])
+                        f["massy"] = mass_y(m)
+                        f["h"] = f["base"] - by0 + 1
+                F.append(f)
+
     def med(vals):
         return float(np.median(vals)) if vals else None
+    # Per-sheet scale against the body idle, by sqrt of solid area (poses change it less than height).
+    # Attack rows are compared on their first and last frames (anticipation start and end of recovery
+    # stand closest to idle); a sheet with its own idle (enraged) is compared idle to idle.
+    # Effects and minions are never compared.
     idle_a = med([f["n"] for f in F if f["seq"] == "idle" and "bbox" in f])
-    atk_a = med([f["n"] for f in F if f["kind"] == "atk" and f["i"] in (0, 5) and "bbox" in f])
-    atk_scale = 1.0
-    if idle_a and atk_a:
-        ratio = (idle_a / atk_a) ** 0.5
-        report.append(f"- Size check: body idle vs attack rest frames, linear ratio {ratio:.2f}.")
+    atk_scale, sc = 1.0, {}
+    for sh in shl:
+        if sh["body"]:
+            continue
+        fs = [f for f in F if f["sheet"] == sh["key"] and "bbox" in f]
+        own = [f["n"] for f in fs if f["kind"] == "body" and f["seq"].endswith("idle")]
+        rest = own or [f["n"] for f in fs if f["kind"] == "atk" and f["i"] in (0, f["k"] - 1)]
+        if not (idle_a and rest):
+            continue
+        ratio = (idle_a / med(rest)) ** 0.5
+        if old:
+            report.append(f"- Size check: body idle vs attack rest frames, linear ratio {ratio:.2f}.")
+        else:
+            report.append(f"- Size check `{sh['file']}`: body idle vs {'its idle' if own else 'attack rest frames'}, linear ratio {ratio:.2f}.")
+        if sh["scale"] is not None:  # measured by hand where extra art (a prop, a base) fools the area test
+            ratio = sh["scale"]
+            report.append(f"  - Overridden in sheets.json: {ratio}.")
         if abs(ratio - 1) > 0.08:
-            atk_scale = round(ratio, 3)
-            report.append(f"  - Attack sheet drawn {atk_scale}x in game to match the body sheet (no resampling).")
+            if old:
+                atk_scale = round(ratio, 3)
+                report.append(f"  - Attack sheet drawn {atk_scale}x in game to match the body sheet (no resampling).")
+            else:
+                for seq, *_ in sh["specs"]:
+                    sc[seq] = round(ratio, 3)
+                report.append(f"  - Drawn {round(ratio, 3)}x in game (`sc` in the JSON, no resampling).")
     # Anchors.
     mode = cfg.get("anchor", "base")
     cellx = lambda f: (f["cell"] % COLS) * CELL
     celly = lambda f: (f["cell"] // COLS) * CELL
     body = [f for f in F if f["kind"] == "body" and "bbox" in f]
-    atk = [f for f in F if f["kind"] == "atk" and "bbox" in f]
     AY = 240  # anchor row inside a 256 cell
     ref_foot = med([f["foot"] - cellx(f) for f in body if f["seq"] in ("idle", "move")]) or 128
     ref_mass = med([f["massy"] - celly(f) for f in body if f["seq"] in ("idle", "move")]) or 128
-    atk_foot = med([f["foot"] - cellx(f) for f in atk]) if atk else ref_foot
-    atk_mass = med([f["massy"] - celly(f) for f in atk]) if atk else ref_mass
-    seq_foot = {}
-    for f in body:
-        if f["seq"] in STEADY:
+    # Each attack sheet is shifted as a whole so its median foot sits where the body's does.
+    atk_foot, atk_mass = {}, {}
+    for sh in shl:
+        atk = [f for f in F if f["kind"] == "atk" and f["sheet"] == sh["key"] and "bbox" in f]
+        atk_foot[sh["key"]] = med([f["foot"] - cellx(f) for f in atk]) if atk else ref_foot
+        atk_mass[sh["key"]] = med([f["massy"] - celly(f) for f in atk]) if atk else ref_mass
+    # Steady loops and minions: one foot x per sequence (the frames keep their place in the cell).
+    # Minions also share one baseline per sequence, the median of its first and last (resting)
+    # frames, so a coffin thrown into the air stays up there.
+    seq_foot, seq_base = {}, {}
+    for f in F:
+        if "bbox" in f and (f["kind"] == "minion" or (f["kind"] == "body" and f["seq"] in STEADY)):
             seq_foot.setdefault(f["seq"], []).append(f["foot"] - cellx(f))
+            if f["kind"] == "minion" and f["i"] in (0, f["k"] - 1):
+                seq_base.setdefault(f["seq"], []).append(f["base"] - celly(f))
     drift = {}
     for f in F:
         if "bbox" not in f:
@@ -302,15 +360,19 @@ def build_boss(bid, cfg, src, review):
         if f["kind"] == "fx":
             f["ax"], f["ay"] = cellx(f) + 128, celly(f) + 128
             continue
+        if f["kind"] == "minion":
+            f["ax"] = cellx(f) + med(seq_foot[f["seq"]])
+            f["ay"] = celly(f) + (med(seq_base.get(f["seq"])) or f["base"] - celly(f))
+            continue
         if f["kind"] == "body" and f["seq"] in STEADY:
             ax = cellx(f) + med(seq_foot[f["seq"]])
         elif f["kind"] == "body":
             ax = cellx(f) + ref_foot
         else:
-            ax = cellx(f) + atk_foot + 0  # attack sheet shifted as a whole
+            ax = cellx(f) + atk_foot[f["sheet"]]  # attack sheet shifted as a whole
         if mode == "mass" and f["seq"] not in ("death", "remains"):
             # Hovering boss: steady the body's centre of mass; the anchor is the shadow point below it.
-            m0 = ref_mass if f["kind"] == "body" else atk_mass
+            m0 = ref_mass if f["kind"] == "body" else atk_mass[f["sheet"]]
             ay = f["massy"] + (AY - m0)
         else:
             ay = f["base"]
@@ -357,7 +419,11 @@ def build_boss(bid, cfg, src, review):
     atlas = atlas[:, :used_w]
     os.makedirs(OUT, exist_ok=True)
     # 256-colour palette, no dithering: about a quarter of the size, edges and alpha unchanged.
-    Image.fromarray(atlas).quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(os.path.join(OUT, cfg["name"] + ".png"), optimize=True)
+    # "fullColour" bosses (photographic art) keep every colour as RGBA.
+    im = Image.fromarray(atlas)
+    if not cfg.get("fullColour"):
+        im = im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    im.save(os.path.join(OUT, cfg["name"] + ".png"), optimize=True)
     seqs = {}
     for f in F:
         g = f.get("use", f) if "bbox" not in f else f
@@ -365,6 +431,8 @@ def build_boss(bid, cfg, src, review):
             continue
         seqs.setdefault(f["seq"], []).append(g["rect"] + g["off"] + g["front"])
     js = {"file": f"assets/sprites/bosses/{cfg['name']}.png", "atkScale": atk_scale, "seq": seqs}
+    if not old:
+        js = {"file": js["file"], "atkScale": atk_scale, "sc": sc, "seq": seqs}
     with open(os.path.join(OUT, cfg["name"] + ".json"), "w") as fh:
         json.dump(js, fh, separators=(",", ":"))
     report.append(f"- Atlas {used_w}x{H}, {len(real)} frames.")
