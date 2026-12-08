@@ -29,15 +29,9 @@ h3{margin:0 0 8px}
 .btn small{display:block;font-size:12px;font-weight:500;opacity:.85}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #loading{font-size:14px;color:#d8c8f0;min-height:1.4em}
-#story{max-width:600px;min-height:5em;font-size:22px}
-.cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;width:100%;max-width:860px}
-.card{font:inherit;color:var(--cream);background:var(--panel);border:3px solid #0f0a1e;border-radius:10px;padding:6px;cursor:pointer;font-size:14px;box-shadow:0 3px 0 #0f0a1e}
-.card[aria-pressed="true"]{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac),0 0 18px var(--ac)}
-.card canvas{display:block;margin:0 auto;width:72px;height:84px;image-rendering:pixelated}
-.card b{display:block;font-size:15px}.card small{opacity:.75}
 #acct,#reg{min-width:280px}#acct .fld,#reg .fld{width:100%}#acct p,#reg p{margin:0;min-height:1.4em;font-size:14px}#reg h3{color:var(--gold)}
-.fld,#nm{font:inherit;font-size:20px;text-align:center;color:var(--cream);background:#1a1230;border:3px solid #4a3a6a;border-radius:10px;padding:8px;width:240px;user-select:text;-webkit-user-select:text}
-#info{max-width:620px;font-size:15px}.dim{opacity:.72}
+.fld{font:inherit;font-size:20px;text-align:center;color:var(--cream);background:#1a1230;border:3px solid #4a3a6a;border-radius:10px;padding:8px;width:240px;user-select:text;-webkit-user-select:text}
+.dim{opacity:.72}
 #toast{position:fixed;left:50%;top:22%;transform:translate(-50%,10px);max-width:min(680px,92vw);color:var(--cream);background:var(--panel);border:3px solid #0f0a1e;border-radius:10px;padding:8px 14px;font-size:16px;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0f0a1eb0;padding:12px}
@@ -87,23 +81,12 @@ input[type=range]{width:180px;accent-color:#c58bff}
   </form>
   <div class="menu" id="tmenu" hidden>
     <p id="who" class="tag"></p>
-    <button class="btn" id="bCont" data-sfx hidden>Continue</button>
-    <button class="btn" id="bNew" data-sfx>New Game</button>
+    <button class="btn" id="bGo" data-sfx>Play</button>
     <button class="btn ghost" id="bHow" data-sfx>Controls</button>
     <button class="btn ghost" id="bSet" data-sfx>Settings</button>
     <button class="btn ghost small" id="bOut" data-sfx>Log out</button>
   </div>
   <p id="loading"></p>
-</section>
-
-<section id="intro" class="scr" hidden><div class="box"><p id="story"></p></div><div><button class="btn" id="bNext" data-sfx>Continue</button> <button class="btn ghost" id="bSkip" data-sfx>Skip</button></div></section>
-
-<section id="create" class="scr" hidden>
-  <h3 style="font-size:28px;color:var(--cream)">Create your hero</h3>
-  <div class="box"><input id="nm" type="text" maxlength="14" placeholder="Hero name" aria-label="Hero name" autocomplete="off"></div>
-  <div class="cls" id="cls"></div>
-  <div class="box" id="info"></div>
-  <button class="btn" id="bPlay" data-sfx>Enter the realm</button>
 </section>
 
 <div id="hudDom" hidden></div>
