@@ -136,9 +136,9 @@ function bmark(b, x, y, r, life, done, col) { const h = { kind: "mark", x, y, r,
 function bpool(b, x, y, seq, r, life, dmg, o = {}) { const h = Object.assign({ kind: "pool", x, y, r, life, t: 0, tick: o.delay || 0, dmg, fill: "rgba(0,0,0,0)", cols: o.cols || ["#ffffff"], from: b, bfx: Object.assign({ id: b.id, seq }, o.fx) }, o); HAZ.push(h); return h }
 function bline(b, x, y, ang, seq, o = {}) { const h = Object.assign({ kind: "line", x, y, ang, d: 0, sp: 300, len: 110, life: 2.2, t: 0, dmg: b.atk * .8, cols: ["#f1d3a0", "#d9b07a"], fill: "rgba(0,0,0,0)", from: b, bfx: { id: b.id, seq, s: b.cfg.fxs || b.cfg.scale } }, o); HAZ.push(h); return h }
 // A minion that belongs to boss b (cleared with it). Returns the foe, or null when b already has max of that type.
-function bspawn(b, type, x, y, lvl, max, seq) {
+function bspawn(b, type, x, y, max, seq) {
   if (FOES.filter(e => e.minion === b && e.type === type && !e.dead).length >= max || !walkable(x, y)) return null;
-  const m = makeFoe(type, x, y, Math.max(1, lvl)); m.minion = b; FOES.push(m); if (seq) bfx(b, seq, x, y - 10, { ms: 90, ground: true }); burst(x, y - 10, 8, ["#ffffff", b.col2], 140, .35, 4); return m;
+  const m = makeFoe(type, x, y); m.minion = b; FOES.push(m); if (seq) bfx(b, seq, x, y - 10, { ms: 90, ground: true }); burst(x, y - 10, 8, ["#ffffff", b.col2], 140, .35, 4); return m;
 }
 const myFoes = (b, type) => FOES.filter(e => e.minion === b && e.type === type && !e.dead);
 // Jump in code: the sprite rises by z, the shadow and a red ring mark the landing spot.
@@ -359,7 +359,7 @@ const BCFG = {
       // Frost runes: step on one and you freeze for 1 s.
       runes: { seq: "atk-runes", t: [.35, .4, .2, .2, .8], rng: [0, 800], cd: 6, w: 2, can: b => b.runes.length < 6, strike: b => { snd("ice-shatter", { rate: .6 }); for (let i = 0; i < nPh(b, [3, 4, 5]); i++) { const q = i ? ahead(.8, rand(0, 1), 140) : ahead(.8, .8, 20); if (walkable(q.x, q.y)) b.runes.push({ x: q.x, y: q.y, t: 0 }) } } },
       // Mirror decoys (phase 2): two fakes that blink and fake their tells. The real Wraith has a shadow.
-      decoy: { seq: "atk-decoy", ph: 2, rng: [0, 900], cd: 12, w: 2, can: b => myFoes(b, "decoy").length === 0, stages: () => castSt(.6, .3, .6), strike: b => { snd("boss-teleport"); for (let i = 0; i < 2; i++) { const q = spotNear(P.x, P.y, 180, 260); if (q) { const e = bspawn(b, "decoy", q.x, q.y, b.lvl, 2); if (e) Object.assign(e, { life: 9, tpT: rand(.4, 1), fakeT: 0, swing: 0, face: P.x < q.x ? -1 : 1 }) } } } },
+      decoy: { seq: "atk-decoy", ph: 2, rng: [0, 900], cd: 12, w: 2, can: b => myFoes(b, "decoy").length === 0, stages: () => castSt(.6, .3, .6), strike: b => { snd("boss-teleport"); for (let i = 0; i < 2; i++) { const q = spotNear(P.x, P.y, 180, 260); if (q) { const e = bspawn(b, "decoy", q.x, q.y, 2); if (e) Object.assign(e, { life: 9, tpT: rand(.4, 1), fakeT: 0, swing: 0, face: P.x < q.x ? -1 : 1 }) } } } },
       // Blizzard (phase 3): the view closes in to a few tiles while ice spikes rise.
       blizzard: { seq: "atk-blizzard", ph: 3, rng: [0, 900], cd: 12, w: 1.5, stages: () => castSt(.7, .4, .8), strike: b => { snd("boss-roar", { rate: 1.6, vol: .5 }); b.blizT = 7; for (let i = 0; i < 8; i++) bq(b, .5 + i * .45, () => { const q = i % 2 ? { x: P.x + rand(-170, 170), y: P.y + rand(-120, 120) } : ahead(.75, .8, 30); spikeAt(b, q.x, q.y, .75) }) } }
     }
@@ -477,10 +477,10 @@ function clodHop(b, x, y, n) {
 }
 
 /* ---------- Mushroom King ---------- */
-EDEF.shroomling = { n: "Shroomling", hp: 18, atk: 6, sp: 110, r: 11, h: 26, xp: 2, gold: 1, ai: "melee", col: "#d85a6a", col2: "#f2e6d0", parry: true };
+EDEF.shroomling = { n: "Shroomling", hp: 18, atk: 6, sp: 110, r: 11, h: 26, gold: 1, ai: "melee", col: "#d85a6a", col2: "#f2e6d0", parry: true };
 function shroomStream(b, dt) {
   if (b.mode === "phase") return;
-  if ((b.spawnT = (b.spawnT ?? 1.5) - dt) <= 0) { b.spawnT = nPh(b, [3, 2, 1.5]); const q = spotNear(b.x, b.y, 70, 120); if (q) { const e = bspawn(b, "shroomling", q.x, q.y, b.lvl - 5, 6, "fx-sprout"); if (e) { e.cd = .8; e.onDie = x => { if (!x.quiet && b.phase > 1 && b.state === "fight") bpool(b, x.x, x.y, "fx-spore-cloud", 40, 2.5, b.atk * .25, { delay: .3, fx: { ms: 140, hold: [2, 3], end: 1, k: .9 } }) } } } }
+  if ((b.spawnT = (b.spawnT ?? 1.5) - dt) <= 0) { b.spawnT = nPh(b, [3, 2, 1.5]); const q = spotNear(b.x, b.y, 70, 120); if (q) { const e = bspawn(b, "shroomling", q.x, q.y, 6, "fx-sprout"); if (e) { e.cd = .8; e.onDie = x => { if (!x.quiet && b.phase > 1 && b.state === "fight") bpool(b, x.x, x.y, "fx-spore-cloud", 40, 2.5, b.atk * .25, { delay: .3, fx: { ms: 140, hold: [2, 3], end: 1, k: .9 } }) } } } }
   for (const e of myFoes(b, "shroomling")) if (e.rally) { const r = e.rally; r.t += dt; const k = Math.min(1, r.t / .7); e.x = lerp(r.sx, r.tx, k); e.y = lerp(r.sy, r.ty, k); e.z = Math.sin(Math.PI * k) * 70; e.vz = 0; if (k >= 1) { e.z = 0; e.rally = null; areaHit(b, r.tx, r.ty, 32, .5); burst(r.tx, r.ty, 6, ["#d85a6a", "#ffffff"], 120, .3, 4) } }
 }
 const nearShroom = (b, r) => myFoes(b, "shroomling").filter(e => dist(e.x, e.y, b.x, b.y) < r).sort((p, q) => dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y))[0];
@@ -494,7 +494,7 @@ function capSpin(b, a, dt) {
 function rallyShrooms(b) { snd("boss-roar", { rate: 1.8, vol: .5 }); for (const e of myFoes(b, "shroomling")) { const q = ahead(.6, rand(.5, 1), 40); bmark(b, q.x, q.y, 32, .7, null, "rgba(255,120,150,.45)"); e.rally = { sx: e.x, sy: e.y, tx: q.x, ty: q.y, t: 0 }; e.stagger = .9 } }
 
 /* ---------- Scarab Queen and King ---------- */
-EDEF.egg = { n: "Egg", hp: 1, atk: 0, sp: 0, r: 13, h: 24, xp: 0, gold: 0, ai: "egg", col: "#f2e6c8", col2: "#d8b878", parry: false, think: () => { }, draw: drawEgg };
+EDEF.egg = { n: "Egg", hp: 1, atk: 0, sp: 0, r: 13, h: 24, gold: 0, ai: "egg", col: "#f2e6c8", col2: "#d8b878", parry: false, think: () => { }, draw: drawEgg };
 function layEgg(b, x, y, fuse) {
   const e = bspawn(b, "egg", x, y, 1, 8); if (!e) return; e.fuse = fuse;
   e.onDie = x => { if (x.quiet) return; const q = [b, b.partner].find(t => t && t.state === "fight" && !t.dead) || b; const g = Math.atan2(q.y - q.h / 2 - x.y, q.x - x.x); // hit back: it flies at the Queen (or the King)
@@ -503,7 +503,7 @@ function layEgg(b, x, y, fuse) {
 function updEggs(b, dt) {
   for (const e of FOES) { if (e.type !== "egg" || e.dead || e.minion !== b) continue;
     if ((e.fuse -= dt) > 0) continue; e.dead = true; e.deadT = 0; e.quiet = 1;
-    if (e.hatch || Math.random() < .5) { const s = bspawn(b, "scorpion", e.x, e.y, b.lvl - 4, 4); burst(e.x, e.y - 12, 14, ["#f2e6c8", "#d8b878", "#ffffff"], 200, .4, 5); if (s) s.cd = .6 }
+    if (e.hatch || Math.random() < .5) { const s = bspawn(b, "scorpion", e.x, e.y, 4); burst(e.x, e.y - 12, 14, ["#f2e6c8", "#d8b878", "#ffffff"], 200, .4, 5); if (s) s.cd = .6 }
     else { areaHit(b, e.x, e.y, 60, 1); explode(e.x, e.y, 60, 0, ["#ffd27a", "#f2e6c8", "#ffffff"], false); snd("fireball-explode", { rate: 1.3, vol: .6 }) } }
 }
 function drawEgg(e) {
@@ -585,7 +585,7 @@ function spikeAt(b, x, y, tell) { // ice spike: grows (c1-2) during the tell, ho
   bfx(b, "fx-spike", x, y - 26, { s: .5, life: tell + .5, frame: e => e.t < tell ? Math.min(1, Math.floor(e.t / tell * 2)) : e.t < tell + .25 ? 2 + Math.floor((e.t - tell) / .125) % 2 : 4 + Math.min(1, Math.floor((e.t - tell - .25) / .12)) });
   bmark(b, x, y, 32, tell, () => { snd("ice-shatter", { vol: .5 }); areaHit(b, x, y, 32, .9) }, "rgba(170,220,255,.55)");
 }
-EDEF.decoy = { n: "Frost Wraith", hp: 1, atk: 0, sp: 0, r: 30, h: 140, xp: 0, gold: 0, ai: "decoy", col: "#bcd8f0", col2: "#8fd0ff", parry: false, think: decoyThink, draw: drawDecoy };
+EDEF.decoy = { n: "Frost Wraith", hp: 1, atk: 0, sp: 0, r: 30, h: 140, gold: 0, ai: "decoy", col: "#bcd8f0", col2: "#8fd0ff", parry: false, think: decoyThink, draw: drawDecoy };
 function decoyThink(e, dt) { // blinks round the hero and fakes the slash tell; one hit pops it
   if ((e.life -= dt) <= 0) { e.dead = true; e.deadT = 0; e.quiet = 1; burst(e.x, e.y - 60, 14, ["#ffffff", "#bfe6ff"], 200, .4, 4); return }
   e.face = P.x < e.x ? -1 : 1; e.swing -= dt;
@@ -660,7 +660,7 @@ function resetBoss(b) {
   const c = b.cfg = BCFG[b.id];
   Object.assign(b, { x: b.hx, y: b.hy, hp: b.mhp, lastHp: b.mhp, poise: 0, state: me.bosses[b.id] ? "gone" : "sleep", t: 0, cd: 1.5, act: null, face: -1, flash: 0, tellFlash: 0, stagger: 0, inv: false, z: 0, vz: 0, dead: false, boss: true, phase: 1, anim: 0,
     r: c.r, h: c.h, hw: c.hw, hh: c.hh, hide: false, step: 0, mode: "idle", modeT: 0, q: [], cds: {}, clock: 0, hist: [], nextK: null, jump: null, mound: null, moving: false, rot: 0,
-    props: null, mines: [], runes: [], holes: null, wall: null, pit: null, royal: null, tp: null, blinkT: 1.4, blizT: 0, crackT: 0, stuckT: 0, clangT: 0, spawnT: 1.5, grief: false });
+    props: null, mines: [], runes: [], holes: null, wall: null, pit: null, royal: null, tp: null, blinkT: 1.4, blizT: 0, crackT: 0, stuckT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false });
   if (!walkable(b.x, b.y)) { const q = spotNear(b.x, b.y, 10, 120); if (q) { b.x = b.hx = q.x; b.y = b.hy = q.y } }
 }
 BOSSES.forEach(b => {
@@ -689,8 +689,9 @@ function bossDie(b) {
   FOES.forEach(e => { if (!e.dead) { e.quiet = 1; killFoe(e) } });
 }
 // Speed of everything a boss does: its base pace, +15 % per phase.
-const bPace = b => (b.cfg.pace || 1) * (1 + .15 * (b.phase - 1));
-const idleT = b => nPh(b, b.cfg.idle) * rand(.85, 1.15);
+const bPace = b => (b.cfg.pace || 1) * (1 + .15 * (b.phase - 1)) * (b.enraged ? 1.35 : 1);
+// Enraged (last third of HP): almost no idle, so the punish windows are only the recoveries.
+const idleT = b => b.enraged ? rand(.1, .25) : nPh(b, b.cfg.idle) * rand(.85, 1.15);
 function startAct(b, k) {
   const d = b.cfg.atk[k], spd = bPace(b), a = { k, def: d, seq: d.seq || "atk-" + k, si: 0, st: 0, spd, rspd: 1 + (spd - 1) * .4, n: 0, hit: 0 }; // recoveries shrink less than tells: punish windows stay
   a.stages = d.stages ? d.stages(b, a) : std(...d.t);
@@ -706,7 +707,7 @@ function endAct(b, cancelled) {
   const a = b.act; if (!a) return; b.act = null; b.hide = false; b.inv = false; b.mode = "idle"; b.modeT = 0; b.jump = null; b.z = 0; b.rot = 0;
   if (b.mound) { b.mound.life = 0; b.mound = null }
   if (P.pinS && P.pinS.b === b && !P.pinS.frost) freeHero();
-  b.cds[a.k] = b.clock + (a.def.cd ?? 2) / a.spd;
+  b.cds[a.k] = b.clock + (a.def.cd ?? 2) / a.spd * (b.enraged ? .5 : 1);
   const nx = !cancelled && a.def.next && a.def.next(b, a);
   if (nx && b.cfg.atk[nx]) { b.nextK = nx; b.cd = rand(.05, .15); return } // combo: the next move follows with no idle
   b.cd = idleT(b);
@@ -729,12 +730,14 @@ function runAct(b, a, dt) {
     enterStage(b, a);
   }
 }
+// Phase change, or (same n) the enrage at a third of HP. Both open with a 1.5 s invulnerable roar.
 function enterPhase(b, n) {
+  const up = n > b.phase, enr = !b.enraged && b.hp < b.mhp / 3; if (enr) b.enraged = true;
   if (b.act) endAct(b, true); b.phase = n; b.mode = "phase"; b.modeT = 0; b.inv = true; b.cd = .6; b.nextK = null;
   hitstop(.25); snd("boss-roar", { rate: (b.roar || .8) * 1.1, vol: 1.3 }); shake(.8); flash(.35, b.col); slowmo(.6, .35); FX.zoom = .1;
   ring(b.x, b.y - b.h * .4, 20, 260, "#ffffff", .6, 7); bq(b, .15, () => ring(b.x, b.y - b.h * .4, 20, 350, "#ff7a5a", .6, 7));
-  burst(b.x, b.y - b.h * .5, 30, [b.col, "#ff7a5a", "#ffffff"], 380, .7, 6); popText(b.x, b.y - b.h - 30, (b.cfg.phaseTxt || {})[n] || (n === 2 ? "ENRAGED!" : "FURY!"), "#ff7a5a", true);
-  if (b.cfg.onPhase) b.cfg.onPhase(b, n);
+  burst(b.x, b.y - b.h * .5, 30, [b.col, "#ff7a5a", "#ffffff"], 380, .7, 6); popText(b.x, b.y - b.h - 30, (up && (b.cfg.phaseTxt || {})[n]) || (enr ? "ENRAGED!" : "FURY!"), enr ? "#ff3a3a" : "#ff7a5a", true);
+  if (up && b.cfg.onPhase) b.cfg.onPhase(b, n);
 }
 function leash(b) { for (const x of b.partner ? [b, b.partner] : [b]) { clearBossStuff(x); resetBoss(x) } if (activeBoss === b || activeBoss === b.partner) { activeBoss = null; if (window.UI) UI.music() } }
 function updBosses(dt) {
@@ -748,7 +751,7 @@ function updBosses(dt) {
       b.t -= dt; const k = 2.4 - b.t;
       if (k < .35 && Math.floor(k * 10) % 2 === 0) b.flash = .05; // three white flashes
       if (k > .3 && Math.random() < .3) explode(b.x + rand(-b.r, b.r), b.y - rand(0, b.h), rand(24, 50), 0, [b.col, b.col2, "#ffffff"], false);
-      if (b.t <= 0) { b.state = "gone"; burst(b.x, b.y - b.h / 2, 40, [b.col, b.col2, "#ffffff"], 420, 1, 6); shake(.6); dropLoot(b.x, b.y, b.gold, b.xp); if (activeBoss === b) activeBoss = null;
+      if (b.t <= 0) { b.state = "gone"; burst(b.x, b.y - b.h / 2, 40, [b.col, b.col2, "#ffffff"], 420, 1, 6); shake(.6); dropLoot(b.x, b.y, b.gold); if (activeBoss === b) activeBoss = null;
         if (!mateAlive(b)) { me.items.elixir++;
           const left = BOSSES.filter(x => !me.bosses[x.id] && !x.sidekick).length, n = b.partner ? "Scarab Queen and King" : b.n; me.title = left ? n.split(" ").pop() + " Slayer" : "Realm Savior";
           if (window.UI) { UI.banner("VICTORY", "#ffe27a", n + " defeated! +1 Elixir"); UI.music("victory"); setTimeout(() => UI.music(), 7000); UI.save(); if (!left) setTimeout(() => UI.banner("The Realm is Saved!", "#ffe27a", "All eight guardians have fallen"), 3500) } } }
@@ -766,6 +769,8 @@ function updBosses(dt) {
     if (c.always) c.always(b, dt, dp);
     const want = 1 + c.phases.filter(v => b.hp < b.mhp * v).length;
     if (want > b.phase) { enterPhase(b, want); continue }
+    if (!b.enraged && b.hp < b.mhp / 3) { enterPhase(b, b.phase); continue }
+    if (b.enraged && Math.random() < dt * 14) part({ x: b.x + rand(-b.r, b.r), y: b.y - rand(10, b.h), vx: rand(-15, 15), vy: -rand(50, 110), life: .5, size: 4, col: pick(["#ff5a4a", "#ffb070"]), add: 1 });
     if (b.mode === "phase") { if (b.modeT > 1.5) { b.mode = "idle"; b.inv = false } continue } // 1.5 s invulnerable roar
     if (b.jump) updJump(b, dt);
     if (b.stagger > 0) { b.stagger -= dt; b.mode = "stagger"; if (b.act) endAct(b, true); continue }
@@ -822,7 +827,7 @@ function bossPose(b) {
   if (b.mode === "phase") return b.modeT < .5 ? ["phase", 0] : b.modeT < 1 ? ["phase", 1] : ["roar", 0];
   if (b.mode === "stagger" || b.stagger > 0) return ["stagger", Math.floor(b.anim / .22) % 2];
   if (b.act) return [b.act.seq, curFrame(b)];
-  const enr = b.hp < b.mhp / 2 ? 1.2 : 1; // enraged bosses idle faster
+  const enr = b.enraged ? 1.6 : 1; // enraged bosses idle faster
   return b.moving ? loop("move", enr) : loop("idle", enr);
 }
 function drawBoss(b) {
@@ -838,7 +843,7 @@ function drawBoss(b) {
   const sleeping = b.state === "sleep" || (b.state === "intro" && b.t < 1.1), white = b.flash > 0 || b.tellFlash > 0;
   const sq = b.state === "intro" && b.t < 1.1 ? Math.sin(T * 40) * .02 : 0;
   if (sleeping) { cx.save(); cx.filter = "brightness(.75) saturate(.8)" }
-  const cracked = b.crackT > 0, o = { sq, rot: b.rot, filter: c.filter, tint: white ? "#ffffff" : cracked ? "#ffb040" : b.state === "fight" && b.hp < b.mhp / 2 ? "#ff3a3a" : null, tintA: white ? .85 : cracked ? .3 + .15 * Math.sin(T * 12) : .18 + .08 * Math.sin(T * 6) };
+  const cracked = b.crackT > 0, o = { sq, rot: b.rot, filter: c.filter, tint: white ? "#ffffff" : cracked ? "#ffb040" : b.state === "fight" && b.enraged ? "#ff3a3a" : null, tintA: white ? .85 : cracked ? .3 + .15 * Math.sin(T * 12) : .24 + .12 * Math.sin(T * 10) };
   if (!drawBFrame(b.id, seq, i, b.x, y, s, b.face, o)) drawSpr(b.id, sleeping ? "idle" : "move", b.anim, b.x, y, b.face < 0, { white }); // atlas still loading: old placeholder sprite
   if (sleeping) cx.restore();
   if (b.state === "gone") return;
@@ -863,7 +868,7 @@ const BOSSDEV = { // also handy from the console
     for (const x of b.partner ? [b, b.partner] : [b]) { delete me.bosses[x.id]; clearBossStuff(x); resetBoss(x) } activeBoss = null; CINE = null; freeHero();
     for (let r = 300; r < 700; r += 40) for (let q = 0; q < 6.28; q += .5) { const x = b.hx + Math.cos(q) * r, y = b.hy + Math.sin(q) * r * .7; if (walkable(x, y)) { P.x = x; P.y = y; CAM.x = x; CAM.y = y; return b } } },
   atk(k, id) { const b = id ? BOSSES.find(x => x.id === id) : activeBoss; if (b && b.state === "fight" && b.cfg.atk[k]) { if (b.act) endAct(b, true); b.stagger = 0; b.mode = "idle"; startAct(b, k) } },
-  phase() { const b = activeBoss; if (b && b.state === "fight") { const t = b.cfg.phases[b.phase - 1]; if (t) b.hp = Math.min(b.hp, b.mhp * t - 1) } },
+  phase() { const b = activeBoss; if (b && b.state === "fight") { const t = b.cfg.phases[b.phase - 1] ?? (b.enraged ? 0 : 1 / 3); if (t) b.lastHp = b.hp = Math.min(b.hp, b.mhp * t - 1) } }, // next phase, then the enrage
   kill() { const b = activeBoss; if (b && b.state === "fight") { b.hp = 1; b.inv = false; b.lastHp = 1; if (b.immune({ peek: 1 })) { b.hp = 0; killFoe(b) } else dealDmg(b, 99, { stop: 0 }) } }
 };
 if (DEV) {

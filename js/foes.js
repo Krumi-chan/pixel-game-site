@@ -16,21 +16,20 @@ const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 /* ---------- Enemies ---------- */
 const EDEF = {
-  slime: { n: "Slime", hp: 40, atk: 10, sp: 70, r: 17, h: 30, xp: 8, gold: 4, ai: "hop", col: "#86d49a", col2: "#4e9a6a" },
-  sproutling: { n: "Sproutling", hp: 34, atk: 9, sp: 62, r: 14, h: 38, xp: 9, gold: 5, ai: "shoot", proj: "seed", col: "#d77a96", col2: "#f2e6d0" },
-  frostwolf: { n: "Frost Wolf", hp: 52, atk: 13, sp: 125, r: 19, h: 36, xp: 11, gold: 6, ai: "lunge", col: "#d8e8f4", col2: "#7c94b8" },
-  icesprite: { n: "Ice Sprite", hp: 36, atk: 11, sp: 70, r: 14, h: 50, xp: 10, gold: 6, ai: "shoot", proj: "ice", float: 1, col: "#bfe6ff", col2: "#6aa8e0" },
-  skeleton: { n: "Skeleton", hp: 46, atk: 12, sp: 74, r: 15, h: 54, xp: 10, gold: 6, ai: "melee", col: "#efe6d6", col2: "#8a7a8c" },
-  emberimp: { n: "Ember Imp", hp: 32, atk: 11, sp: 85, r: 13, h: 40, xp: 9, gold: 5, ai: "lob", float: 1, col: "#ff8a5a", col2: "#a83a4a" },
-  scorpion: { n: "Scorpion", hp: 56, atk: 13, sp: 88, r: 19, h: 30, xp: 12, gold: 7, ai: "charge", col: "#e0a060", col2: "#8a4a3a" },
-  cactling: { n: "Cactling", hp: 62, atk: 11, sp: 46, r: 16, h: 42, xp: 11, gold: 6, ai: "spike", col: "#7ab87a", col2: "#f0c8d8" }
+  slime: { n: "Slime", hp: 40, atk: 10, sp: 70, r: 17, h: 30, gold: 4, ai: "hop", col: "#86d49a", col2: "#4e9a6a" },
+  sproutling: { n: "Sproutling", hp: 34, atk: 9, sp: 62, r: 14, h: 38, gold: 5, ai: "shoot", proj: "seed", col: "#d77a96", col2: "#f2e6d0" },
+  frostwolf: { n: "Frost Wolf", hp: 52, atk: 13, sp: 125, r: 19, h: 36, gold: 6, ai: "lunge", col: "#d8e8f4", col2: "#7c94b8" },
+  icesprite: { n: "Ice Sprite", hp: 36, atk: 11, sp: 70, r: 14, h: 50, gold: 6, ai: "shoot", proj: "ice", float: 1, col: "#bfe6ff", col2: "#6aa8e0" },
+  skeleton: { n: "Skeleton", hp: 46, atk: 12, sp: 74, r: 15, h: 54, gold: 6, ai: "melee", col: "#efe6d6", col2: "#8a7a8c" },
+  emberimp: { n: "Ember Imp", hp: 32, atk: 11, sp: 85, r: 13, h: 40, gold: 5, ai: "lob", float: 1, col: "#ff8a5a", col2: "#a83a4a" },
+  scorpion: { n: "Scorpion", hp: 56, atk: 13, sp: 88, r: 19, h: 30, gold: 7, ai: "charge", col: "#e0a060", col2: "#8a4a3a" },
+  cactling: { n: "Cactling", hp: 62, atk: 11, sp: 46, r: 16, h: 42, gold: 6, ai: "spike", col: "#7ab87a", col2: "#f0c8d8" }
 };
 const POOL = { v: ["skeleton", "emberimp", "skeleton"], g: ["slime", "sproutling", "slime"], s: ["frostwolf", "icesprite"], d: ["scorpion", "cactling"] };
-const LVR = { v: [1, 5], g: [5, 10], d: [10, 15], s: [15, 20] };
 let FOES = [];
-function makeFoe(type, x, y, lvl) {
-  const d = EDEF[type], m = 1 + .45 * (lvl - 1);
-  const e = { type, d, lvl, x, y, hp: Math.round(d.hp * m), mhp: Math.round(d.hp * m), atk: d.atk * (1 + .3 * (lvl - 1)), r: d.r, h: d.h, hw: d.r * .6, hh: 8, st: "idle", t: rand(0, 2), cd: rand(1, 2.5), face: 1, flash: 0, kx: 0, ky: 0, frozen: 0, burn: 0, stagger: 0, z: 0, vz: 0, dead: false, anim: 0, wa: rand(0, 6.28), xp: Math.round(d.xp * (1 + .35 * (lvl - 1))), gold: Math.round(d.gold * (1 + .25 * (lvl - 1))) };
+function makeFoe(type, x, y) {
+  const d = EDEF[type];
+  const e = { type, d, x, y, hp: d.hp, mhp: d.hp, atk: d.atk, r: d.r, h: d.h, hw: d.r * .6, hh: 8, st: "idle", t: rand(0, 2), cd: rand(1, 2.5), face: 1, flash: 0, kx: 0, ky: 0, frozen: 0, burn: 0, stagger: 0, z: 0, vz: 0, dead: false, anim: 0, wa: rand(0, 6.28), gold: d.gold };
   e.onParry = perfect => foeParried(e, perfect); return e;
 }
 function spawner(dt) {
@@ -43,9 +42,9 @@ function spawner(dt) {
     const [tx, ty] = pick(SPOTS[r]), x = tx * 32 + 16, y = ty * 32 + 24, d = dist(x, y, P.x, P.y);
     if (d < 520 || d > 1000) continue;
     if (BOSSES.some(b => dist(x, y, b.hx, b.hy) < 520)) continue;
-    const [a, b] = LVR[r], lvl = clamp(a + Math.floor(Math.random() * (b - a + 1)), 1, 30), type = pick(POOL[r]);
+    const type = pick(POOL[r]);
     const n = type === "slime" || type === "skeleton" ? (Math.random() < .5 ? 2 : 1) : 1;
-    for (let i = 0; i < n; i++) FOES.push(makeFoe(type, x + i * 30, y + i * 10, lvl));
+    for (let i = 0; i < n; i++) FOES.push(makeFoe(type, x + i * 30, y + i * 10));
     break;
   }
 }
@@ -57,7 +56,7 @@ function killFoe(e) {
   if (me.ci === 4) { const h = Math.round(stats().mhp * .06); me.hp = Math.min(stats().mhp, me.hp + h); popText(P.x, P.y - 80, "+" + h, "#7dffb0") } // Berserker: Bloodlust
   const q = me.quest; if (q && e.type === q.type && q.got < q.need && ++q.got >= q.need) finishQuest();
   e.kx *= 1.6; e.ky *= 1.6; ring(e.x, e.y, 4, 46, "#ffffff", .3, 4); // flies off in the hit direction, then bursts into puffs (updFoes)
-  dropLoot(e.x, e.y, e.gold, e.xp); snd("enemy-die"); shake(.1);
+  dropLoot(e.x, e.y, e.gold); snd("enemy-die"); shake(.1);
 }
 function updFoes(dt) {
   spawner(dt);
@@ -152,7 +151,7 @@ function drawFoe(e) {
   cx.globalAlpha = 1;
   if (e.frozen > 0) { cx.fillStyle = "rgba(190,230,255,.35)"; cx.fillRect(e.x - e.r, y - e.h, e.r * 2, e.h) }
   if (e.stagger > 0) for (let i = 0; i < 3; i++) { const a = T * 6 + i * 2.1; cx.fillStyle = "#ffe27a"; cx.fillRect(Math.round(e.x + Math.cos(a) * 14 - 2), Math.round(y - e.h - 8 + Math.sin(a) * 4), 4, 4) }
-  if (!e.dead && e.hp < e.mhp) { const w = 36, x = Math.round(e.x - w / 2), yy = Math.round(y - e.h - 14); cx.fillStyle = "#241a3d"; cx.fillRect(x - 1, yy - 1, w + 2, 6); cx.fillStyle = "#ff6a7a"; cx.fillRect(x, yy, Math.max(0, w * e.hp / e.mhp), 4); cx.font = "bold 10px 'Pixelify Sans',monospace"; cx.fillStyle = "#fff"; cx.textAlign = "right"; cx.fillText(e.lvl, x - 3, yy + 5) }
+  if (!e.dead && e.hp < e.mhp) { const w = 36, x = Math.round(e.x - w / 2), yy = Math.round(y - e.h - 14); cx.fillStyle = "#241a3d"; cx.fillRect(x - 1, yy - 1, w + 2, 6); cx.fillStyle = "#ff6a7a"; cx.fillRect(x, yy, Math.max(0, w * e.hp / e.mhp), 4) }
 }
 function drawFoeFallback(e, y, sq, white) {
   const d = e.d, c1 = white ? "#ffffff" : d.col, c2 = white ? "#ffffff" : d.col2, x = Math.round(e.x), f = e.face;
@@ -174,15 +173,15 @@ function drawFoeFallback(e, y, sq, white) {
 
 /* ---------- Quests (Blox Fruits style: take one from the quest master, defeat N foes, get paid at once) ---------- */
 function newQuest() {
-  const reg = Object.keys(LVR).sort((a, b) => Math.max(0, LVR[a][0] - me.lvl, me.lvl - LVR[a][1]) - Math.max(0, LVR[b][0] - me.lvl, me.lvl - LVR[b][1]))[0];
+  const reg = POOL[P.zone] ? P.zone : pick(Object.keys(POOL)); // the land you are in, else any
   const type = pick([...new Set(POOL[reg])]), need = 6 + Math.floor(rand(0, 5));
-  me.quest = { type, reg, need, got: 0, xp: Math.round(xpNeed(me.lvl) * .45), gold: 25 + me.lvl * 14 };
+  me.quest = { type, reg, need, got: 0, gold: 40 + need * 8 };
   return me.quest;
 }
 function finishQuest() {
   const q = me.quest; me.quest = null; me.gold += q.gold; snd("level-up", { rate: 1.2 }); snd("coin");
-  if (window.UI) UI.banner("Quest complete!", "#8affd0", `+${q.xp} XP · +${q.gold} gold · see the Quest Master for more`);
-  gainXp(q.xp); ring(P.x, P.y, 10, 120, "#8affd0", .5, 6);
+  if (window.UI) UI.banner("Quest complete!", "#8affd0", `+${q.gold} gold · see the Quest Master for more`);
+  ring(P.x, P.y, 10, 120, "#8affd0", .5, 6);
 }
 
 /* ---------- Bosses ---------- */
@@ -190,15 +189,15 @@ function finishQuest() {
 // Homes are in source pixels of the 1254 px map (x KS for world px).
 // scol: claw slash colour, wcol/bcols: shockwave colours, pcol/spitSnd: spread shots, pool: lobbed puddles, minion: summons, dust: charge dust, spd: walk speed.
 const BOSSES = [
-  { id: "golem", n: "Cinder Golem", sub: "Warden of the Ash Gate", hx: 856 * KS, hy: 554 * KS, mhp: 520, atk: 12, r: 46, h: 140, lvl: 3, col: "#8a6a7a", col2: "#ffb86a", gold: 220, xp: 220, spd: .75, roar: .55, scol: "rgba(255,170,100,.9)", wcol: "rgba(255,170,90,.9)", bcols: ["#9c7a8c", "#ffb86a"], pool: { fill: "#c8502a", cols: ["#ffb86a", "#ff7a3a"], snd: "fireball-cast" } },
-  { id: "dragon", n: "Inferno Dragon", sub: "Tyrant of Ashfall", hx: 1136 * KS, hy: 421 * KS, mhp: 950, atk: 16, r: 58, h: 150, lvl: 5, col: "#e0603a", col2: "#ffd27a", gold: 400, xp: 400, roar: .7 },
-  { id: "boar", n: "Thornback Boar", sub: "Terror of the Meadows", hx: 355 * KS, hy: 543 * KS, mhp: 1300, atk: 20, r: 52, h: 100, lvl: 8, col: "#a8784a", col2: "#8ac86a", gold: 600, xp: 650, spd: 1.3, roar: 1.1, scol: "rgba(230,245,190,.9)", wcol: "rgba(190,230,140,.9)", bcols: ["#a8c878", "#d8c8a0"], pcol: "#9ad07a", spitSnd: "swing", dust: ["#b8d79a", "#d8c8a0"] },
-  { id: "mushroom", n: "Mushroom King", sub: "Sovereign of Spores", hx: 108 * KS, hy: 415 * KS, mhp: 1900, atk: 24, r: 52, h: 130, lvl: 10, col: "#b85a8a", col2: "#f2e6d0", gold: 800, xp: 900, roar: .9 },
-  { id: "scarab", n: "Scarab Queen", sub: "Jewel of the Dunes", hx: 624 * KS, hy: 828 * KS, mhp: 1300, atk: 25, r: 52, h: 110, lvl: 13, col: "#3aa89a", col2: "#ffd27a", gold: 700, xp: 900, spd: 1.1, roar: 1.3, pcol: "#ffd27a", spitSnd: "sand-rumble", minion: "scorpion" },
-  { id: "scarabking", n: "Scarab King", sub: "Consort of the Dunes", hx: 624 * KS + 150, hy: 828 * KS + 20, mhp: 1600, atk: 30, r: 52, h: 125, lvl: 13, col: "#5a4ab8", col2: "#ffd27a", gold: 700, xp: 900, roar: 1, sidekick: 1 }, // fights beside the Queen (js/bosses.js)
-  { id: "sandworm", n: "Dune Sandworm", sub: "Terror Beneath the Dunes", hx: 759 * KS, hy: 1128 * KS, mhp: 3200, atk: 32, r: 50, h: 160, lvl: 15, col: "#d89a5a", col2: "#7a4a3a", gold: 1400, xp: 1800, roar: .6 },
-  { id: "wraith", n: "Frost Wraith", sub: "Whisper of the Peaks", hx: 622 * KS, hy: 365 * KS, mhp: 3700, atk: 35, r: 36, h: 160, lvl: 18, col: "#bcd8f0", col2: "#8fd0ff", gold: 1800, xp: 2400, spd: 1.1, roar: 1.5, scol: "rgba(210,240,255,.9)", pcol: "#cfeeff", spitSnd: "ice-shatter" },
-  { id: "yeti", n: "Frost Yeti", sub: "Fury of Frostpeak", hx: 577 * KS, hy: 88 * KS, mhp: 5000, atk: 40, r: 54, h: 150, lvl: 20, col: "#e8f2fa", col2: "#6a8ab8", gold: 2400, xp: 3200, roar: .65 }
+  { id: "golem", n: "Cinder Golem", sub: "Warden of the Ash Gate", hx: 856 * KS, hy: 554 * KS, mhp: 450, atk: 13, r: 46, h: 140, tier: 1, col: "#8a6a7a", col2: "#ffb86a", gold: 220, spd: .75, roar: .55, scol: "rgba(255,170,100,.9)", wcol: "rgba(255,170,90,.9)", bcols: ["#9c7a8c", "#ffb86a"], pool: { fill: "#c8502a", cols: ["#ffb86a", "#ff7a3a"], snd: "fireball-cast" } },
+  { id: "dragon", n: "Inferno Dragon", sub: "Tyrant of Ashfall", hx: 1136 * KS, hy: 421 * KS, mhp: 700, atk: 15, r: 58, h: 150, tier: 2, col: "#e0603a", col2: "#ffd27a", gold: 400, roar: .7 },
+  { id: "boar", n: "Thornback Boar", sub: "Terror of the Meadows", hx: 355 * KS, hy: 543 * KS, mhp: 850, atk: 17, r: 52, h: 100, tier: 2, col: "#a8784a", col2: "#8ac86a", gold: 600, spd: 1.3, roar: 1.1, scol: "rgba(230,245,190,.9)", wcol: "rgba(190,230,140,.9)", bcols: ["#a8c878", "#d8c8a0"], pcol: "#9ad07a", spitSnd: "swing", dust: ["#b8d79a", "#d8c8a0"] },
+  { id: "mushroom", n: "Mushroom King", sub: "Sovereign of Spores", hx: 108 * KS, hy: 415 * KS, mhp: 1050, atk: 19, r: 52, h: 130, tier: 3, col: "#b85a8a", col2: "#f2e6d0", gold: 800, roar: .9 },
+  { id: "scarab", n: "Scarab Queen", sub: "Jewel of the Dunes", hx: 624 * KS, hy: 828 * KS, mhp: 650, atk: 21, r: 52, h: 110, tier: 3, col: "#3aa89a", col2: "#ffd27a", gold: 700, spd: 1.1, roar: 1.3, pcol: "#ffd27a", spitSnd: "sand-rumble", minion: "scorpion" },
+  { id: "scarabking", n: "Scarab King", sub: "Consort of the Dunes", hx: 624 * KS + 150, hy: 828 * KS + 20, mhp: 800, atk: 23, r: 52, h: 125, tier: 3, col: "#5a4ab8", col2: "#ffd27a", gold: 700, roar: 1, sidekick: 1 }, // fights beside the Queen (js/bosses.js)
+  { id: "sandworm", n: "Dune Sandworm", sub: "Terror Beneath the Dunes", hx: 759 * KS, hy: 1128 * KS, mhp: 1300, atk: 24, r: 50, h: 160, tier: 4, col: "#d89a5a", col2: "#7a4a3a", gold: 1400, roar: .6 },
+  { id: "wraith", n: "Frost Wraith", sub: "Whisper of the Peaks", hx: 622 * KS, hy: 365 * KS, mhp: 1300, atk: 26, r: 36, h: 160, tier: 4, col: "#bcd8f0", col2: "#8fd0ff", gold: 1800, spd: 1.1, roar: 1.5, scol: "rgba(210,240,255,.9)", pcol: "#cfeeff", spitSnd: "ice-shatter" },
+  { id: "yeti", n: "Frost Yeti", sub: "Fury of Frostpeak", hx: 577 * KS, hy: 88 * KS, mhp: 1700, atk: 28, r: 54, h: 150, tier: 5, col: "#e8f2fa", col2: "#6a8ab8", gold: 2400, roar: .65 }
 ];
 let activeBoss = null, CINE = null; // CINE: the boss awakening cutscene in progress
 // The boss controller, attacks, drawing and dev tools live in js/bosses.js.
@@ -222,8 +221,8 @@ const NPCS = [
   { id: "sage", n: "Sage Elowen", x: 3930, y: 3990, hair: "#f2d16b", out: "#4a7fd0", w: "staff", ac: "#6fb4ff", lines: ["Eight guardians hold the realm's crossings, two in every land.", "The Cinder Golem sleeps just past the east bridge. Start there, then face the Inferno Dragon on the high ledge.", "West: the Thornback Boar, then the Mushroom King. South: the Scarab Queen, then the Sandworm. North: the Frost Wraith, then the Yeti.", "Parry with Right Click, or time your slash into an attack. A perfect parry staggers anything.", "A guardian's shockwaves and shots hit you even mid-jump. Roll through them with Shift.", "Hold your attack to charge a heavy slash. The charge holds through a roll, and a parry spends it on a counter."] }
 ];
 const SIGNS = [
-  { x: 4240, y: 3200, n: "North: Frostpeak Highlands", d: "Frost Yeti · Lv 15–20" }, { x: 3340, y: 3780, n: "West: Whisperleaf Meadows", d: "Mushroom King · Lv 5–10" },
-  { x: 4850, y: 3780, n: "East: Ashfall Volcano", d: "Inferno Dragon · Lv 1–5 · Start here" }, { x: 4240, y: 4650, n: "South: Sunscar Dunes", d: "Dune Sandworm · Lv 10–15" }
+  { x: 4240, y: 3200, n: "North: Frostpeak Highlands", d: "Frost Yeti · Danger ★★★★★" }, { x: 3340, y: 3780, n: "West: Whisperleaf Meadows", d: "Mushroom King · Danger ★★☆☆☆" },
+  { x: 4850, y: 3780, n: "East: Ashfall Volcano", d: "Inferno Dragon · Danger ★☆☆☆☆ · Start here" }, { x: 4240, y: 4650, n: "South: Sunscar Dunes", d: "Dune Sandworm · Danger ★★★☆☆" }
 ];
 const CHESTS = [];
 for (const r of ["v", "g", "d", "s"]) { const rnd = seeded(r.charCodeAt(0) * 977); const tier = { v: 1, g: 2, d: 3, s: 4 }[r]; for (let i = 0; i < 4; i++) { const s = SPOTS[r][Math.floor(rnd() * SPOTS[r].length)]; if (s) CHESTS.push({ id: r + i, x: s[0] * 32 + 16, y: s[1] * 32 + 28, gold: 40 * tier + Math.floor(rnd() * 60 * tier), item: pick(["hp", "hp", "mp", tier > 2 ? "elixir" : "hp"]) }) } }
@@ -235,7 +234,7 @@ function nearestThing() {
   return best;
 }
 function openChest(c) {
-  me.chests.push(c.id); heroPose("pickup", .4); snd("chest"); me.items[c.item]++; dropLoot(c.x, c.y - 10, c.gold, 0); flash(.15, "#ffe27a");
+  me.chests.push(c.id); heroPose("pickup", .4); snd("chest"); me.items[c.item]++; dropLoot(c.x, c.y - 10, c.gold); flash(.15, "#ffe27a");
   burst(c.x, c.y - 20, 24, ["#ffe27a", "#ffffff"], 220, .6, 4); popText(c.x, c.y - 60, "+1 " + ITEMS[c.item].n, "#ffffff", true); if (window.UI) UI.save();
 }
 function worldDrawables() {

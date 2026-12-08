@@ -32,22 +32,15 @@ const CHG = { start: .2, half: .6, full: 1.2, mult: [1, 1.8, 3], wind: .07, rng:
 // Effects from js/fx.js (weapon-fx) when it is loaded; drawCharge keeps its own glow when it is not.
 const fxOn = () => typeof (window.FX || FX).play === "function";
 const fxPlay = (n, x, y, o) => { if (fxOn()) (window.FX || FX).play(n, x, y, o) };
-const xpNeed = l => Math.round(40 * l ** 1.55);
-const me = { name: "Hero", ci: 0, lvl: 1, xp: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 };
-// Levelling works like Blox Fruits: each level gives a small base boost plus 3 stat points to spend.
-const STATS = [
-  { k: "mel", n: "Melee", d: "+2.5% weapon damage per point" },
-  { k: "def", n: "Defense", d: "+3% max HP and +0.4 defence per point" },
-  { k: "mag", n: "Magic", d: "+3% skill, fireball and ultimate damage, +2% max MP per point" },
-  { k: "agi", n: "Agility", d: "+0.6% move speed and faster dash recharge per point (up to +30%)" }
-];
+const me = { name: "Hero", ci: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", quest: null };
+// No levels or XP: the hero only grows through gold upgrades, so every fight is about skill.
 function stats() {
-  const c = CLS[me.ci].s, L = me.lvl - 1, u = me.up, s = me.stat, agi = Math.min(.3, s.agi * .006);
+  const c = CLS[me.ci].s, u = me.up;
   return {
-    mhp: Math.round(c[0] * (1 + .06 * L) * (1 + .03 * s.def) + u.heart * 20), mmp: Math.round(c[1] * (1 + .03 * L) * (1 + .02 * s.mag)),
-    atk: c[2] * (1 + .05 * L) * (1 + .12 * u.wpn) * (P.fury > 0 ? 1.6 : 1), def: c[3] * (1 + .04 * L) + u.arm * 3 + s.def * .4,
-    mel: 1 + .025 * s.mel, mag: 1 + .03 * s.mag, dashT: .55 * (1 - agi),
-    spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1) * (1 + agi), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
+    mhp: c[0] + u.heart * 20, mmp: c[1],
+    atk: c[2] * (1 + .12 * u.wpn) * (P.fury > 0 ? 1.6 : 1), def: c[3] + u.arm * 3,
+    mel: 1, mag: 1, dashT: .55,
+    spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
   };
 }
 const P = { x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, windT: 0, queued: 0, mash: 0, held: 0, chg: 0, chgT: 0, chgOn: false, rel: 0, swingLv: 0, chgLv: 0, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
@@ -521,12 +514,10 @@ function drawHaz() {
   }
 }
 
-/* ---------- Loot, items, levels ---------- */
-function dropLoot(x, y, gold, xp) {
+/* ---------- Loot, items ---------- */
+function dropLoot(x, y, gold) {
   const n = Math.min(12, Math.ceil(gold / 6));
   for (let i = 0; i < n; i++) LOOT.push({ x, y, z: 10, vx: rand(-120, 120), vy: rand(-90, 90), vz: rand(150, 260), kind: "coin", v: Math.ceil(gold / n), t: 0 });
-  const m = Math.min(10, Math.ceil(xp / 8));
-  for (let i = 0; i < m; i++) LOOT.push({ x, y, z: 10, vx: rand(-100, 100), vy: rand(-80, 80), vz: rand(120, 220), kind: "xp", v: Math.ceil(xp / m), t: 0 });
   if (Math.random() < .07) LOOT.push({ x, y, z: 10, vx: rand(-60, 60), vy: rand(-60, 60), vz: 200, kind: pick(["hp", "hp", "mp"]), v: 1, t: 0 });
 }
 function updLoot(dt) {
@@ -540,7 +531,6 @@ function updLoot(dt) {
     if (l.t > .45 && d < 18) {
       LOOT.splice(i, 1);
       if (l.kind === "coin") { me.gold += l.v; snd("coin", { vol: .5, rate: rand(.95, 1.15) }); part({ x: P.x, y: P.y - 40, vy: -60, life: .4, size: 4, col: "#ffd86b", add: 1 }) }
-      else if (l.kind === "xp") { gainXp(l.v); part({ x: P.x, y: P.y - 40, vy: -60, life: .4, size: 4, col: "#8affd0", add: 1 }) }
       else { me.items[l.kind]++; popText(P.x, P.y - 70, "+1 " + ITEMS[l.kind].n, "#ffffff"); snd("chest", { vol: .6 }) }
     }
   }
@@ -549,18 +539,7 @@ function drawLoot() {
   for (const l of LOOT) {
     shadow(l.x, l.y, 5, .2); const y = Math.round(l.y - l.z - 6 + Math.sin(l.t * 6) * 1.5);
     if (l.kind === "coin") { const w = Math.abs(Math.cos(l.t * 6)) * 6 + 2; cx.fillStyle = "#a8701a"; cx.fillRect(Math.round(l.x - w / 2), y - 6, w, 12); cx.fillStyle = "#ffd86b"; cx.fillRect(Math.round(l.x - w / 2 + 1), y - 5, Math.max(1, w - 2), 10) }
-    else if (l.kind === "xp") { cx.globalCompositeOperation = "lighter"; cx.fillStyle = "#5affc8"; cx.fillRect(Math.round(l.x) - 3, y - 3, 6, 6); cx.fillStyle = "rgba(90,255,200,.35)"; cx.fillRect(Math.round(l.x) - 6, y - 6, 12, 12); cx.globalCompositeOperation = "source-over" }
     else drawItemIcon(l.kind, l.x - 12, y - 18, 24);
-  }
-}
-function gainXp(v) {
-  me.xp += v; let up = false;
-  while (me.xp >= xpNeed(me.lvl)) { me.xp -= xpNeed(me.lvl); me.lvl++; me.sp += 3; up = true }
-  if (up) {
-    const st = stats(); me.hp = st.mhp; me.mp = st.mmp; heroPose("levelup", .8); snd("level-up"); flash(.3, "#fff2a8"); slowmo(.4, .5);
-    popText(P.x, P.y - 90, "LEVEL " + me.lvl + "!", "#ffe27a", true); ring(P.x, P.y, 10, 140, "#ffe27a", .7, 6);
-    for (let i = 0; i < 50; i++) part({ x: P.x + rand(-24, 24), y: P.y + rand(-4, 4), vy: -rand(120, 320), vx: rand(-20, 20), life: rand(.6, 1.2), size: pick([4, 6]), col: pick(["#ffe27a", "#ffffff", "#8affd0"]), add: 1, front: true });
-    glow(P.x, P.y - 40, 160, "rgba(255,240,170,.9)", .6); if (window.UI) { UI.banner("Level " + me.lvl, "#ffe27a", "+3 stat points · spend them in the menu (Tab)"); UI.save() }
   }
 }
 const ITEMS = { hp: { n: "Health Potion", d: "Restores 50% HP", c: "#e0566b" }, mp: { n: "Mana Potion", d: "Restores 60% MP", c: "#5a8ae0" }, elixir: { n: "Elixir", d: "Restores all HP and MP, and fills 50% Ultimate", c: "#ffd45c" } };
