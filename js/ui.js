@@ -1,7 +1,26 @@
 /* Eternal Realms screens and loop: title, character creation, HUD, pause menu, shops, map, saving, music, touch controls.
    Loaded last; starts the main loop. */
-const SAVE_KEY = "er-save-2";
-let mode = "title", paused = false, last = performance.now(), saveT = 0, zoneCard = null, bannerQ = null, introT = 0;
+/* Saves live on the server under the player's account (functions/api); ACCT.save is the copy in memory. */
+const ACCT = { name: "", token: "", save: null, dirty: false, left: null };
+try { const a = JSON.parse(localStorage.getItem("er-acct") || "{}"); ACCT.name = a.name || ""; ACCT.token = a.token || "" } catch (e) { }
+let upT = null;
+async function api(path, opt = {}) {
+  let r; try { r = await fetch("/api/" + path, { ...opt, headers: { "content-type": "application/json", ...(ACCT.token && { authorization: "Bearer " + ACCT.token }) } }) }
+  catch (e) { throw new Error(location.protocol === "file:" ? "Accounts need the game server. Play from the website, not the file." : "Can't reach the server. Check your connection.") }
+  const d = await r.json().catch(() => null);
+  if (!d) throw Object.assign(new Error("This server has no accounts. Play from the website."), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(d.error || "The server had a problem. Try again."), { status: r.status });
+  return d;
+}
+async function pushSave(keepalive) { // send the latest save now; UI.save() calls this at most every 15 s
+  clearTimeout(upT); upT = null; if (!ACCT.dirty || !ACCT.token) return;
+  ACCT.dirty = false;
+  try { await api("save", { method: "PUT", body: JSON.stringify({ save: ACCT.save }), keepalive }) }
+  catch (e) { ACCT.dirty = true; if (e.status === 401) return loggedOut("Your session ended. Log in again to keep saving.", true); if (!keepalive) { UI.toast("Couldn't reach the server. Your progress will save when it's back."); upT = setTimeout(pushSave, 15000) } }
+}
+addEventListener("pagehide", () => pushSave(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) pushSave(true) });
+let mode = "title", paused = false, last = performance.now(), saveT = 0, zoneCard = null, bannerQ = null;
 const hpGhost = { v: 1 };
 const UI = {
   toast(s) { const e = $("#toast"); e.textContent = s; e.classList.add("on"); clearTimeout(UI._tt); UI._tt = setTimeout(() => e.classList.remove("on"), 2400) },
@@ -10,52 +29,62 @@ const UI = {
   music(name) { if (!window.AUDIO) return; if (name) return AUDIO.music(name); const r = regAt(P.x, P.y); AUDIO.music(activeBoss && activeBoss.state === "fight" ? "boss" : REGION[r].music) },
   save() {
     if (mode !== "game" || P.dead) return;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, map: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); UI.saved = 1.5 } catch (e) { }
+    if (!ACCT.token) return;
+    ACCT.save = JSON.parse(JSON.stringify({ v: 2, map: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); ACCT.dirty = true; UI.saved = 1.5;
+    if (!upT) upT = setTimeout(pushSave, 15000);
   },
-  load() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return d && d.v === 2 ? d : null } catch (e) { return null } },
+  load() { const d = ACCT.save; return d && d.v === 2 ? d : null },
   death() { $("#death").hidden = false; snd("ui-open") }
 };
 window.UI = UI;
 
 /* ---------- Screens ---------- */
-function show(id) { ["title", "create", "intro"].forEach(s => $("#" + s).hidden = s !== id) }
+function show(id) { $("#title").hidden = id !== "title" }
 function unlockAudio() { if (window.AUDIO && !unlockAudio.done) { unlockAudio.done = 1; AUDIO.unlock(); if (mode !== "game") AUDIO.music("title") } }
 addEventListener("pointerdown", unlockAudio); addEventListener("keydown", unlockAudio);
-function refreshTitle() { const s = UI.load(); $("#bCont").hidden = !s; if (s) $("#bCont").innerHTML = `Continue <small>${s.me.name} · ${CLS[s.me.ci].n}</small>` }
-refreshTitle();
+function refreshTitle() {
+  $("#acct").hidden = !!ACCT.token || regView; $("#reg").hidden = !!ACCT.token || !regView; $("#tmenu").hidden = !ACCT.token; $("#bGo").disabled = false; $("#who").textContent = "Signed in as " + ACCT.name;
+}
+function loggedOut(msg, keep) { // keep: hold unsent progress so logging back in to the same account still saves it
+  ACCT.left = keep && ACCT.dirty ? { name: ACCT.name, save: ACCT.save } : null;
+  Object.assign(ACCT, { name: "", token: "", save: null, dirty: false }); clearTimeout(upT); upT = null; localStorage.removeItem("er-acct");
+  if (mode === "game") toTitle(); else refreshTitle();
+  $("#aMsg").textContent = msg || "";
+}
+let regView = false;
+async function auth(kind) {
+  const r = kind === "register", msg = $(r ? "#rMsg" : "#aMsg"), name = $(r ? "#rName" : "#aName").value.trim(), pass = $(r ? "#rPass" : "#aPass").value;
+  if (r && pass !== $("#rPass2").value) { msg.textContent = "The passwords don't match."; return snd("error") }
+  msg.textContent = r ? "Creating your account…" : "Logging in…";
+  try {
+    const d = await api(kind, { method: "POST", body: JSON.stringify({ name, pass }) });
+    Object.assign(ACCT, { name: d.name, token: d.token, save: d.save, dirty: false }); localStorage.setItem("er-acct", JSON.stringify({ name: d.name, token: d.token }));
+    if (ACCT.left && ACCT.left.name === d.name) { ACCT.save = ACCT.left.save; ACCT.dirty = true; pushSave() } ACCT.left = null;
+    ["#aPass", "#rPass", "#rPass2"].forEach(k => $(k).value = ""); msg.textContent = ""; regView = false; refreshTitle(); snd("save");
+  } catch (e) { msg.textContent = e.message; snd("error") }
+}
+$("#acct").onsubmit = e => { e.preventDefault(); auth("login") };
+$("#reg").onsubmit = e => { e.preventDefault(); auth("register") };
+const regSwap = on => { regView = on; $("#rMsg").textContent = $("#aMsg").textContent = ""; if (on) $("#rName").value ||= $("#aName").value; refreshTitle(); $(on ? "#rName" : "#aName").focus() };
+$("#bReg").onclick = () => regSwap(true);
+$("#bBack").onclick = () => regSwap(false);
+$("#bOut").onclick = async () => { await pushSave(); api("logout", { method: "POST" }).catch(() => { }); loggedOut() };
+if (ACCT.token) { $("#who").textContent = "Loading your hero…"; $("#tmenu").hidden = false; $("#bGo").disabled = true; /* until the cloud save arrives, so a fresh hero can't replace it */ api("save").then(d => { ACCT.name = d.name; ACCT.save = d.save; refreshTitle() }, e => e.status === 401 ? loggedOut("Your session ended. Log in again.") : ($("#who").textContent = e.message)) }
+else refreshTitle();
 document.querySelectorAll("[data-sfx]").forEach(b => b.addEventListener("click", () => snd("ui-click")));
-$("#bNew").onclick = () => { if (UI.load() && !confirm("Start a new game? Your saved hero will be replaced when you next save.")) return; mode = "create"; show("create"); buildCreate() };
-$("#bCont").onclick = () => { const s = UI.load(); if (!s) return; startGame(s) };
+$("#bGo").onclick = () => { const s = UI.load(); if (!s) Object.assign(me, fresh(), { name: ACCT.name }); startGame(s) }; // one save per account: carry on, or start a fresh hero named after the account
 $("#bHow").onclick = () => openMenu("Controls", true);
 $("#bSet").onclick = () => openMenu("Settings", true);
 const fresh = () => ({ name: "Hero", ci: me.ci, gold: 30, hp: 1, mp: 1, ult: 0, items: { hp: 3, mp: 2, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, bossT: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 });
-function buildCreate() {
-  $("#cls").innerHTML = CLS.map((c, i) => `<button class="card" data-i="${i}" aria-pressed="${i === me.ci}" style="--ac:${c.ac}"><canvas width="72" height="84"></canvas><b>${c.n}</b><small>${c.k}</small></button>`).join("");
-  document.querySelectorAll("#cls .card").forEach(b => b.onclick = () => { me.ci = +b.dataset.i; snd("ui-click"); buildCreate() });
-  const c = CLS[me.ci]; $("#info").innerHTML = `<b style="color:${c.ac}">${c.n}</b> — ${c.d}<br><span class="dim">HP ${c.s[0]} · MP ${c.s[1]} · ATK ${c.s[2]} · DEF ${c.s[3]} · SPD ${c.s[4]}</span><br>E: ${c.k} · Q: ${c.u}<br><b style="color:${c.ac}">Signature: ${c.p}</b> <span class="dim">${c.pd}</span>`;
-}
-function previews() {
-  document.querySelectorAll("#cls canvas").forEach((c2, i) => { const g = c2.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 72, 84); g.imageSmoothingEnabled = false; if (HERO.im) { const a = i === me.ci ? "run-down" : "idle-down"; drawHero(g, 36, 80, 2, { a, i: heroLoop(a), wpn: 1 }, CLS[i].w, CLS[i].ac) } });
-}
-$("#bPlay").onclick = () => {
-  const keep = { ci: me.ci };
-  Object.assign(me, fresh(), keep); me.name = $("#nm").value.trim().slice(0, 14) || "Hero";
-  mode = "intro"; show("intro"); introT = 0; si = 0; typeStory();
-};
-const STORY = ["Long ago, eight guardians kept the crossings of the realm, two in every land.", "Now the guardians have turned wild, and only the old plaza of Aurelia is safe.", "Cross the four bridges. Calm the eight guardians, from the Cinder Golem to the Frost Yeti.", "Your journey begins in the plaza."];
-let si = 0, ti = null;
-function typeStory() { clearInterval(ti); const s = STORY[si]; let i = 0; $("#story").textContent = ""; ti = setInterval(() => { $("#story").textContent = s.slice(0, ++i); if (i % 3 === 0) snd("ui-click", { vol: .15, rate: 2 }); if (i >= s.length) clearInterval(ti) }, 28) }
-$("#bNext").onclick = () => { if ($("#story").textContent.length < STORY[si].length) { clearInterval(ti); $("#story").textContent = STORY[si]; return } if (++si >= STORY.length) startGame(null); else typeStory() };
-$("#bSkip").onclick = () => startGame(null);
 function startGame(save) {
-  clearInterval(ti);
   if (save) { Object.assign(me, fresh(), save.me); me.items = Object.assign(fresh().items, save.me.items); me.up = Object.assign(fresh().up, save.me.up);
     P.x = save.x; P.y = save.y; if (save.map !== 2 || boxHits(P.x, P.y, P.hw, P.hh)) { P.x = SPAWN.x; P.y = SPAWN.y } } /* saves from the old map start at the plaza */
   else { P.x = SPAWN.x; P.y = SPAWN.y }
   const st = stats(); if (!save) { me.hp = st.mhp; me.mp = st.mmp } me.hp = Math.min(me.hp || st.mhp, st.mhp); me.mp = Math.min(me.mp || st.mmp, st.mmp);
   Object.assign(P, { dead: false, z: 0, vz: 0, hop: false, iframes: 1, vx: 0, vy: 0, zone: "" });
-  resetFoes(); CAM.x = P.x; CAM.y = P.y; mode = "game"; show(""); ["title", "create", "intro"].forEach(s => $("#" + s).hidden = true);
+  resetFoes(); CAM.x = P.x; CAM.y = P.y; mode = "game"; show("");
   $("#hudDom").hidden = false; if (matchMedia("(pointer:coarse)").matches) { $("#touch").hidden = false; TOUCH.on = true }
+  NET.start(); // the shared world, when signed in (js/net.js)
   UI.music(); if (!save) { UI.save(); setTimeout(() => UI.toast("WASD move · Mouse aim · Left Click attack (hold to charge) · Right Click parry · Shift roll · Space jump"), 2200) }
 }
 $("#bRise").onclick = () => { $("#death").hidden = true; respawn(); UI.music(); UI.save(); snd("ui-close") };
@@ -70,8 +99,8 @@ function tab(t) {
   $("#tabs").innerHTML = TABS.filter(x => !$("#menu").dataset.title || x === "Controls" || x === "Settings").map(x => `<button class="btn ${x === t ? "" : "ghost"}" data-t="${x}">${x}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => { snd("ui-click"); tab(b.dataset.t) });
   const m = $("#mbody"), c = CLS[me.ci], st = stats();
-  if (t === "Hero") m.innerHTML = `<h3>${me.name} <span class="dim">the ${c.n} · ${me.title}</span></h3>` + [["Bosses defeated", BOSSES.filter(b => !b.sidekick && me.bosses[b.id]).length + " / " + BOSSES.filter(b => !b.sidekick).length], ["HP", Math.ceil(me.hp) + " / " + st.mhp], ["MP", Math.floor(me.mp) + " / " + st.mmp], ["Attack", Math.round(st.atk)], ["Defence", Math.round(st.def)], ["Speed", Math.round(st.spd * 100) + "%"], ["Crit", Math.round(st.crit * 100) + "%"], ["Signature", `<b>${c.p}</b> <span class="dim">${c.pd}</span>`], ["Weapon", c.wn + (me.up.wpn ? " +" + me.up.wpn : "")], ["Armour", "Traveller's Garb" + (me.up.arm ? " +" + me.up.arm : "")], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Guardians", BOSSES.filter(b => !b.sidekick).map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + (b.tn || b.n) + (me.name.trim().toLowerCase() === "seiya" && !$("#menu").dataset.title ? ` <button class="btn small" data-tp="${b.id}">Teleport</button>` : "")).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
-  m.querySelectorAll("[data-tp]").forEach(x => x.onclick = () => { closeMenu(); bossTeleport(x.dataset.tp) }); // Seiya only: jump to any guardian
+  if (t === "Hero") m.innerHTML = `<h3>${me.name} <span class="dim">the ${c.n} · ${me.title}</span></h3>` + [["Bosses defeated", BOSSES.filter(b => !b.sidekick && me.bosses[b.id]).length + " / " + BOSSES.filter(b => !b.sidekick).length], ["HP", Math.ceil(me.hp) + " / " + st.mhp], ["MP", Math.floor(me.mp) + " / " + st.mmp], ["Attack", Math.round(st.atk)], ["Defence", Math.round(st.def)], ["Speed", Math.round(st.spd * 100) + "%"], ["Crit", Math.round(st.crit * 100) + "%"], ["Signature", `<b>${c.p}</b> <span class="dim">${c.pd}</span>`], ["Weapon", c.wn + (me.up.wpn ? " +" + me.up.wpn : "")], ["Armour", "Traveller's Garb" + (me.up.arm ? " +" + me.up.arm : "")], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Guardians", BOSSES.filter(b => !b.sidekick).map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + (b.tn || b.n) + (ACCT.name.toLowerCase() === "seiya" && !$("#menu").dataset.title ? ` <button class="btn small" data-tp="${b.id}">Teleport</button>` : "")).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+  m.querySelectorAll("[data-tp]").forEach(x => x.onclick = () => { closeMenu(); bossTeleport(x.dataset.tp) }); // the "seiya" account only: jump to any guardian
   if (t === "Bag") { m.innerHTML = Object.keys(ITEMS).map(k => `<div class="row"><span><b>${ITEMS[k].n}</b> ×${me.items[k]}<br><small class="dim">${ITEMS[k].d}</small></span><button class="btn small" data-u="${k}" ${me.items[k] ? "" : "disabled"}>Use</button></div>`).join("") + `<p class="dim">Gear: ${me.up.boots ? "Swift Boots · " : ""}${me.up.ring ? "Ruby Ring · " : ""}Heart Crystals ×${me.up.heart}</p>`; m.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { useItem(b.dataset.u); tab("Bag") }) }
   if (t === "Controls") m.innerHTML = `<div class="keys">${CONTROLS.map(r => `<div class="krow"><span>${r[0]}</span><span>${r[1].split(" / ").map(KEYCAP).join(" ")}</span></div>`).join("")}</div><p class="dim">Touch screens get an on-screen stick and buttons. Hold the Attack button to charge.</p>`;
   if (t === "Settings") {
@@ -84,8 +113,9 @@ function tab(t) {
 const OPT = Object.assign({ shake: true, nums: true }, JSON.parse(localStorage.getItem("er-opt") || "{}"));
 const saveOpt = () => localStorage.setItem("er-opt", JSON.stringify(OPT));
 $("#bClose").onclick = closeMenu;
-$("#mSave").onclick = () => { UI.save(); snd("save"); UI.toast("Game saved") };
-$("#mQuit").onclick = () => { UI.save(); closeMenu(); mode = "title"; $("#hudDom").hidden = true; $("#touch").hidden = true; show("title"); refreshTitle(); if (window.AUDIO) AUDIO.music("title") };
+$("#mSave").onclick = async () => { UI.save(); await pushSave(); if (!ACCT.dirty) { snd("save"); UI.toast("Game saved") } };
+function toTitle() { NET.stop(); closeMenu(); mode = "title"; $("#hudDom").hidden = true; $("#touch").hidden = true; show("title"); refreshTitle(); if (window.AUDIO) AUDIO.music("title") }
+$("#mQuit").onclick = () => { UI.save(); pushSave(); toTitle() };
 
 /* ---------- Shops ---------- */
 const COST = {
@@ -208,8 +238,10 @@ function drawHUD(dt) {
     for (const bb of BOSSES) if (!me.bosses[bb.id] && !bb.sidekick) txt("☠", ox + bb.hx * k, oy + bb.hy * k + 5, 14, "#ff7a8a", "center");
     for (const ch of CHESTS) if (!me.chests.includes(ch.id) && dist(ch.x, ch.y, P.x, P.y) < 1400) { cx.fillStyle = "#ffe27a"; cx.fillRect(ox + ch.x * k - 2, oy + ch.y * k - 2, 4, 4) }
     for (const e of FOES) if (!e.dead) { cx.fillStyle = "#ff6a7a"; cx.fillRect(ox + e.x * k - 1, oy + e.y * k - 1, 3, 3) }
+    NET.dots(ox, oy, k, 2);
     cx.save(); cx.translate(ox + P.x * k, oy + P.y * k); cx.rotate(P.aim); cx.fillStyle = "#ffffff"; cx.beginPath(); cx.moveTo(7, 0); cx.lineTo(-5, -5); cx.lineTo(-3, 0); cx.lineTo(-5, 5); cx.fill(); cx.restore(); cx.restore() }
   txt(REGION[regAt(P.x, P.y)].n, mx + mw / 2, my + mw + 20, 12, "#ffe9c4", "center");
+  if (NET.on) txt(NET.peers.size + 1 + " online", mx + mw / 2, my + mw + 36, 12, "#8affd0", "center");
   // Zone card, banners, prompts
   if (zoneCard) { zoneCard.t += dt; const a = clamp(Math.min(zoneCard.t * 2, (3.2 - zoneCard.t) * 2), 0, 1); cx.globalAlpha = a; txt(zoneCard.n, W / s / 2, H / s * .22, 40, "#ffe9c4", "center"); txt(zoneCard.sub + " · " + zoneCard.lv, W / s / 2, H / s * .22 + 28, 15, "#d8c8f0", "center"); cx.fillStyle = "#ffe9c4"; cx.fillRect(W / s / 2 - 120 * a, H / s * .22 + 38, 240 * a, 2); cx.globalAlpha = 1; if (zoneCard.t > 3.2) zoneCard = null }
   if (bannerQ) { bannerQ.k += dt; const a = clamp(Math.min(bannerQ.k * 3, (bannerQ.life - bannerQ.k) * 2), 0, 1), sc = 1 + Math.max(0, .3 - bannerQ.k) * 1.5; cx.globalAlpha = a; cx.save(); cx.translate(W / s / 2, H / s * .4); cx.scale(sc, sc); txt(bannerQ.t, 0, 0, bannerQ.boss ? 52 : 44, bannerQ.col, "center"); if (bannerQ.sub) txt(bannerQ.sub, 0, 30, 17, "#ffffff", "center"); cx.restore(); cx.globalAlpha = 1; if (bannerQ.k > bannerQ.life) bannerQ = null }
@@ -230,7 +262,7 @@ function drawBigMap() {
   rr(x0 - 8, y0 - 8, S + 16, S + 16, 14, "#241a3d", "#ffe9c4", 4); if (MINI) cx.drawImage(MINI, x0, y0, S, S);
   const k = S / MW; for (const b of BOSSES) { if (b.sidekick) continue; txt(me.bosses[b.id] ? "✔" : "☠", x0 + b.hx * k, y0 + b.hy * k + 8, 24, me.bosses[b.id] ? "#8affd0" : "#ff7a8a", "center"); txt(b.n, x0 + b.hx * k, y0 + b.hy * k + 24, 12, "#ffffff", "center") }
   for (const ch of CHESTS) if (!me.chests.includes(ch.id)) { cx.fillStyle = "#ffe27a"; cx.fillRect(x0 + ch.x * k - 3, y0 + ch.y * k - 3, 6, 6) }
-  txt("Aurelia Plaza", x0 + SPAWN.x * k, y0 + (SPAWN.y + 200) * k, 14, "#ffe9c4", "center");
+  txt("Aurelia Plaza", x0 + SPAWN.x * k, y0 + (SPAWN.y + 200) * k, 14, "#ffe9c4", "center"); NET.dots(x0, y0, k, 4);
   cx.save(); cx.translate(x0 + P.x * k, y0 + P.y * k); cx.rotate(P.aim); cx.fillStyle = "#fff"; cx.strokeStyle = "#1a1230"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(12, 0); cx.lineTo(-8, -8); cx.lineTo(-4, 0); cx.lineTo(-8, 8); cx.closePath(); cx.fill(); cx.stroke(); cx.restore();
   txt("M to close · gold squares are chests · ☠ guardians", W / 2, y0 + S + 30, 14, "#ffe9c4", "center");
 }
@@ -270,14 +302,15 @@ function frameBody(now) {
       if (r !== P.zone) { const was = P.zone; P.zone = r; zoneCard = Object.assign({ t: 0 }, REGION[r]); if (was) UI.music(); if (window.AUDIO) { AUDIO.amb("amb-lava", r === "v" ? .5 : 0); AUDIO.amb("amb-wind", r === "s" ? .5 : r === "d" ? .35 : 0); AUDIO.amb("amb-water", r === "g" || r === "h" ? .35 : 0) } }
       if (activeBoss && activeBoss.state === "fight" && !UI.bossMusic) { UI.bossMusic = 1 } else if (!activeBoss && UI.bossMusic) { UI.bossMusic = 0 }
       saveT += dt; if (saveT > 20 && !activeBoss) { saveT = 0; UI.save() }
-    }
+    } else if (NET.on && gdt > 0) { updFoes(gdt); updBosses(gdt); updProj(gdt); updHaz(gdt); updParts(gdt) } // online the world goes on behind menus; only your hero waits
+    NET.update(dt);
     const lk = MOUSE.used && !TOUCH.on ? .18 : 0, [vx0, vy0] = camView();
     if (CINE) camUpdate(dt * .45, CINE.b.x, CINE.b.y - CINE.b.h * .45, 0, 0); // slow pan to the waking boss
     else camUpdate(dt, P.x, P.y - 30, ((vx0 + MOUSE.x / Z) - P.x) * lk, ((vy0 + MOUSE.y / Z) - P.y) * lk);
     drawGame(dt);
     if (mapOpen) drawBigMap();
   } else {
-    drawTitleBg(); updParts(dt); if (mode === "create") previews();
+    drawTitleBg(); updParts(dt);
   }
   endFrameInput();
 }
@@ -291,7 +324,7 @@ function drawGame(dt) {
   const list = worldDrawables().filter(o => o.y > vy - 40 && o.y < vy + vh + 300);
   for (const e of FOES) if (e.x > vx - 100 && e.x < vx + vw + 100 && e.y > vy - 100 && e.y < vy + vh + 150) list.push({ y: e.y, d: () => drawFoe(e) });
   for (const b of BOSSES) { list.push({ y: b.y, d: () => drawBoss(b) }); if (b.props) for (const o of b.props) if (!o.gone) list.push({ y: o.y, d: () => drawProp(b, o) }) } // props: Boar trees, Yeti ice pillars
-  list.push({ y: P.y, d: drawPlayer });
+  list.push({ y: P.y, d: drawPlayer }); NET.drawables(list, vx, vy, vw, vh); // other players (js/net.js)
   list.sort((a, b) => a.y - b.y).forEach(o => o.d());
   bossOverlay(); // blizzard, held-hero prompts (js/bosses.js)
   drawProj(); drawBFX(false); if (OPT.nums) drawParts(false); else { PARTS = PARTS.filter(p => p.kind !== "txt"); drawParts(false) } drawParts(true);
