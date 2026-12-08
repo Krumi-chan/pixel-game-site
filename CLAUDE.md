@@ -4,8 +4,7 @@ Shared by two people, each using their own Claude on their own device. Both Clau
 
 ## Stack
 
-- Plain HTML, CSS and JS. No framework, no build step. The site works by opening `index.html`.
-- Files: `index.html` (landing page), `style.css` (landing look), `main.js` (landing sprite), `assets/` (images).
+- Plain HTML, CSS and JS. No framework, no build step. There is no landing page: `_redirects` serves the game at `/`, so the site opens straight onto the login screen.
 - `play.html` is the game itself, Eternal Realms. It holds the markup and CSS, then loads plain scripts in this order: `world/terrain.js`, `world/surfaces.js`, `js/engine.js`, `js/audio.js`, `js/game.js`, `js/foes.js`, `js/bosses.js`, `js/net.js`, `js/ui.js`. They share top-level names, so never declare the same name in two of them.
   - `js/engine.js`: map drawing, animated water and lava, collision, particles, screen effects, camera, input bindings, sprite loading.
   - `js/game.js`: hero, classes and their signature abilities, stat points, combat (slash-parry, dash, jump, weapon swing), skills, ultimates, projectiles, loot, levels, items.
@@ -25,7 +24,7 @@ Shared by two people, each using their own Claude on their own device. Both Clau
   - Test locally with two servers: `npx wrangler dev --port 8791` in `server/world`, then `npx wrangler pages dev . --d1 DB=er-local --do WORLD=World@er-world`. Two players need two accounts; open each in its own browser tab.
   - Setup on Cloudflare (once): `npx wrangler deploy` in `server/world`, then in the Pages project Settings > Bindings add a Durable Object binding `WORLD` to the `World` class of Worker `er-world`, and redeploy. Without it the game plays solo as before.
 - Ideas for what to add next: `SUGGESTIONS.md`.
-- Landing colors live in the `:root` variables in `style.css` and match the game. Reuse them; don't add new hex colors in other places.
+- Colors live in the `:root` variables in `play.html`. Reuse them; don't add new hex colors in other places.
 
 ## Pixel art rules
 
