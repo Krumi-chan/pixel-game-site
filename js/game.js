@@ -32,7 +32,7 @@ const CHG = { start: .2, half: .6, full: 1.2, mult: [1, 1.8, 3], wind: .07, rng:
 // Effects from js/fx.js (weapon-fx) when it is loaded; drawCharge keeps its own glow when it is not.
 const fxOn = () => typeof (window.FX || FX).play === "function";
 const fxPlay = (n, x, y, o) => { if (fxOn()) (window.FX || FX).play(n, x, y, o) };
-const me = { name: "Hero", ci: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", quest: null };
+const me = { name: "Hero", ci: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, bossT: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", quest: null };
 // No levels or XP: the hero only grows through gold upgrades, so every fight is about skill.
 function stats() {
   const c = CLS[me.ci].s, u = me.up;
