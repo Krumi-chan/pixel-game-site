@@ -6,8 +6,9 @@ try { const a = JSON.parse(localStorage.getItem("er-acct") || "{}"); ACCT.name =
 let upT = null;
 async function api(path, opt = {}) {
   let r; try { r = await fetch("/api/" + path, { ...opt, headers: { "content-type": "application/json", ...(ACCT.token && { authorization: "Bearer " + ACCT.token }) } }) }
-  catch (e) { throw new Error("Can't reach the server. Check your connection.") }
-  const d = await r.json().catch(() => ({}));
+  catch (e) { throw new Error(location.protocol === "file:" ? "Accounts need the game server. Play from the website, not the file." : "Can't reach the server. Check your connection.") }
+  const d = await r.json().catch(() => null);
+  if (!d) throw Object.assign(new Error("This server has no accounts. Play from the website."), { status: r.status });
   if (!r.ok) throw Object.assign(new Error(d.error || "The server had a problem. Try again."), { status: r.status });
   return d;
 }
@@ -42,7 +43,7 @@ function show(id) { ["title", "create", "intro"].forEach(s => $("#" + s).hidden 
 function unlockAudio() { if (window.AUDIO && !unlockAudio.done) { unlockAudio.done = 1; AUDIO.unlock(); if (mode !== "game") AUDIO.music("title") } }
 addEventListener("pointerdown", unlockAudio); addEventListener("keydown", unlockAudio);
 function refreshTitle() {
-  $("#acct").hidden = !!ACCT.token; $("#tmenu").hidden = !ACCT.token; $("#bNew").disabled = false; $("#who").textContent = "Signed in as " + ACCT.name;
+  $("#acct").hidden = !!ACCT.token || regView; $("#reg").hidden = !!ACCT.token || !regView; $("#tmenu").hidden = !ACCT.token; $("#bNew").disabled = false; $("#who").textContent = "Signed in as " + ACCT.name;
   const s = UI.load(); $("#bCont").hidden = !s; if (s) $("#bCont").innerHTML = `Continue <small>${s.me.name} · Lv ${s.me.lvl} ${CLS[s.me.ci].n}</small>`;
 }
 function loggedOut(msg, keep) { // keep: hold unsent progress so logging back in to the same account still saves it
@@ -51,17 +52,23 @@ function loggedOut(msg, keep) { // keep: hold unsent progress so logging back in
   if (mode === "game") toTitle(); else refreshTitle();
   $("#aMsg").textContent = msg || "";
 }
+let regView = false;
 async function auth(kind) {
-  $("#aMsg").textContent = kind === "login" ? "Logging in…" : "Creating your account…";
+  const r = kind === "register", msg = $(r ? "#rMsg" : "#aMsg"), name = $(r ? "#rName" : "#aName").value.trim(), pass = $(r ? "#rPass" : "#aPass").value;
+  if (r && pass !== $("#rPass2").value) { msg.textContent = "The passwords don't match."; return snd("error") }
+  msg.textContent = r ? "Creating your account…" : "Logging in…";
   try {
-    const d = await api(kind, { method: "POST", body: JSON.stringify({ name: $("#aName").value.trim(), pass: $("#aPass").value }) });
+    const d = await api(kind, { method: "POST", body: JSON.stringify({ name, pass }) });
     Object.assign(ACCT, { name: d.name, token: d.token, save: d.save, dirty: false }); localStorage.setItem("er-acct", JSON.stringify({ name: d.name, token: d.token }));
     if (ACCT.left && ACCT.left.name === d.name) { ACCT.save = ACCT.left.save; ACCT.dirty = true; pushSave() } ACCT.left = null;
-    $("#aPass").value = ""; $("#aMsg").textContent = ""; refreshTitle(); snd("save");
-  } catch (e) { $("#aMsg").textContent = e.message; snd("error") }
+    ["#aPass", "#rPass", "#rPass2"].forEach(k => $(k).value = ""); msg.textContent = ""; regView = false; refreshTitle(); snd("save");
+  } catch (e) { msg.textContent = e.message; snd("error") }
 }
 $("#acct").onsubmit = e => { e.preventDefault(); auth("login") };
-$("#bReg").onclick = () => auth("register");
+$("#reg").onsubmit = e => { e.preventDefault(); auth("register") };
+const regSwap = on => { regView = on; $("#rMsg").textContent = $("#aMsg").textContent = ""; if (on) $("#rName").value ||= $("#aName").value; refreshTitle(); $(on ? "#rName" : "#aName").focus() };
+$("#bReg").onclick = () => regSwap(true);
+$("#bBack").onclick = () => regSwap(false);
 $("#bOut").onclick = async () => { await pushSave(); api("logout", { method: "POST" }).catch(() => { }); loggedOut() };
 if (ACCT.token) { $("#who").textContent = "Loading your hero…"; $("#tmenu").hidden = false; $("#bNew").disabled = true; /* until the cloud save arrives, so a new game can't replace it */ api("save").then(d => { ACCT.name = d.name; ACCT.save = d.save; refreshTitle() }, e => e.status === 401 ? loggedOut("Your session ended. Log in again.") : ($("#who").textContent = e.message)) }
 else refreshTitle();
