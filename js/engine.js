@@ -35,17 +35,19 @@ const REGION = {
 const RECTS = [];
 
 /* ---------- Surfaces (world/surfaces.js): the authoritative collision ----------
-   One byte per source pixel of the 1254 px map (one source pixel = KS world px): 0 L0 floor, 1 L1 terrace, 2 L2 summit,
-   10-17 ramps, 255 blocked (cliff, water, lava, edge). Port of the map handoff's runtime/navigation.js:
+   One byte per cell of a GN x GN grid over the map (one cell = GK world px): 0 L0 floor, 1 L1 terrace, 2 L2 summit,
+   10-17 ramps, 255 blocked (cliff, rail, water, lava, edge). Ramps, spawn and boss clearings stay in 1254 px source
+   coordinates (x KS for world px). Port of the map package's runtime/navigation.js:
    the same surface connects, two different floors never do, and a ramp joins only its two levels, at its two ends. */
-const SURF = new Uint8Array(SRC * SRC), SPAWN = { x: NAV.spawn[0] * KS, y: NAV.spawn[1] * KS };
+const GN = NAV.g || SRC, GK = MW / GN;
+const SURF = new Uint8Array(GN * GN), SPAWN = { x: NAV.spawn[0] * KS, y: NAV.spawn[1] * KS };
 {
   const code = { a: 0, b: 1, c: 2, x: 255 }; for (let k = 0; k < 8; k++) code[String.fromCharCode(107 + k)] = 10 + k;
   let i = 0, n = 0;
   for (let j = 0; j < SURF_RLE.length; j++) { const ch = SURF_RLE.charCodeAt(j); if (ch < 58) { n = n * 10 + ch - 48; continue } const k = n || 1; SURF.fill(code[SURF_RLE[j]], i, i + k); i += k; n = 0 }
 }
 const RAMPS = {}; for (const r of NAV.ramps) RAMPS[r.surface_id] = r;
-const surfAt = (x, y) => { const a = Math.floor(x / KS), b = Math.floor(y / KS); return a < 0 || b < 0 || a >= SRC || b >= SRC ? 255 : SURF[b * SRC + a] };
+const surfAt = (x, y) => { const a = Math.floor(x / GK), b = Math.floor(y / GK); return a < 0 || b < 0 || a >= GN || b >= GN ? 255 : SURF[b * GN + a] };
 function rampT(r, x, y) { const dx = r.upper[0] - r.lower[0], dy = r.upper[1] - r.lower[1]; return clamp(((x / KS - r.lower[0]) * dx + (y / KS - r.lower[1]) * dy) / (dx * dx + dy * dy), 0, 1) }
 // Height in levels at a world point (ramps blend between their two levels); null if blocked.
 function levelAt(x, y) { const s = surfAt(x, y); if (s <= 2) return s; const r = RAMPS[s]; return r ? r.from_level + rampT(r, x, y) * (r.to_level - r.from_level) : null }
@@ -58,10 +60,10 @@ function edgeOk(a, b, x, y, qx, qy) {
   const flat = ar ? b : a, t = ar ? rampT(r, x, y) : rampT(r, qx, qy);
   return (flat === r.from_level && t <= r.endpoint_tolerance) || (flat === r.to_level && t >= 1 - r.endpoint_tolerance);
 }
-// The feet box is centred on x with its bottom edge at y. Probes run round its edge, never more than one source pixel apart.
+// The feet box is centred on x with its bottom edge at y. Probes run round its edge, never more than one cell apart.
 function probes(hw, hh) {
   const k = `${hw},${hh}`; if (probes[k]) return probes[k];
-  const nx = Math.max(1, Math.ceil(2 * hw / KS)), ny = Math.max(1, Math.ceil(hh / KS)), o = [];
+  const nx = Math.max(1, Math.ceil(2 * hw / GK)), ny = Math.max(1, Math.ceil(hh / GK)), o = [];
   for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) if (i === 0 || i === nx || j === 0 || j === ny) o.push([-hw + 2 * hw * i / nx, -hh * j / ny]);
   return probes[k] = o;
 }
@@ -78,9 +80,9 @@ function boxHits(x, y, hw, hh) {
 const walkable = (x, y) => !boxHits(x, y, 6, 4);
 // Teleports (backstab, ultimate cuts, leaps) may land only on the same floor and land they left from.
 const sameGround = (x0, y0, x1, y1, hw = 10, hh = 8) => !boxHits(x1, y1, hw, hh) && surfAt(x0, y0) === surfAt(x1, y1) && regAt(x0, y0) === regAt(x1, y1);
-// Moves an entity {x, y, hw, hh} with axis separation and steps under one source pixel. Returns true if it bumped something.
+// Moves an entity {x, y, hw, hh} with axis separation and steps no longer than one cell. Returns true if it bumped something.
 function moveEnt(e, dx, dy) {
-  const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 6)); let bump = false;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / GK)); let bump = false;
   for (let i = 0; i < n; i++) {
     const nx = e.x + dx / n; if (stepOk(e.x, e.y, nx, e.y, e.hw, e.hh) && !rectHit(nx, e.y, e.hw, e.hh)) e.x = nx; else bump = true;
     const ny = e.y + dy / n; if (stepOk(e.x, e.y, e.x, ny, e.hw, e.hh) && !rectHit(e.x, ny, e.hw, e.hh)) e.y = ny; else bump = true;
@@ -104,10 +106,10 @@ const LQ = { water: null, lava: null };
 {
   const im = new Image();
   im.onload = () => {
-    const c = document.createElement("canvas"); c.width = c.height = SRC; const g = c.getContext("2d"); g.drawImage(im, 0, 0);
-    const d = g.getImageData(0, 0, SRC, SRC), w = new ImageData(SRC, SRC), l = new ImageData(SRC, SRC);
+    const S = im.width, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, S, S), w = new ImageData(S, S), l = new ImageData(S, S);
     for (let i = 0; i < d.data.length; i += 4) { if (d.data[i + 2] > 128) w.data[i + 3] = 255; if (d.data[i] > 128) l.data[i + 3] = 255 }
-    const mk = id => { const k = document.createElement("canvas"); k.width = k.height = SRC; k.getContext("2d").putImageData(id, 0, 0); return k };
+    const mk = id => { const k = document.createElement("canvas"); k.width = k.height = S; k.getContext("2d").putImageData(id, 0, 0); return k };
     LQ.water = mk(w); LQ.lava = mk(l); LOAD.n++;
   };
   im.src = "assets/map/liquid.png";
@@ -129,7 +131,7 @@ const PAT = {
 const LTMP = document.createElement("canvas"), lg = LTMP.getContext("2d");
 function liquidPass(mask, pat, ox, oy, alpha, op, cx0, cy0, vw, vh) {
   lg.globalCompositeOperation = "copy"; lg.imageSmoothingEnabled = false; lg.globalAlpha = 1;
-  lg.drawImage(mask, cx0 / KS, cy0 / KS, vw / KS, vh / KS, 0, 0, vw, vh);
+  const ms = mask.width / MW; lg.drawImage(mask, cx0 * ms, cy0 * ms, vw * ms, vh * ms, 0, 0, vw, vh);
   lg.globalCompositeOperation = "source-in";
   if (typeof pat === "string") { lg.fillStyle = pat; lg.fillRect(0, 0, vw, vh) }
   else { const p = lg.createPattern(pat, "repeat"); p.setTransform(new DOMMatrix().translate(Math.round(-cx0 + ox), Math.round(-cy0 + oy))); lg.fillStyle = p; lg.fillRect(0, 0, vw, vh) }

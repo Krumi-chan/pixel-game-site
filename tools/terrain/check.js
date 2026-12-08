@@ -1,25 +1,26 @@
 /* Map collision check. Run on play.html in the browser console (served over http):
      await fetch("tools/terrain/check.js", { cache: "reload" }).then(r => r.text()).then(eval)
-   Uses the game's own stepOk / moveEnt with the hero's feet box (P.hw x P.hh). Coordinates in source pixels unless noted. */
+   Uses the game's own stepOk / moveEnt with the hero's feet box (P.hw x P.hh). Coordinates in source pixels unless noted;
+   the floods run over the collision grid (GN x GN cells of GK world px). */
 (() => {
-  const hw = P.hw, hh = P.hh, W = SRC, at = (x, y) => [(x + .5) * KS, (y + .5) * KS];
+  const hw = P.hw, hh = P.hh, W = GN, at = (x, y) => [(x + .5) * GK, (y + .5) * GK], cell = v => v * KS / GK, src = v => v * GK / KS;
   const inPoly = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [xi, yi] = p[i], [xj, yj] = p[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c } return c };
   const plaza = (x, y) => inPoly(NAV.hub, x, y) || NAV.bridges.some(b => inPoly(b.polygon, x, y));
-  // Flood over the source-pixel lattice with the engine's step rule. block(x, y) excludes source pixels.
+  // Flood over the grid with the engine's step rule. block(x, y) excludes cells (given in source pixels).
   function flood(sx, sy, block) {
     const seen = new Uint8Array(W * W), q = new Int32Array(W * W); let h = 0, t = 0;
-    const s0 = Math.floor(sy) * W + Math.floor(sx); seen[s0] = 1; q[t++] = s0;
+    const s0 = Math.floor(cell(sy)) * W + Math.floor(cell(sx)); seen[s0] = 1; q[t++] = s0;
     while (h < t) {
       const i = q[h++], x = i % W, y = (i / W) | 0, [wx, wy] = at(x, y);
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= W) continue;
-        const j = ny * W + nx; if (seen[j] || (block && block(nx, ny))) continue;
+        const j = ny * W + nx; if (seen[j] || (block && block(src(nx + .5), src(ny + .5)))) continue;
         const [qx, qy] = at(nx, ny); if (stepOk(wx, wy, qx, qy, hw, hh) && !rectHit(qx, qy, hw, hh)) { seen[j] = 1; q[t++] = j }
       }
     }
     return seen;
   }
-  const has = (S, x, y) => S[Math.floor(y) * W + Math.floor(x)] === 1;
+  const has = (S, x, y) => S[Math.floor(cell(y)) * W + Math.floor(cell(x))] === 1;
   const regions = S => { const o = {}; for (let i = 0; i < S.length; i++) if (S[i]) { const r = regAt(...at(i % W, (i / W) | 0)); o[r] = (o[r] || 0) + 1 } return o };
   const out = {};
   // 1. Everything reachable from the spawn point.
@@ -58,8 +59,8 @@
   // 4. Bypass sweep: random straight walks must never change floor level except through a ramp, nor change biome except through the plaza.
   let bad = [], walks = 0;
   for (let n = 0; n < 6000; n++) {
-    const x = Math.random() * W, y = Math.random() * W; if (SURF[Math.floor(y) * W + Math.floor(x)] === 255 || boxHits(x * KS, y * KS, hw, hh)) continue;
-    const e = { x: x * KS, y: y * KS, hw, hh }, a = Math.random() * 6.283; walks++;
+    const x = Math.random() * W, y = Math.random() * W; if (SURF[Math.floor(y) * W + Math.floor(x)] === 255 || boxHits(x * GK, y * GK, hw, hh)) continue;
+    const e = { x: x * GK, y: y * GK, hw, hh }, a = Math.random() * 6.283; walks++;
     let ls = surfAt(e.x, e.y), lr = regAt(e.x, e.y);
     for (let k = 0; k < 120; k++) {
       moveEnt(e, Math.cos(a) * 4, Math.sin(a) * 4);
