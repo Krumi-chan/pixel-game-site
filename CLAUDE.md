@@ -37,6 +37,7 @@ Shared by two people, each using their own Claude on their own device. Both Clau
 - Run `git pull` before starting any change.
 - One feature per branch (`git checkout -b feature-name`). Don't push straight to `main`.
 - Push the branch and open a pull request. The other person reviews and merges it.
+- Claude sessions (Seiya's standing rule, 8 Dec 2026): when an update is finished and tested, open the pull request and merge it into `main` right away, so it goes live on the web. Don't wait for a review. First merge `origin/main` into the branch and fix any conflicts.
 - Keep changes small and focused, so two people editing the same file rarely conflict.
 - On a merge conflict, keep both people's work unless one side clearly replaces the other. Ask if unsure.
 - Never force-push to `main`.

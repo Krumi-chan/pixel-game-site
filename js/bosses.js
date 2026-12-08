@@ -692,9 +692,11 @@ function bossOverlay() {
 }
 
 /* ---------- Controller ---------- */
+// A beaten fight comes back 5 minutes (real time, saved in me.bossT) after its last body fell. me.bosses keeps the progress.
+const RESPAWN = 5 * 60 * 1000, bossDown = b => Date.now() - ((me.bossT || {})[b.lead.id] || 0) < RESPAWN;
 function resetBoss(b) {
   const c = b.cfg = BCFG[b.id];
-  Object.assign(b, { x: b.hx, y: b.hy, hp: b.mhp, lastHp: b.mhp, poise: 0, state: b.clone || me.bosses[b.id] || b.sidekick && me.bosses[b.lead.id] ? "gone" : "sleep", t: 0, cd: 1.5, act: null, face: -1, flash: 0, tellFlash: 0, stagger: 0, inv: false, z: 0, vz: 0, dead: false, boss: true, phase: 1, anim: 0,
+  Object.assign(b, { x: b.hx, y: b.hy, hp: b.mhp, lastHp: b.mhp, poise: 0, state: b.clone || bossDown(b) ? "gone" : "sleep", t: 0, cd: 1.5, act: null, face: -1, flash: 0, tellFlash: 0, stagger: 0, inv: false, z: 0, vz: 0, dead: false, boss: true, phase: 1, anim: 0,
     r: c.r, h: c.h, hw: c.hw, hh: c.hh, hide: false, step: 0, mode: "idle", modeT: 0, q: [], cds: {}, clock: 0, hist: [], nextK: null, jump: null, mound: null, moving: false, rot: 0,
     props: null, mines: [], pits: [], sinkT: 0, sandT: 2, holes: null, wall: null, royal: null, tp: null, blinkT: 1.4, crackT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false });
   if (!walkable(b.x, b.y)) { const q = spotNear(b.x, b.y, 10, 120); if (q) { b.x = b.hx = q.x; b.y = b.hy = q.y } }
@@ -725,7 +727,7 @@ function bossDie(b) {
   b.dead = true; b.state = "dying"; b.t = 2.4; b.hide = false; b.inv = true; b.z = 0; b.rot = 0;
   slowmo(1, .3); hitstop(.3); flash(.7, "#ffffff"); shake(.8); snd("boss-roar", { rate: .7 });
   const m = liveMate(b); if (m) { activeBoss = m; if (m.cfg.onMateDie) m.cfg.onMateDie(m, b); return } // the fight goes on
-  for (const x of b.team) me.bosses[x.id] = true;
+  for (const x of b.team) me.bosses[x.id] = true; (me.bossT ||= {})[b.lead.id] = Date.now();
   FOES.forEach(e => { if (!e.dead) { e.quiet = 1; killFoe(e) } });
 }
 // Speed of everything a boss does: its base pace, +15 % per phase.
@@ -786,7 +788,7 @@ function updBosses(dt) {
   updBFX(dt); P.mud = 1; P.ice = 0;
   if (DEV && DEV.god && mode === "game") me.hp = stats().mhp;
   for (const b of BOSSES) {
-    if (b.state === "gone") continue;
+    if (b.state === "gone") { if (b === b.lead && !bossDown(b) && b.team.every(x => x.state === "gone")) { b.team.forEach(resetBoss); toastMsg((b.tn || b.n) + " has returned.") } continue }
     const c = b.cfg; b.flash -= dt; b.tellFlash -= dt; b.anim += dt; b.modeT += dt; b.clock += dt; b.clangT -= dt;
     for (let i = b.q.length - 1; i >= 0; i--) { const e = b.q[i]; if ((e.t -= dt) <= 0) { b.q.splice(i, 1); e.fn() } }
     if (b.state === "dying") {
@@ -861,6 +863,12 @@ function awaken(b, dt) {
   if (b.t > 3.4) { b.state = "fight"; if (lead) CINE = null; P.iframes = .6; b.cd = .8 } // 0.8 s grace before the first move
 }
 
+// The "seiya" account only (js/ui.js Hero tab): teleport to a spot near a guardian's home without touching the fight.
+function bossTeleport(id) {
+  const b = BOSSES.find(x => x.id === id); if (!b || mode !== "game" || CINE) return;
+  for (let r = 320; r < 700; r += 40) for (let q = 0; q < 6.28; q += .5) { const x = b.hx + Math.cos(q) * r, y = b.hy + Math.sin(q) * r * .7; if (walkable(x, y)) { freeHero(); P.x = x; P.y = y; P.z = 0; CAM.x = x; CAM.y = y; flash(.3, "#ffffff"); snd("boss-teleport"); return } }
+}
+
 /* ---------- Drawing ---------- */
 // Which sequence and frame the boss shows now.
 function bossPose(b) {
@@ -909,7 +917,7 @@ function drawBossBoxes(b, seq, i) { // dev: collision body (green), hurt circle 
 /* ---------- Dev tools: ?dev (selector, hitboxes, god mode) and ?bosslab (animation viewer) ---------- */
 const DEV = /[?&](dev|bosslab)\b/.test(location.search) ? { box: true, god: false, lab: /bosslab/.test(location.search), li: 0, si: 0, flip: 1 } : null;
 const BOSSDEV = { // also handy from the console
-  go(id) { let b = BOSSES.find(x => x.id === id); if (!b || mode !== "game") return; if (b.sidekick) b = b.lead;
+  go(id) { let b = BOSSES.find(x => x.id === id); if (!b || mode !== "game") return; if (b.sidekick) b = b.lead; if (me.bossT) delete me.bossT[b.id];
     for (const x of b.team) { delete me.bosses[x.id]; clearBossStuff(x); resetBoss(x) } activeBoss = null; CINE = null; freeHero();
     for (let r = 300; r < 700; r += 40) for (let q = 0; q < 6.28; q += .5) { const x = b.hx + Math.cos(q) * r, y = b.hy + Math.sin(q) * r * .7; if (walkable(x, y)) { P.x = x; P.y = y; CAM.x = x; CAM.y = y; return b } } },
   atk(k, id) { const b = id ? BOSSES.find(x => x.id === id) : activeBoss; if (b && b.state === "fight" && b.cfg.atk[k]) { if (b.act) endAct(b, true); b.stagger = 0; b.mode = "idle"; startAct(b, k) } },
