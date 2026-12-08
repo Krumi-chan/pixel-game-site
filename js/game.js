@@ -118,13 +118,14 @@ function respawn() {
 // Damage an enemy or boss from the player. Returns damage dealt.
 function dealDmg(e, mult, o = {}) {
   if (!e || e.dead || e.inv) return 0;
+  if (e.immune && e.immune(o)) return 0; // boss hooks in js/bosses.js: shields, the Scarab King while his Queen lives
   const st = stats(), back = me.ci === 2 && !e.boss && Math.sign(P.x - e.x) === -Math.sign(e.face || 1); // Assassin: Backstab
   let crit = back || Math.random() < st.crit + (o.critBonus || 0) || P.counter > 0 && !o.noCounter;
   if (back) mult *= 1.5;
   if (me.ci === 4) mult *= 1 + .6 * (1 - Math.max(0, me.hp) / st.mhp); // Berserker: Bloodlust
   if (P.counter > 0 && !o.noCounter) { P.counter = 0; mult *= 1.5 }
   if (e.stagger > 0) mult *= 1.5;
-  const d = Math.max(1, Math.round(st.atk * mult * ((o.mag ?? P.casting) ? st.mag : st.mel) * rand(.9, 1.1) * (crit ? 1.8 : 1)));
+  const d = Math.max(1, Math.round(st.atk * mult * ((o.mag ?? P.casting) ? st.mag : st.mel) * rand(.9, 1.1) * (crit ? 1.8 : 1) * (e.dmgMul ? e.dmgMul(o) : 1))); // dmgMul: boss armour (Golem), stuck or cracked bosses take more
   e.hp -= d; e.flash = .12; me.ult = Math.min(100, me.ult + (o.ultGain ?? 2.5));
   if (P.fury > 0) me.hp = Math.min(stats().mhp, me.hp + d * .1);
   const kb = o.kb ?? 60, a = o.ang ?? Math.atan2(e.y - P.y, e.x - P.x);
@@ -156,6 +157,7 @@ function updPlayer(dt) {
   const st = stats(), c = CLS[me.ci], wp = WPN[c.w];
   for (const k of ["iframes", "dash", "atkCd", "atkT", "comboT", "parryT", "parryCd", "skillCd", "fireCd", "fury", "storm", "spin", "breath", "counter"]) P[k] -= dt;
   for (const k in P.buf) if ((P.buf[k] -= dt) <= 0) delete P.buf[k];
+  if (P.pin && P.pin(dt)) return; // held by a boss (grab, swallow, frozen): js/bosses.js runs it
   if (P.charges < 2) { P.chargeT += dt; if (P.chargeT > st.dashT) { P.charges++; P.chargeT = 0 } }
   me.mp = Math.min(st.mmp, me.mp + (4 + st.mmp * .02) * dt);
   if (T - P.lastHit > 5) me.hp = Math.min(st.mhp, me.hp + st.mhp * .012 * dt);
@@ -173,7 +175,7 @@ function updPlayer(dt) {
   const was = P.mv; P.mv = il > .1; if (was && !P.mv && P.z === 0) P.stopAt = T;
   if (P.mv && !MOUSE.used) P.aim = Math.atan2(iy, ix);
   const slow = (P.fireCh >= 0 || P.bowCh >= 0 ? .55 : 1) * (P.atkT > 0 ? .45 : 1) * (P.breath > 0 ? .5 : 1) * (P.chgOn ? .5 : 1);
-  const sp = 175 * st.spd * slow, k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * dt);
+  const sp = 175 * st.spd * slow * (P.mud || 1), k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * (P.ice ? .12 : 1) * dt); // mud: icy water slows, ice: slippery floor (set by bosses each frame)
   if (P.dash > 0) { const u = 1 - P.dash / .15; const s = 900 * (1 - u * u * .7); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; if (Math.random() < .9) GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, f: P.lastF, t: .22 }) }
   else if (P.hop) { P.vx *= .98; P.vy = Math.max(P.vy, 160) }
   else { P.vx = lerp(P.vx, ix * sp, k); P.vy = lerp(P.vy, iy * sp, k) }
@@ -325,7 +327,7 @@ function meleeHits(st, wp) {
 function reflectProj(p, perfect) {
   const tgt = p.from && !p.from.dead ? p.from : null, sp = Math.hypot(p.vx, p.vy) * 1.6 + 120;
   const a = tgt ? Math.atan2(tgt.y - (tgt.h || 40) / 2 - p.y, tgt.x - p.x) : Math.atan2(-p.vy, -p.vx);
-  p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.mine = true; p.mult = (p.dmgMult || 1) * (perfect ? 4 : 2.5); p.life = 2.5; p.tint = "#ffe27a"; p.hits = new Set();
+  p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp; p.mine = true; p.refl = 1; p.mult = (p.dmgMult || 1) * (perfect ? 4 : 2.5); p.life = 2.5; p.tint = "#ffe27a"; p.hits = new Set();
   const lv = doParry({ x: p.x, y: p.y + 28 }, perfect); if (lv) { p.mult *= 1 + .6 * lv; p.tint = "#ffffff" } // a charged parry sends it back harder
 }
 
@@ -378,7 +380,7 @@ function updProj(dt) {
         if (dist(p.x, p.y, e.x, e.y - (e.h || 40) / 2) < p.r + (e.r || 16)) {
           p.hits.add(e);
           if (p.boom) { P.casting = p.mag; explode(p.x, p.y, p.boom, p.mult, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0; gone = true; break }
-          dealDmg(e, p.mult, { mag: p.mag, kb: p.kind === "arrow" ? 40 : 30, ang: Math.atan2(p.vy, p.vx), stop: .03 });
+          dealDmg(e, p.mult, { refl: p.refl, mag: p.mag, kb: p.kind === "arrow" ? 40 : 30, ang: Math.atan2(p.vy, p.vx), stop: .03 });
           if (p.splash) { ring(p.x, p.y, 4, p.splash, p.col || "#c58bff", .25, 3); burst(p.x, p.y, 8, ["#e6ccff", "#c58bff"], 160, .3, 3) }
           if (p.pierce-- <= 0) { gone = true; break }
         }

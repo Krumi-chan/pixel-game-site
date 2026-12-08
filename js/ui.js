@@ -202,12 +202,13 @@ function drawHUD(dt) {
   });
   // Boss bar
   const b = activeBoss;
-  if (b && (b.state === "fight" || b.state === "intro")) { const w = Math.min(620, W / s - 40), x = (W / s - w) / 2, y = TOUCH.on ? 300 : by - 78; txt(b.n, W / s / 2, y + 2, 22, b.col2, "center"); txt(b.sub + " · Lv " + b.lvl, W / s / 2, y + 20, 12, "#e8dcff", "center"); bar(x, y + 28, w, 20, b.hp / b.mhp, b.phase === 2 ? "#ff5a4a" : "#e0566b", b.ghost = Math.max(b.hp / b.mhp, (b.ghost ?? 1) - dt * .3)); cx.fillStyle = "#1a1230"; cx.fillRect(x + w / 2 - 1, y + 28, 3, 20) }
+  if (b && (b.state === "fight" || b.state === "intro")) { const w = Math.min(620, W / s - 40), x = (W / s - w) / 2, y = (TOUCH.on ? 300 : by - 78) - (b.partner && b.partner.state === "fight" ? 36 : 0); txt(b.n, W / s / 2, y + 2, 22, b.col2, "center"); txt(b.sub + " · Lv " + b.lvl, W / s / 2, y + 20, 12, "#e8dcff", "center"); bar(x, y + 28, w, 20, b.hp / b.mhp, b.phase === 2 ? "#ff5a4a" : "#e0566b", b.ghost = Math.max(b.hp / b.mhp, (b.ghost ?? 1) - dt * .3)); cx.fillStyle = "#1a1230"; cx.fillRect(x + w / 2 - 1, y + 28, 3, 20);
+    const m = b.partner; if (m && m.state === "fight") { const w2 = w * .6, x2 = (W / s - w2) / 2; txt(m.n + (m.immune && m.immune({ peek: 1 }) ? "  (can't be hurt while the Queen lives)" : ""), W / s / 2, y + 66, 13, m.col2, "center"); bar(x2, y + 72, w2, 10, m.hp / m.mhp, "#e0566b", m.hp / m.mhp) } }
   // Minimap
   buildMini(); const mw = 168, mx = W / s - mw - 14, my = 14;
   rr(mx - 4, my - 4, mw + 8, mw + 30, 12, "#241a3dd9", "#0f0a1e", 3);
   if (MINI) { cx.save(); cx.beginPath(); cx.roundRect(mx, my, mw, mw, 8); cx.clip(); const span = 2400, sx = clamp(P.x - span / 2, 0, MW - span) / 16, sy = clamp(P.y - span / 2, 0, MH - span) / 16; cx.drawImage(MINI, sx, sy, span / 16, span / 16, mx, my, mw, mw); const k = mw / span, ox = mx - sx * 16 * k, oy = my - sy * 16 * k;
-    for (const bb of BOSSES) if (!me.bosses[bb.id]) txt("☠", ox + bb.hx * k, oy + bb.hy * k + 5, 14, "#ff7a8a", "center");
+    for (const bb of BOSSES) if (!me.bosses[bb.id] && !bb.sidekick) txt("☠", ox + bb.hx * k, oy + bb.hy * k + 5, 14, "#ff7a8a", "center");
     for (const ch of CHESTS) if (!me.chests.includes(ch.id) && dist(ch.x, ch.y, P.x, P.y) < 1400) { cx.fillStyle = "#ffe27a"; cx.fillRect(ox + ch.x * k - 2, oy + ch.y * k - 2, 4, 4) }
     for (const e of FOES) if (!e.dead) { cx.fillStyle = "#ff6a7a"; cx.fillRect(ox + e.x * k - 1, oy + e.y * k - 1, 3, 3) }
     cx.save(); cx.translate(ox + P.x * k, oy + P.y * k); cx.rotate(P.aim); cx.fillStyle = "#ffffff"; cx.beginPath(); cx.moveTo(7, 0); cx.lineTo(-5, -5); cx.lineTo(-3, 0); cx.lineTo(-5, 5); cx.fill(); cx.restore(); cx.restore() }
@@ -230,7 +231,7 @@ function drawBigMap() {
   const W = cv.width, H = cv.height, S = Math.min(W, H) * .86, x0 = (W - S) / 2, y0 = (H - S) / 2;
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#0f0a1ecc"; cx.fillRect(0, 0, W, H); buildMini();
   rr(x0 - 8, y0 - 8, S + 16, S + 16, 14, "#241a3d", "#ffe9c4", 4); if (MINI) cx.drawImage(MINI, x0, y0, S, S);
-  const k = S / MW; for (const b of BOSSES) { txt(me.bosses[b.id] ? "✔" : "☠", x0 + b.hx * k, y0 + b.hy * k + 8, 24, me.bosses[b.id] ? "#8affd0" : "#ff7a8a", "center"); txt(b.n, x0 + b.hx * k, y0 + b.hy * k + 24, 12, "#ffffff", "center") }
+  const k = S / MW; for (const b of BOSSES) { if (b.sidekick) continue; txt(me.bosses[b.id] ? "✔" : "☠", x0 + b.hx * k, y0 + b.hy * k + 8, 24, me.bosses[b.id] ? "#8affd0" : "#ff7a8a", "center"); txt(b.n, x0 + b.hx * k, y0 + b.hy * k + 24, 12, "#ffffff", "center") }
   for (const ch of CHESTS) if (!me.chests.includes(ch.id)) { cx.fillStyle = "#ffe27a"; cx.fillRect(x0 + ch.x * k - 3, y0 + ch.y * k - 3, 6, 6) }
   txt("Aurelia Plaza", x0 + SPAWN.x * k, y0 + (SPAWN.y + 200) * k, 14, "#ffe9c4", "center");
   cx.save(); cx.translate(x0 + P.x * k, y0 + P.y * k); cx.rotate(P.aim); cx.fillStyle = "#fff"; cx.strokeStyle = "#1a1230"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(12, 0); cx.lineTo(-8, -8); cx.lineTo(-4, 0); cx.lineTo(-8, 8); cx.closePath(); cx.fill(); cx.stroke(); cx.restore();
@@ -292,9 +293,10 @@ function drawGame(dt) {
   drawHaz(); drawBFX(true); drawLoot();
   const list = worldDrawables().filter(o => o.y > vy - 40 && o.y < vy + vh + 300);
   for (const e of FOES) if (e.x > vx - 100 && e.x < vx + vw + 100 && e.y > vy - 100 && e.y < vy + vh + 150) list.push({ y: e.y, d: () => drawFoe(e) });
-  for (const b of BOSSES) list.push({ y: b.y, d: () => drawBoss(b) });
+  for (const b of BOSSES) { list.push({ y: b.y, d: () => drawBoss(b) }); if (b.props) for (const o of b.props) if (!o.gone) list.push({ y: o.y, d: () => drawProp(b, o) }) } // props: Boar trees, Yeti ice pillars
   list.push({ y: P.y, d: drawPlayer });
   list.sort((a, b) => a.y - b.y).forEach(o => o.d());
+  bossOverlay(); // blizzard, held-hero prompts (js/bosses.js)
   drawProj(); drawBFX(false); if (OPT.nums) drawParts(false); else { PARTS = PARTS.filter(p => p.kind !== "txt"); drawParts(false) } drawParts(true);
   drawHUD(dt);
 }

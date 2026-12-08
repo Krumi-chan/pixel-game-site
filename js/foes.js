@@ -52,6 +52,7 @@ function spawner(dt) {
 const allFoes = () => FOES.concat(BOSSES.filter(b => b.state === "fight" || b.state === "intro"));
 function killFoe(e) {
   if (e.boss) return bossDie(e);
+  if (e.onDie) e.onDie(e); // boss minions: eggs hit back, spore puffs
   e.dead = true; e.st = "dead"; e.deadT = .45; me.kills++;
   if (me.ci === 4) { const h = Math.round(stats().mhp * .06); me.hp = Math.min(stats().mhp, me.hp + h); popText(P.x, P.y - 80, "+" + h, "#7dffb0") } // Berserker: Bloodlust
   const q = me.quest; if (q && e.type === q.type && q.got < q.need && ++q.got >= q.need) finishQuest();
@@ -84,6 +85,7 @@ function steer(e, tx, ty, sp, dt) {
   if (e.wt > 0) { e.wt -= dt; if (e.wt <= 0) e.wa2 = undefined }
 }
 function foeAI(e, dt) {
+  if (e.d.think) return e.d.think(e, dt); // boss-made things (eggs, decoys) run their own code
   const d = e.d, dp = dist(e.x, e.y, P.x, P.y), aggro = !P.dead && (dp < 360 || (e.hp < e.mhp && dp < 700));
   e.t -= dt; e.cd -= dt;
   if (!aggro && (e.st === "idle" || e.st === "chase")) { e.st = "idle"; if (e.t <= 0) { e.t = rand(1.5, 3); e.wa = rand(0, 6.28); e.wm = Math.random() < .6 } if (e.wm) steer(e, e.x + Math.cos(e.wa) * 50, e.y + Math.sin(e.wa) * 50, d.sp * .4, dt); return }
@@ -134,6 +136,7 @@ function foeAI(e, dt) {
 for (const k in EDEF) EDEF[k].parry = true;
 function foeParried(e, perfect) { e.stagger = perfect ? 1.6 : 1; e.st = "rec"; e.t = e.stagger; const a = Math.atan2(e.y - P.y, e.x - P.x); e.kx = Math.cos(a) * 520; e.ky = Math.sin(a) * 520; dealDmg(e, perfect ? 1.2 : .5, { kb: 0, stop: 0, noCounter: 1 }) }
 function drawFoe(e) {
+  if (e.d.draw) return e.d.draw(e);
   const d = e.d, k = e.dead ? e.deadT / .45 : 1, wind = e.st === "wind";
   shadow(e.x, e.y, e.r * (e.z > 0 && !d.float ? .7 : 1), .25 * k);
   if (wind) { // telegraphs
@@ -156,6 +159,7 @@ function drawFoeFallback(e, y, sq, white) {
   cx.save(); cx.translate(x, Math.round(y)); cx.scale(1 + sq, 1 - sq);
   const R = (c, a, b, w, h) => { cx.fillStyle = c; cx.fillRect(a, b, w, h) };
   switch (e.type) {
+    case "shroomling": R(c2, -4, -12, 8, 12); R(c1, -12, -24, 24, 12); R(c1, -8, -27, 16, 4); R("#ffffff", -8, -21, 4, 4); R("#ffffff", 3, -20, 3, 3); R("#2a2236", f * 2 - 3, -9, 2, 3); R("#2a2236", f * 2 + 2, -9, 2, 3); break;
     case "slime": R(c2, -16, -22, 32, 22); R(c1, -14, -26, 28, 24); R(c1, -10, -30, 20, 6); R("#ffffff88", -9, -24, 6, 6); R("#2a2236", -6 * f - 3, -18, 4, 5); R("#2a2236", 6 * f - 1, -18, 4, 5); break;
     case "sproutling": R(c2, -6, -18, 12, 18); R(c1, -14, -34, 28, 16); R("#ffffff", -8, -30, 4, 4); R("#ffffff", 4, -28, 4, 4); R("#2a2236", f * 3 - 2, -12, 3, 3); R("#2a2236", -4, -4, 3, 4); R("#2a2236", 2, -4, 3, 4); break;
     case "frostwolf": R(c2, -18, -22, 30, 12); R(c1, -18, -26, 30, 14); R(c1, f * 10 - 6, -34, 14, 14); R(c2, f * 16 - 2, -28, 6, 5); R("#2a2236", f * 12, -30, 3, 3); R(c2, -16, -12, 4, 12); R(c2, 6, -12, 4, 12); R(c1, -f * 20 - 4, -28, 8, 5); break;
@@ -190,7 +194,8 @@ const BOSSES = [
   { id: "dragon", n: "Inferno Dragon", sub: "Tyrant of Ashfall", hx: 1136 * KS, hy: 421 * KS, mhp: 950, atk: 16, r: 58, h: 150, lvl: 5, col: "#e0603a", col2: "#ffd27a", gold: 400, xp: 400, roar: .7 },
   { id: "boar", n: "Thornback Boar", sub: "Terror of the Meadows", hx: 355 * KS, hy: 543 * KS, mhp: 1300, atk: 20, r: 52, h: 100, lvl: 8, col: "#a8784a", col2: "#8ac86a", gold: 600, xp: 650, spd: 1.3, roar: 1.1, scol: "rgba(230,245,190,.9)", wcol: "rgba(190,230,140,.9)", bcols: ["#a8c878", "#d8c8a0"], pcol: "#9ad07a", spitSnd: "swing", dust: ["#b8d79a", "#d8c8a0"] },
   { id: "mushroom", n: "Mushroom King", sub: "Sovereign of Spores", hx: 108 * KS, hy: 415 * KS, mhp: 1900, atk: 24, r: 52, h: 130, lvl: 10, col: "#b85a8a", col2: "#f2e6d0", gold: 800, xp: 900, roar: .9 },
-  { id: "scarab", n: "Scarab Queen", sub: "Jewel of the Dunes", hx: 624 * KS, hy: 828 * KS, mhp: 2300, atk: 27, r: 52, h: 110, lvl: 13, col: "#3aa89a", col2: "#ffd27a", gold: 1000, xp: 1300, spd: 1.1, roar: 1.3, pcol: "#ffd27a", spitSnd: "sand-rumble", minion: "scorpion" },
+  { id: "scarab", n: "Scarab Queen", sub: "Jewel of the Dunes", hx: 624 * KS, hy: 828 * KS, mhp: 1300, atk: 25, r: 52, h: 110, lvl: 13, col: "#3aa89a", col2: "#ffd27a", gold: 700, xp: 900, spd: 1.1, roar: 1.3, pcol: "#ffd27a", spitSnd: "sand-rumble", minion: "scorpion" },
+  { id: "scarabking", n: "Scarab King", sub: "Consort of the Dunes", hx: 624 * KS + 150, hy: 828 * KS + 20, mhp: 1600, atk: 30, r: 52, h: 125, lvl: 13, col: "#5a4ab8", col2: "#ffd27a", gold: 700, xp: 900, roar: 1, sidekick: 1 }, // fights beside the Queen (js/bosses.js)
   { id: "sandworm", n: "Dune Sandworm", sub: "Terror Beneath the Dunes", hx: 759 * KS, hy: 1128 * KS, mhp: 3200, atk: 32, r: 50, h: 160, lvl: 15, col: "#d89a5a", col2: "#7a4a3a", gold: 1400, xp: 1800, roar: .6 },
   { id: "wraith", n: "Frost Wraith", sub: "Whisper of the Peaks", hx: 622 * KS, hy: 365 * KS, mhp: 3700, atk: 35, r: 36, h: 160, lvl: 18, col: "#bcd8f0", col2: "#8fd0ff", gold: 1800, xp: 2400, spd: 1.1, roar: 1.5, scol: "rgba(210,240,255,.9)", pcol: "#cfeeff", spitSnd: "ice-shatter" },
   { id: "yeti", n: "Frost Yeti", sub: "Fury of Frostpeak", hx: 577 * KS, hy: 88 * KS, mhp: 5000, atk: 40, r: 54, h: 150, lvl: 20, col: "#e8f2fa", col2: "#6a8ab8", gold: 2400, xp: 3200, roar: .65 }
