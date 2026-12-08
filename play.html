@@ -35,7 +35,8 @@ h3{margin:0 0 8px}
 .card[aria-pressed="true"]{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac),0 0 18px var(--ac)}
 .card canvas{display:block;margin:0 auto;width:72px;height:84px;image-rendering:pixelated}
 .card b{display:block;font-size:15px}.card small{opacity:.75}
-#nm{font:inherit;font-size:20px;text-align:center;color:var(--cream);background:#1a1230;border:3px solid #4a3a6a;border-radius:10px;padding:8px;width:240px;user-select:text;-webkit-user-select:text}
+#acct{min-width:280px}#acct .fld{width:100%}#acct p{margin:0;min-height:1.4em;font-size:14px}
+.fld,#nm{font:inherit;font-size:20px;text-align:center;color:var(--cream);background:#1a1230;border:3px solid #4a3a6a;border-radius:10px;padding:8px;width:240px;user-select:text;-webkit-user-select:text}
 #info{max-width:620px;font-size:15px}.dim{opacity:.72}
 #toast{position:fixed;left:50%;top:22%;transform:translate(-50%,10px);max-width:min(680px,92vw);color:var(--cream);background:var(--panel);border:3px solid #0f0a1e;border-radius:10px;padding:8px 14px;font-size:16px;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -68,11 +69,20 @@ input[type=range]{width:180px;accent-color:#c58bff}
 <section id="title" class="scr">
   <h1>ETERNAL<span>REALMS</span></h1>
   <p class="tag">Eight guardians. Four lands. One plaza at the heart of it all.</p>
-  <div class="menu">
+  <form id="acct" class="box menu" hidden>
+    <input id="aName" class="fld" type="text" maxlength="16" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="off" spellcheck="false">
+    <input id="aPass" class="fld" type="password" maxlength="128" placeholder="Password" aria-label="Password" autocomplete="current-password">
+    <button class="btn" id="bLogin" type="submit" data-sfx>Log in</button>
+    <button class="btn ghost" id="bReg" type="button" data-sfx>Create account</button>
+    <p id="aMsg" class="dim" role="status"></p>
+  </form>
+  <div class="menu" id="tmenu" hidden>
+    <p id="who" class="tag"></p>
     <button class="btn" id="bCont" data-sfx hidden>Continue</button>
     <button class="btn" id="bNew" data-sfx>New Game</button>
     <button class="btn ghost" id="bHow" data-sfx>Controls</button>
     <button class="btn ghost" id="bSet" data-sfx>Settings</button>
+    <button class="btn ghost small" id="bOut" data-sfx>Log out</button>
   </div>
   <p id="loading"></p>
 </section>

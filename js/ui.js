@@ -1,6 +1,24 @@
 /* Eternal Realms screens and loop: title, character creation, HUD, pause menu, shops, map, saving, music, touch controls.
    Loaded last; starts the main loop. */
-const SAVE_KEY = "er-save-2";
+/* Saves live on the server under the player's account (functions/api); ACCT.save is the copy in memory. */
+const ACCT = { name: "", token: "", save: null, dirty: false, left: null };
+try { const a = JSON.parse(localStorage.getItem("er-acct") || "{}"); ACCT.name = a.name || ""; ACCT.token = a.token || "" } catch (e) { }
+let upT = null;
+async function api(path, opt = {}) {
+  let r; try { r = await fetch("/api/" + path, { ...opt, headers: { "content-type": "application/json", ...(ACCT.token && { authorization: "Bearer " + ACCT.token }) } }) }
+  catch (e) { throw new Error("Can't reach the server. Check your connection.") }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || "The server had a problem. Try again."), { status: r.status });
+  return d;
+}
+async function pushSave(keepalive) { // send the latest save now; UI.save() calls this at most every 15 s
+  clearTimeout(upT); upT = null; if (!ACCT.dirty || !ACCT.token) return;
+  ACCT.dirty = false;
+  try { await api("save", { method: "PUT", body: JSON.stringify({ save: ACCT.save }), keepalive }) }
+  catch (e) { ACCT.dirty = true; if (e.status === 401) return loggedOut("Your session ended. Log in again to keep saving.", true); if (!keepalive) { UI.toast("Couldn't reach the server. Your progress will save when it's back."); upT = setTimeout(pushSave, 15000) } }
+}
+addEventListener("pagehide", () => pushSave(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) pushSave(true) });
 let mode = "title", paused = false, last = performance.now(), saveT = 0, zoneCard = null, bannerQ = null, introT = 0;
 const hpGhost = { v: 1 };
 const UI = {
@@ -10,9 +28,11 @@ const UI = {
   music(name) { if (!window.AUDIO) return; if (name) return AUDIO.music(name); const r = regAt(P.x, P.y); AUDIO.music(activeBoss && activeBoss.state === "fight" ? "boss" : REGION[r].music) },
   save() {
     if (mode !== "game" || P.dead) return;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, map: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); UI.saved = 1.5 } catch (e) { }
+    if (!ACCT.token) return;
+    ACCT.save = JSON.parse(JSON.stringify({ v: 2, map: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); ACCT.dirty = true; UI.saved = 1.5;
+    if (!upT) upT = setTimeout(pushSave, 15000);
   },
-  load() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); return d && d.v === 2 ? d : null } catch (e) { return null } },
+  load() { const d = ACCT.save; return d && d.v === 2 ? d : null },
   death() { $("#death").hidden = false; snd("ui-open") }
 };
 window.UI = UI;
@@ -21,10 +41,32 @@ window.UI = UI;
 function show(id) { ["title", "create", "intro"].forEach(s => $("#" + s).hidden = s !== id) }
 function unlockAudio() { if (window.AUDIO && !unlockAudio.done) { unlockAudio.done = 1; AUDIO.unlock(); if (mode !== "game") AUDIO.music("title") } }
 addEventListener("pointerdown", unlockAudio); addEventListener("keydown", unlockAudio);
-function refreshTitle() { const s = UI.load(); $("#bCont").hidden = !s; if (s) $("#bCont").innerHTML = `Continue <small>${s.me.name} · Lv ${s.me.lvl} ${CLS[s.me.ci].n}</small>` }
-refreshTitle();
+function refreshTitle() {
+  $("#acct").hidden = !!ACCT.token; $("#tmenu").hidden = !ACCT.token; $("#bNew").disabled = false; $("#who").textContent = "Signed in as " + ACCT.name;
+  const s = UI.load(); $("#bCont").hidden = !s; if (s) $("#bCont").innerHTML = `Continue <small>${s.me.name} · Lv ${s.me.lvl} ${CLS[s.me.ci].n}</small>`;
+}
+function loggedOut(msg, keep) { // keep: hold unsent progress so logging back in to the same account still saves it
+  ACCT.left = keep && ACCT.dirty ? { name: ACCT.name, save: ACCT.save } : null;
+  Object.assign(ACCT, { name: "", token: "", save: null, dirty: false }); clearTimeout(upT); upT = null; localStorage.removeItem("er-acct");
+  if (mode === "game") toTitle(); else refreshTitle();
+  $("#aMsg").textContent = msg || "";
+}
+async function auth(kind) {
+  $("#aMsg").textContent = kind === "login" ? "Logging in…" : "Creating your account…";
+  try {
+    const d = await api(kind, { method: "POST", body: JSON.stringify({ name: $("#aName").value.trim(), pass: $("#aPass").value }) });
+    Object.assign(ACCT, { name: d.name, token: d.token, save: d.save, dirty: false }); localStorage.setItem("er-acct", JSON.stringify({ name: d.name, token: d.token }));
+    if (ACCT.left && ACCT.left.name === d.name) { ACCT.save = ACCT.left.save; ACCT.dirty = true; pushSave() } ACCT.left = null;
+    $("#aPass").value = ""; $("#aMsg").textContent = ""; refreshTitle(); snd("save");
+  } catch (e) { $("#aMsg").textContent = e.message; snd("error") }
+}
+$("#acct").onsubmit = e => { e.preventDefault(); auth("login") };
+$("#bReg").onclick = () => auth("register");
+$("#bOut").onclick = async () => { await pushSave(); api("logout", { method: "POST" }).catch(() => { }); loggedOut() };
+if (ACCT.token) { $("#who").textContent = "Loading your hero…"; $("#tmenu").hidden = false; $("#bNew").disabled = true; /* until the cloud save arrives, so a new game can't replace it */ api("save").then(d => { ACCT.name = d.name; ACCT.save = d.save; refreshTitle() }, e => e.status === 401 ? loggedOut("Your session ended. Log in again.") : ($("#who").textContent = e.message)) }
+else refreshTitle();
 document.querySelectorAll("[data-sfx]").forEach(b => b.addEventListener("click", () => snd("ui-click")));
-$("#bNew").onclick = () => { if (UI.load() && !confirm("Start a new game? Your saved hero will be replaced when you next save.")) return; mode = "create"; show("create"); buildCreate() };
+$("#bNew").onclick = () => { if (UI.load() && !confirm("Start a new game? Your saved hero will be replaced when you next save.")) return; $("#nm").value ||= ACCT.name; mode = "create"; show("create"); buildCreate() };
 $("#bCont").onclick = () => { const s = UI.load(); if (!s) return; startGame(s) };
 $("#bHow").onclick = () => openMenu("Controls", true);
 $("#bSet").onclick = () => openMenu("Settings", true);
@@ -87,8 +129,9 @@ function tab(t) {
 const OPT = Object.assign({ shake: true, nums: true }, JSON.parse(localStorage.getItem("er-opt") || "{}"));
 const saveOpt = () => localStorage.setItem("er-opt", JSON.stringify(OPT));
 $("#bClose").onclick = closeMenu;
-$("#mSave").onclick = () => { UI.save(); snd("save"); UI.toast("Game saved") };
-$("#mQuit").onclick = () => { UI.save(); closeMenu(); mode = "title"; $("#hudDom").hidden = true; $("#touch").hidden = true; show("title"); refreshTitle(); if (window.AUDIO) AUDIO.music("title") };
+$("#mSave").onclick = async () => { UI.save(); await pushSave(); if (!ACCT.dirty) { snd("save"); UI.toast("Game saved") } };
+function toTitle() { closeMenu(); mode = "title"; $("#hudDom").hidden = true; $("#touch").hidden = true; show("title"); refreshTitle(); if (window.AUDIO) AUDIO.music("title") }
+$("#mQuit").onclick = () => { UI.save(); pushSave(); toTitle() };
 
 /* ---------- Shops ---------- */
 const COST = {
