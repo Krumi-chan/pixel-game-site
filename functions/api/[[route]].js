@@ -1,7 +1,8 @@
 /* Eternal Realms accounts and cloud saves (Cloudflare Pages Function).
    Needs a D1 database bound as DB. Tables are created on first use.
    POST /api/register {name, pass}   POST /api/login {name, pass}   POST /api/logout
-   GET /api/save   PUT /api/save {save}   (the last three need "Authorization: Bearer <token>") */
+   GET /api/save   PUT /api/save {save}   (the last three need "Authorization: Bearer <token>")
+   GET /api/world: WebSocket into the shared world (needs the World Durable Object from server/world bound as WORLD) */
 const NAME = /^[A-Za-z0-9_]{3,16}$/, ITER = 100000, DAY = 86400000, SESSION_DAYS = 60, MAX_SAVE = 200000, LOCK_FAILS = 5, LOCK_MS = 5 * 60000;
 let ready = null;
 const enc = new TextEncoder();
@@ -37,8 +38,7 @@ async function newSession(db, user) {
   ]);
   return token;
 }
-async function sessionUser(db, req) {
-  const t = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
+async function sessionUser(db, req, t = (req.headers.get("authorization") || "").replace(/^Bearer /, "")) {
   if (!/^[0-9a-f]{64}$/.test(t)) return null;
   const r = await db.prepare("SELECT s.user, u.name FROM sessions s JOIN users u ON u.id = s.user WHERE s.token = ? AND s.exp > ?").bind(await sha(t), Date.now()).first();
   return r && { id: r.user, name: r.name, token: t };
@@ -80,6 +80,15 @@ export async function onRequest({ request: req, env, params }) {
     }
     if (u.fails) await db.prepare("UPDATE users SET fails = 0 WHERE id = ?").bind(u.id).run();
     return json({ name: u.name, token: await newSession(db, u.id), save: await getSave(db, u.id) });
+  }
+
+  if (route === "world") { // the shared world: a WebSocket to the World Durable Object (server/world). Browsers can't set headers
+    // on a WebSocket, so the game sends its login token as the second subprotocol: ["er", token].
+    if (!env.WORLD) return err("The shared world is not set up on this server yet.", 503);
+    const me = await sessionUser(db, req, (req.headers.get("sec-websocket-protocol") || "").split(",").map(s => s.trim())[1] || "");
+    if (!me) return err("Please log in again.", 401);
+    const h = new Headers(req.headers); h.set("x-er-id", me.id); h.set("x-er-name", me.name);
+    return env.WORLD.get(env.WORLD.idFromName("world")).fetch(new Request(req.url, { method: "GET", headers: h }));
   }
 
   const me = await sessionUser(db, req);

@@ -122,7 +122,7 @@
   }
 
   /* ---------- Watchers: effects started from game state, so the combat code needs no edits ---------- */
-  const was = { ult: 0, lvl: 0, counter: 0, fury: 0, bow: -1, fire: -1, x: 0, y: 0 }, seen = { proj: new Set(), loot: new Set() };
+  const was = { ult: 0, counter: 0, fury: 0, bow: -1, fire: -1, x: 0, y: 0 }, seen = { proj: new Set(), loot: new Set() };
   let skillCd = 0;
   const handAt = () => [P.x + Math.cos(P.aim) * 22, P.y - 30 - P.z + Math.sin(P.aim) * 22];
   const followHand = cond => e => { if (!cond()) return false; [e.x, e.y] = handAt() };
@@ -136,7 +136,6 @@
     const ac = CLS[me.ci].ac;
     if (P.rollAt !== was.roll) { if (was.roll !== undefined && P.rollAt) { play("roll_dust", P.x, P.y, { back: true }); snd("roll") } was.roll = P.rollAt }
     if (P.landAt !== was.land) { if (was.land !== undefined && P.landAt) play("land_dust", P.x, P.y, { back: true }); was.land = P.landAt }
-    if (me.lvl > was.lvl && was.lvl) play("level_up", P.x, P.y, { scale: 2, follow: e => { e.x = P.x; e.y = P.y } }); was.lvl = me.lvl;
     if (P.pose && P.pose.n === "drink" && P.pose !== was.pose) play("heal", P.x, P.y, { follow: e => { e.x = P.x; e.y = P.y } }); was.pose = P.pose;
     if (P.counter > was.counter + .5) play("parry_flash", P.x + Math.cos(P.aim) * 16, P.y - 30, { scale: 2 }); was.counter = P.counter || 0;
     // charged shots: the glow loop on the hand while charging, the flash once it is full
