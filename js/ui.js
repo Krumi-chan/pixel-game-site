@@ -20,7 +20,7 @@ async function pushSave(keepalive) { // send the latest save now; UI.save() call
 }
 addEventListener("pagehide", () => pushSave(true));
 document.addEventListener("visibilitychange", () => { if (document.hidden) pushSave(true) });
-let mode = "title", paused = false, last = performance.now(), saveT = 0, zoneCard = null, bannerQ = null, introT = 0;
+let mode = "title", paused = false, last = performance.now(), saveT = 0, zoneCard = null, bannerQ = null;
 const hpGhost = { v: 1 };
 const UI = {
   toast(s) { const e = $("#toast"); e.textContent = s; e.classList.add("on"); clearTimeout(UI._tt); UI._tt = setTimeout(() => e.classList.remove("on"), 2400) },
@@ -39,12 +39,11 @@ const UI = {
 window.UI = UI;
 
 /* ---------- Screens ---------- */
-function show(id) { ["title", "create", "intro"].forEach(s => $("#" + s).hidden = s !== id) }
+function show(id) { $("#title").hidden = id !== "title" }
 function unlockAudio() { if (window.AUDIO && !unlockAudio.done) { unlockAudio.done = 1; AUDIO.unlock(); if (mode !== "game") AUDIO.music("title") } }
 addEventListener("pointerdown", unlockAudio); addEventListener("keydown", unlockAudio);
 function refreshTitle() {
-  $("#acct").hidden = !!ACCT.token || regView; $("#reg").hidden = !!ACCT.token || !regView; $("#tmenu").hidden = !ACCT.token; $("#bNew").disabled = false; $("#who").textContent = "Signed in as " + ACCT.name;
-  const s = UI.load(); $("#bCont").hidden = !s; if (s) $("#bCont").innerHTML = `Continue <small>${s.me.name} · ${CLS[s.me.ci].n}</small>`;
+  $("#acct").hidden = !!ACCT.token || regView; $("#reg").hidden = !!ACCT.token || !regView; $("#tmenu").hidden = !ACCT.token; $("#bGo").disabled = false; $("#who").textContent = "Signed in as " + ACCT.name;
 }
 function loggedOut(msg, keep) { // keep: hold unsent progress so logging back in to the same account still saves it
   ACCT.left = keep && ACCT.dirty ? { name: ACCT.name, save: ACCT.save } : null;
@@ -70,40 +69,20 @@ const regSwap = on => { regView = on; $("#rMsg").textContent = $("#aMsg").textCo
 $("#bReg").onclick = () => regSwap(true);
 $("#bBack").onclick = () => regSwap(false);
 $("#bOut").onclick = async () => { await pushSave(); api("logout", { method: "POST" }).catch(() => { }); loggedOut() };
-if (ACCT.token) { $("#who").textContent = "Loading your hero…"; $("#tmenu").hidden = false; $("#bNew").disabled = true; /* until the cloud save arrives, so a new game can't replace it */ api("save").then(d => { ACCT.name = d.name; ACCT.save = d.save; refreshTitle() }, e => e.status === 401 ? loggedOut("Your session ended. Log in again.") : ($("#who").textContent = e.message)) }
+if (ACCT.token) { $("#who").textContent = "Loading your hero…"; $("#tmenu").hidden = false; $("#bGo").disabled = true; /* until the cloud save arrives, so a fresh hero can't replace it */ api("save").then(d => { ACCT.name = d.name; ACCT.save = d.save; refreshTitle() }, e => e.status === 401 ? loggedOut("Your session ended. Log in again.") : ($("#who").textContent = e.message)) }
 else refreshTitle();
 document.querySelectorAll("[data-sfx]").forEach(b => b.addEventListener("click", () => snd("ui-click")));
-$("#bNew").onclick = () => { if (UI.load() && !confirm("Start a new game? Your saved hero will be replaced when you next save.")) return; $("#nm").value ||= ACCT.name; mode = "create"; show("create"); buildCreate() };
-$("#bCont").onclick = () => { const s = UI.load(); if (!s) return; startGame(s) };
+$("#bGo").onclick = () => { const s = UI.load(); if (!s) Object.assign(me, fresh(), { name: ACCT.name }); startGame(s) }; // one save per account: carry on, or start a fresh hero named after the account
 $("#bHow").onclick = () => openMenu("Controls", true);
 $("#bSet").onclick = () => openMenu("Settings", true);
 const fresh = () => ({ name: "Hero", ci: me.ci, gold: 30, hp: 1, mp: 1, ult: 0, items: { hp: 3, mp: 2, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 });
-function buildCreate() {
-  $("#cls").innerHTML = CLS.map((c, i) => `<button class="card" data-i="${i}" aria-pressed="${i === me.ci}" style="--ac:${c.ac}"><canvas width="72" height="84"></canvas><b>${c.n}</b><small>${c.k}</small></button>`).join("");
-  document.querySelectorAll("#cls .card").forEach(b => b.onclick = () => { me.ci = +b.dataset.i; snd("ui-click"); buildCreate() });
-  const c = CLS[me.ci]; $("#info").innerHTML = `<b style="color:${c.ac}">${c.n}</b> — ${c.d}<br><span class="dim">HP ${c.s[0]} · MP ${c.s[1]} · ATK ${c.s[2]} · DEF ${c.s[3]} · SPD ${c.s[4]}</span><br>E: ${c.k} · Q: ${c.u}<br><b style="color:${c.ac}">Signature: ${c.p}</b> <span class="dim">${c.pd}</span>`;
-}
-function previews() {
-  document.querySelectorAll("#cls canvas").forEach((c2, i) => { const g = c2.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 72, 84); g.imageSmoothingEnabled = false; if (HERO.im) { const a = i === me.ci ? "run-down" : "idle-down"; drawHero(g, 36, 80, 2, { a, i: heroLoop(a), wpn: 1 }, CLS[i].w, CLS[i].ac) } });
-}
-$("#bPlay").onclick = () => {
-  const keep = { ci: me.ci };
-  Object.assign(me, fresh(), keep); me.name = $("#nm").value.trim().slice(0, 14) || "Hero";
-  mode = "intro"; show("intro"); introT = 0; si = 0; typeStory();
-};
-const STORY = ["Long ago, eight guardians kept the crossings of the realm, two in every land.", "Now the guardians have turned wild, and only the old plaza of Aurelia is safe.", "Cross the four bridges. Calm the eight guardians, from the Cinder Golem to the Frost Yeti.", "Your journey begins in the plaza."];
-let si = 0, ti = null;
-function typeStory() { clearInterval(ti); const s = STORY[si]; let i = 0; $("#story").textContent = ""; ti = setInterval(() => { $("#story").textContent = s.slice(0, ++i); if (i % 3 === 0) snd("ui-click", { vol: .15, rate: 2 }); if (i >= s.length) clearInterval(ti) }, 28) }
-$("#bNext").onclick = () => { if ($("#story").textContent.length < STORY[si].length) { clearInterval(ti); $("#story").textContent = STORY[si]; return } if (++si >= STORY.length) startGame(null); else typeStory() };
-$("#bSkip").onclick = () => startGame(null);
 function startGame(save) {
-  clearInterval(ti);
   if (save) { Object.assign(me, fresh(), save.me); me.items = Object.assign(fresh().items, save.me.items); me.up = Object.assign(fresh().up, save.me.up);
     P.x = save.x; P.y = save.y; if (save.map !== 2 || boxHits(P.x, P.y, P.hw, P.hh)) { P.x = SPAWN.x; P.y = SPAWN.y } } /* saves from the old map start at the plaza */
   else { P.x = SPAWN.x; P.y = SPAWN.y }
   const st = stats(); if (!save) { me.hp = st.mhp; me.mp = st.mmp } me.hp = Math.min(me.hp || st.mhp, st.mhp); me.mp = Math.min(me.mp || st.mmp, st.mmp);
   Object.assign(P, { dead: false, z: 0, vz: 0, hop: false, iframes: 1, vx: 0, vy: 0, zone: "" });
-  resetFoes(); CAM.x = P.x; CAM.y = P.y; mode = "game"; show(""); ["title", "create", "intro"].forEach(s => $("#" + s).hidden = true);
+  resetFoes(); CAM.x = P.x; CAM.y = P.y; mode = "game"; show("");
   $("#hudDom").hidden = false; if (matchMedia("(pointer:coarse)").matches) { $("#touch").hidden = false; TOUCH.on = true }
   NET.start(); // the shared world, when signed in (js/net.js)
   UI.music(); if (!save) { UI.save(); setTimeout(() => UI.toast("WASD move · Mouse aim · Left Click attack (hold to charge) · Right Click parry · Shift roll · Space jump"), 2200) }
@@ -330,7 +309,7 @@ function frameBody(now) {
     drawGame(dt);
     if (mapOpen) drawBigMap();
   } else {
-    drawTitleBg(); updParts(dt); if (mode === "create") previews();
+    drawTitleBg(); updParts(dt);
   }
   endFrameInput();
 }

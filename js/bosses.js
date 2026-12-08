@@ -884,7 +884,7 @@ if (DEV) {
   p.innerHTML = "<b>Boss dev</b><br>" + BOSSES.filter(b => !b.sidekick).map(b => `<button data-go="${b.id}">${b.n}</button>`).join("") + `<br><button data-k="box">hitboxes</button><button data-k="god">god</button><button data-k="lab">lab</button><button data-k="phase">phase+</button><button data-k="kill">kill</button><div id="bossdevAtk"></div>`;
   p.addEventListener("click", e => { const t = e.target; if (t.dataset.go) { BOSSDEV.go(t.dataset.go); t.blur() } const k = t.dataset.k; if (k === "box" || k === "god" || k === "lab") DEV[k] = !DEV[k]; if (k === "phase") BOSSDEV.phase(); if (k === "kill") BOSSDEV.kill(); if (t.dataset.a) BOSSDEV.atk(t.dataset.a); t.blur() });
   document.body.appendChild(p);
-  const hide = document.createElement("style"); hide.textContent = "#title,#create,#intro{display:none!important}"; // the lab covers the whole canvas
+  const hide = document.createElement("style"); hide.textContent = "#title{display:none!important}"; // the lab covers the whole canvas
   setInterval(() => { if (DEV.lab !== !!hide.parentNode) DEV.lab ? document.head.appendChild(hide) : hide.remove() }, 100);
   setInterval(() => { const b = activeBoss, el = document.getElementById("bossdevAtk"), s = b ? Object.keys(b.cfg.atk).map(k => `<button data-a="${k}">${k}</button>`).join("") : ""; if (el.dataset.s !== s) { el.dataset.s = s; el.innerHTML = s ? "attack: " + s : "" } }, 500);
   addEventListener("keydown", e => { if (!DEV.lab) return; const ids = Object.keys(BFILE), A = BATL[ids[DEV.li]], n = A ? Object.keys(A.j.seq).length : 1;
