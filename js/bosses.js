@@ -208,9 +208,10 @@ const calm = b => !b.enraged; // Boar: an enraged boar only charges
    cd: own cooldown; w: weight; ph / until: first / last phase it appears in; can(b): extra condition; next(b, a): the move
    that follows with no idle (combos); quick: exempt from the 0.4 s minimum tell; hit: melee hitbox around the front point. */
 const BCFG = {
-  // Signature: ROCK ARMOUR. Half damage until a parry (or one of its own embers hit back) cracks it: 4 s of double damage.
+  // Signature: ROCK ARMOUR. Half damage until a parry (or one of its own embers hit back) cracks it: 3 s of double damage.
+  // Tuned hard: fast pace, short rests, hard to stagger; in phase 2 its fist can chain straight into a steam vent.
   golem: {
-    scale: .625, r: 46, h: 118, wcol: "rgba(255,170,90,.9)", hw: 30, hh: 12, spd: 62, phases: [.5], pace: 1.0, idle: [1.6, 1.2], poise: .12,
+    scale: .625, r: 46, h: 118, wcol: "rgba(255,170,90,.9)", hw: 30, hh: 12, spd: 62, phases: [.5], pace: 1.25, idle: [1.0, .8], poise: .2,
     ms: { dormant: 700, idle: 230, move: 170 },
     dmgMul: (b, o) => { if (o.refl) crackArmour(b); if (b.crackT > 0) return 2; if (!o.peek && b.clangT <= 0) { b.clangT = .3; sparks(b.x, b.y - b.h * .5, 6, ["#c8b8c8", "#ffffff"], 220); snd("parry", { rate: 2.2, vol: .3 }) } return .5 },
     onParried: b => crackArmour(b),
@@ -219,20 +220,20 @@ const BCFG = {
     },
     atk: {
       // Magma fist: the fist sticks in the ground for a long recovery while a lava crack runs at the hero.
-      fist: { seq: "atk-fist", t: [.4, .3, .12, .15, 1.3], rng: [0, 160], cd: 2, w: 3, hit: { r: 58, dmg: 1.1 },
+      fist: { seq: "atk-fist", t: [.4, .3, .12, .15, .9], rng: [0, 160], cd: 2, w: 3, hit: { r: 58, dmg: 1.1 }, next: b => b.phase > 1 && Math.random() < .5 ? "vent" : null,
         strike: (b, a) => { fxFront(b, a, "fx-burst"); snd("swing-heavy", { rate: .6 }); shake(.35); const p = groundFront(b, a), q = angTo(p.x, p.y);
           for (const o of b.phase > 1 ? [-.35, 0, .35] : [0]) bline(b, p.x, p.y, q + o, null, { sp: 340, len: 50, life: 1.5, dmg: b.atk * .7, fill: "rgba(255,110,40,.8)", cols: ["#ffb86a", "#ff5a2a"], bfx: null }) } },
-      // Ember lob: three slow embers you can parry back; a returned ember cracks the armour.
+      // Ember lob: three slow embers (five in phase 2) you can parry back; a returned ember cracks the armour.
       ember: { seq: "atk-ember", t: [.35, .35, .15, .15, .9], rng: [130, 600], cd: 3, w: 3, strike: (b, a) => {
         const s = bFront(b, a.seq, 2, .6), base = leadAng(s.x, s.y, 220); snd("fireball-cast", { rate: .7 });
-        for (let i = 0; i < 3; i++) bq(b, i * .22, () => bshot(b, "fx-ember", s.x, s.y, base + (i - 1) * .32, 220, { r: 12, dmgMult: 1.6, life: 3.5, bfx: { rot: "dir", s: .6 } })) } },
+        const n = nPh(b, [3, 5]); for (let i = 0; i < n; i++) bq(b, i * .18, () => bshot(b, "fx-ember", s.x, s.y, base + (i - (n - 1) / 2) * .3, 220, { r: 12, dmgMult: 1.6, life: 3.5, bfx: { rot: "dir", s: .6 } })) } },
       // Steam vent: a hiss, then steam blasts out all round it. Punishes standing in its face.
-      vent: { seq: "atk-vent", t: [.45, .45, .2, .2, 1.0], rng: [0, 170], cd: 4, w: 2, tell: b => { tele(b, b.act, b.x, b.y, 120); snd("fire-breath", { rate: .5, vol: .5 }) }, hold: b => { for (let i = 0; i < 10; i++) smoke(b.x + rand(-b.r, b.r), b.y - rand(30, 90), "#e8dcd0", .5) },
+      vent: { seq: "atk-vent", t: [.45, .45, .2, .2, .8], rng: [0, 170], cd: 4, w: 2, tell: b => { tele(b, b.act, b.x, b.y, 120); snd("fire-breath", { rate: .5, vol: .5 }) }, hold: b => { for (let i = 0; i < 10; i++) smoke(b.x + rand(-b.r, b.r), b.y - rand(30, 90), "#e8dcd0", .5) },
         strike: b => { shake(.5); snd("fireball-explode", { rate: .7, vol: .8 }); areaHit(b, b.x, b.y, 120, 1.1); ring(b.x, b.y - 30, 20, 150, "#fff2e0", .45, 8);
           for (let i = 0; i < 26; i++) { const q = i / 26 * 6.283; part({ x: b.x + Math.cos(q) * 30, y: b.y - 30 + Math.sin(q) * 18, vx: Math.cos(q) * 320, vy: Math.sin(q) * 200 - 40, life: .55, size: 9, col: pick(["#ffffff", "#e8dcd0", "#ffd2a0"]), a: .8 }) }
           if (b.phase > 1) bwave(b, b.x, b.y, "fx-shockwave", { sp: 280 }) } },
       // Pinball roll: curls up and rolls, bouncing off walls twice, then sits stuck.
-      roll: { seq: "atk-roll", ph: 2, rng: [150, 700], cd: 6, w: 2, stages: () => [{ f: 0, d: .35, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, ev: "aim" }, { f: [0, 1], cyc: .1, d: 3, ev: "strike", tick: rollTick }, { f: [0, 1], cyc: .3, d: 1.5, rec: 1, ev: "stuck" }],
+      roll: { seq: "atk-roll", ph: 2, rng: [150, 700], cd: 6, w: 2, stages: () => [{ f: 0, d: .35, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, ev: "aim" }, { f: [0, 1], cyc: .1, d: 3, ev: "strike", tick: rollTick }, { f: [0, 1], cyc: .3, d: 1.0, rec: 1, ev: "stuck" }],
         aim: (b, a) => aimLane(b, a, 500), strike: () => snd("boss-roar", { rate: 1.5, vol: .4 }), stuck: b => { b.rot = 0; popText(b.x, b.y - b.h - 20, "STUCK!", "#ffe27a", true) } }
     }
   },
@@ -400,7 +401,7 @@ const BCFG = {
 BCFG.boar2 = BCFG.boar3 = BCFG.boar; BCFG.wraithclone = BCFG.wraith; // extra bodies fight like the lead
 
 /* ---------- Golem ---------- */
-function crackArmour(b) { if (b.crackT <= 0) { popText(b.x, b.y - b.h - 20, "ARMOUR CRACKED!", "#ffb86a", true); shake(.4); snd("boss-slam", { rate: 1.4 }); burst(b.x, b.y - b.h * .5, 24, ["#6d5466", "#9c7a8c", "#ffb86a"], 320, .6, 7) } b.crackT = 4 }
+function crackArmour(b) { if (b.crackT <= 0) { popText(b.x, b.y - b.h - 20, "ARMOUR CRACKED!", "#ffb86a", true); shake(.4); snd("boss-slam", { rate: 1.4 }); burst(b.x, b.y - b.h * .5, 24, ["#6d5466", "#9c7a8c", "#ffb86a"], 320, .6, 7) } b.crackT = 3 }
 function rollTick(b, a, dt) {
   b.rot += b.face * 14 * dt; const sp = 470, vx = Math.cos(a.ang) * sp * dt, vy = Math.sin(a.ang) * sp * dt;
   const hx = moveEnt(b, vx, 0), hy = moveEnt(b, 0, vy);
