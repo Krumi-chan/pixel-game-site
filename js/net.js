@@ -10,7 +10,7 @@
    BOSS_HP_PER_PLAYER: extra boss HP for each extra player in a fight (0 for now; 0.5 would be +50 % per player).
    Uses ACCT and UI from js/ui.js, P / me / drawHero from js/game.js, BOSSES from js/foes.js, startAct from js/bosses.js. */
 const BOSS_HP_PER_PLAYER = 0;
-const fightKey = b => b.sidekick ? b.partner.id : b.id; // the Scarab Queen and King are one fight
+const fightKey = b => b.lead.id; // a team (Scarab duo, Boar pack, Wraith and clone) is one fight, named after its lead
 const inFight = b => b.state === "intro" || b.state === "fight" || b.state === "dying";
 const NET = {
   on: false, ws: null, id: "", want: false, wait: 2, retryT: null,
@@ -77,7 +77,7 @@ const NET = {
     if (!this.on) return;
     for (const p of this.peers.values()) if (p.has) { const f = 1 - Math.exp(-12 * dt); p.x = lerp(p.x, p.tx + p.vx * .05, f); p.y = lerp(p.y, p.ty + p.vy * .05, f) }
     for (const b of BOSSES) {
-      if (b.sidekick) continue;
+      if (b.lead !== b) continue;
       const k = b.id, now = BOSSES.some(x => fightKey(x) === k && inFight(x));
       if (now !== !!this.eng[k]) { this.eng[k] = now; this.send({ t: now ? "cl" : "lv", k }) }
       const owner = this.own[k], mine = now && (!owner || owner === this.id);
@@ -116,7 +116,7 @@ const NET = {
       Object.assign(b, { state: "fight", x: r[1], y: r[2], hp: r[3], lastHp: r[3], phase: r[4], face: r[5], cd: 9, follow: true, enraged: r[3] < b.mhp / 3 });
     }
     const b = BOSSES.find(x => x.id === k); activeBoss = b;
-    UI.toast("You join the fight against the " + (b.partner ? "Scarab Queen and King" : b.n) + "!"); UI.music("boss");
+    UI.toast("You join the fight against the " + (b.partner ? "Scarab Queen and King" : b.tn || b.n) + "!"); UI.music("boss");
   },
   // More players make the boss tougher (BOSS_HP_PER_PLAYER). The owner checks every snapshot; the snapshot carries max HP to the rest.
   scaleHp(k) {
@@ -127,7 +127,9 @@ const NET = {
   // Followers take the owner's HP, minus their own hits the owner has not counted yet.
   fixHp(k) {
     for (const r of this.snap[k].b) {
-      const b = BOSSES.find(x => x.id === r[0]); if (!b || !b.follow || b.dead || b.state !== "fight") continue;
+      const b = BOSSES.find(x => x.id === r[0]); if (!b || !b.follow || b.dead) continue;
+      if (r[7] && b.state === "gone") { clearBossStuff(b); resetBoss(b); Object.assign(b, { state: "fight", x: r[1], y: r[2], hp: r[3], lastHp: r[3], phase: r[4], face: r[5], cd: 9, follow: true, enraged: true }) } // the owner's game brought in a team member this one has not (the Wraith clone)
+      if (b.state !== "fight") continue;
       if (r[8] > b.mhp) { b.base ??= b.mhp; b.mhp = r[8] }
       const mine = this.pend.filter(d => d.b === b).reduce((s, d) => s + d.n, 0), hp = r[3] - mine;
       if (hp > 0) { b.hp = hp; b.lastHp = hp }
@@ -143,11 +145,12 @@ const NET = {
   // Follower: the owner started move a at target g, so start it here too, from the owner's spot.
   copyAct(b, m) {
     if (!b.follow || b.state !== "fight" || b.dead || !b.cfg.atk[m.a]) return;
+    if (b.act && b.act.local) return; // busy with this hero right here (the Sandworm gulping it): the owner's next move takes over after
     b.tgtP = m.g && m.g !== this.id ? this.peers.get(m.g) || null : null; BT = b.tgtP || P;
     if (b.act) endAct(b, true);
     if (typeof m.x === "number" && dist(b.x, b.y, m.x, m.y) > 40) { b.x = m.x; b.y = m.y }
     b.face = m.f < 0 ? -1 : 1; b.jump = null; b.nextK = null; b.stagger = 0; b.mode = "idle"; b.cd = 9;
-    startAct(b, m.a);
+    this.copying = true; try { startAct(b, m.a) } finally { this.copying = false }
   },
 
   /* ---------- Hooks from js/bosses.js and js/game.js ---------- */
@@ -160,7 +163,10 @@ const NET = {
     const t = Math.random() < .65 ? L.reduce((a, q) => dist(q.x, q.y, b.x, b.y) < dist(a.x, a.y, b.x, b.y) ? q : a) : pick(L);
     b.tgtP = t === P ? null : t; BT = t;
   },
-  act(b, k) { const f = fightKey(b); if (this.on && this.eng[f] && !b.follow) this.send({ t: "ba", k: f, id: b.id, a: k, x: Math.round(b.x), y: Math.round(b.y), f: b.face, g: b.tgtP ? b.tgtP.id : this.id }) },
+  act(b, k) {
+    if (b.follow) { if (!this.copying && b.act) b.act.local = 1; return } // a follower started a move itself, for its own hero
+    const f = fightKey(b); if (this.on && this.eng[f]) this.send({ t: "ba", k: f, id: b.id, a: k, x: Math.round(b.x), y: Math.round(b.y), f: b.face, g: b.tgtP ? b.tgtP.id : this.id });
+  },
   dmg(b, n) { const f = fightKey(b); if (this.on && this.eng[f]) { this.send({ t: "bd", k: f, id: b.id, n }); this.pend.push({ b, n, at: T }) } },
   stg(b, s) { const f = fightKey(b); if (this.on && this.eng[f]) this.send({ t: "stg", k: f, id: b.id, s }) },
 
