@@ -3,9 +3,9 @@
 const snd = (n, o) => { try { if (window.AUDIO) AUDIO.sfx(n, o) } catch (e) { } };
 const CLS = [
   { n: "Swordsman", w: "sword", ac: "#6fb4ff", s: [120, 50, 14, 10, 10], wn: "Iron Longsword", k: "Crescent Slash", u: "Blade Storm", d: "Balanced blade. Fast combo, a flying crescent and orbiting swords.", p: "Riposte", pd: "A perfect parry launches an instant counter-slash at the attacker for triple damage." },
-  { n: "Mage", w: "staff", ac: "#c58bff", s: [85, 120, 17, 5, 9.5], wn: "Oak Staff", k: "Frost Nova", u: "Meteor Fall", d: "Homing bolts aimed with the mouse. Freezes crowds, rains meteors.", p: "Blink", pd: "Dash becomes a teleport that leaves a frost burst, freezing foes where you stood." },
+  { n: "Mage", w: "staff", ac: "#c58bff", s: [85, 120, 17, 5, 9.5], wn: "Oak Staff", k: "Frost Nova", u: "Meteor Fall", d: "Homing bolts aimed with the mouse. Freezes crowds, rains meteors.", p: "Blink", pd: "Your roll becomes a teleport that leaves a frost burst, freezing foes where you stood." },
   { n: "Assassin", w: "dagger", ac: "#a0a0c0", s: [90, 70, 15, 6, 11.5], wn: "Night Dagger", k: "Shadow Step", u: "Thousand Cuts", d: "Lightning stabs, high crits. Blinks behind foes.", p: "Backstab", pd: "Hits from behind always crit and deal 50% more." },
-  { n: "Archer", w: "bow", ac: "#6fd88a", s: [95, 80, 15, 7, 10.5], wn: "Hunter Bow", k: "Arrow Fan", u: "Rain of Arrows", d: "Mouse-aimed arrows with aim assist. Hold to charge a piercing shot.", p: "Evasive Shot", pd: "Every dash looses three arrows toward your aim." },
+  { n: "Archer", w: "bow", ac: "#6fd88a", s: [95, 80, 15, 7, 10.5], wn: "Hunter Bow", k: "Arrow Fan", u: "Rain of Arrows", d: "Mouse-aimed arrows with aim assist. Hold to charge a piercing shot.", p: "Evasive Shot", pd: "Every roll looses three arrows toward your aim." },
   { n: "Berserker", w: "axe", ac: "#ff7a5c", s: [140, 40, 18, 6, 9.5], wn: "Rusted Greataxe", k: "Whirlwind", u: "Blood Fury", d: "Huge cleaves and a spinning whirlwind. Fury heals as it hits.", p: "Bloodlust", pd: "Deal up to 60% more damage as your HP drops. Every kill heals 6%." },
   { n: "Paladin", w: "mace", ac: "#ffd45c", s: [135, 70, 12, 14, 9], wn: "Blessed Mace", k: "Holy Light", u: "Divine Judgment", d: "Tough and steady. Heals with light, smites everything nearby.", p: "Holy Guard", pd: "Hold Parry to raise a shield that blocks 70% of frontal damage. Perfect parries heal 8%." },
   { n: "Dragon Knight", w: "spear", ac: "#ff9a4a", s: [125, 60, 15, 11, 10], wn: "Drake Lance", k: "Dragon Breath", u: "Wyrm Descent", d: "Long lance reach, fire breath and a leaping meteor strike.", p: "Dragon Leap", pd: "Jumps go higher and every landing bursts into a ring of fire." }
@@ -208,7 +208,8 @@ function updPlayer(dt) {
   if (P.buf.parry && P.parryCd <= 0 && !P.cuts) { delete P.buf.parry; P.parryT = .2; P.parryCd = .42; snd("swing", { rate: 1.5, vol: .5 }); ring(P.x, P.y - 28, 30, 18, "rgba(255,246,216,.9)", .18, 3) }
   // Attacks
   if (!wp.ranged) meleeInput(dt, st, wp);
-  else if (P.buf.atk && P.atkCd <= 0 && P.dash <= 0 && !P.cuts && c.w === "staff") { delete P.buf.atk; P.atkCd = wp.rate; magicBolt(1) }
+  else if (c.w === "staff" && P.buf.atk && P.atkCd > MEL.grace) { delete P.buf.atk; if (!P.mash) { P.mash = 1; P.atkCd += MEL.lock } } // staff press too early: dropped, one short lockout per shot, like melee
+  else if (P.buf.atk && P.atkCd <= 0 && P.dash <= 0 && !P.cuts && c.w === "staff") { delete P.buf.atk; P.atkCd = wp.rate; P.mash = 0; magicBolt(1) }
   if (c.w === "bow") {
     if ((act("attack") || MOUSE.l) && P.atkCd <= 0 && P.bowCh < 0 && !P.cuts) P.bowCh = 0;
     if (P.bowCh >= 0) { P.bowCh += dt; if (P.bowCh > .9 && Math.random() < .4) part({ x: P.x + Math.cos(P.aim) * 26, y: P.y - 28 + Math.sin(P.aim) * 26, vx: rand(-30, 30), vy: rand(-30, 30), life: .3, size: 3, col: "#e9ffcf", add: 1 });
