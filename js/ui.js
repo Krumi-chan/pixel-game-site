@@ -185,7 +185,7 @@ function drawHUD(dt) {
   if (UI.saved > 0) { UI.saved -= dt; txt("✦ saved", px + 290, py + 92, 12, "#8affd0", "right") }
   // Ability bar
   const slots = [
-    ["LMB", "⚔", c.w === "bow" || c.w === "staff" ? "Shoot" : "Attack", P.atkCd / .5], ["RMB", "◈", "Parry", P.parryCd / .42], ["Shift", "»", "Dash", P.charges < 2 ? 1 - P.chargeT / .55 : 0, P.charges],
+    ["LMB", "⚔", c.w === "bow" || c.w === "staff" ? "Shoot" : "Attack", P.atkCd > 0 ? P.atkCd / (UI.atkMax = Math.max(UI.atkMax || 0, P.atkCd)) : (UI.atkMax = 0)], ["RMB", "◈", "Parry", P.parryCd / .42], ["Shift", "»", "Roll", P.charges < 2 ? 1 - P.chargeT / st.dashT : 0, P.charges],
     ["Space", "⤒", "Jump", 0], ["E", "✦", c.k, P.skillCd / [4.5, 6, 4, 5, 7, 8, 6][me.ci], me.mp < 18], ["R", "🔥", "Fireball", P.fireCd / .45, me.mp < 12], ["Q", "★", c.u, 1 - me.ult / 100, 0, me.ult >= 100],
     ["1", "hp", "×" + me.items.hp], ["2", "mp", "×" + me.items.mp], ["3", "elixir", "×" + me.items.elixir]
   ];
