@@ -1,4 +1,4 @@
-/* Eternal Realms foes and places: biome enemies, the eight bosses, hub buildings, NPCs and chests. Uses js/engine.js and js/game.js. */
+/* Eternal Realms foes and places: biome enemies, the twelve bosses, hub buildings, NPCs and chests. Uses js/engine.js and js/game.js. */
 
 /* ---------- Reachability from the hub (tiles), used for spawns and chests ---------- */
 const REACH = new Uint8Array(65536), HT = [Math.floor(SPAWN.x / 32), Math.floor(SPAWN.y / 32)]; // HT: the spawn tile
@@ -185,20 +185,25 @@ function finishQuest() {
 }
 
 /* ---------- Bosses ---------- */
-// Two guardians per biome: the easy one in the flat clearing by the bridge (map handoff boss areas), the hard one on the L2 summit.
+// Three guardians per land, harder the higher they stand: the easiest on the L0 floor, the middle one on the L1 terrace, the
+// hardest on the L2 summit (Frostpeak, the highest, holds two). tier: danger 1 to 5 (stars on the boss bar).
 // Homes are in source pixels of the 1254 px map (x KS for world px).
 // scol: claw slash colour, wcol/bcols: shockwave colours, pcol/spitSnd: spread shots, pool: lobbed puddles, minion: summons, dust: charge dust, spd: walk speed.
 const BOSSES = [
-  { id: "golem", n: "Cinder Golem", sub: "Warden of the Ash Gate", hx: 856 * KS, hy: 554 * KS, mhp: 800, atk: 19, r: 46, h: 140, tier: 2, col: "#8a6a7a", col2: "#ffb86a", gold: 220, spd: .75, roar: .55, scol: "rgba(255,170,100,.9)", wcol: "rgba(255,170,90,.9)", bcols: ["#9c7a8c", "#ffb86a"], pool: { fill: "#c8502a", cols: ["#ffb86a", "#ff7a3a"], snd: "fireball-cast" } },
-  { id: "dragon", n: "Inferno Dragon", sub: "Tyrant of Ashfall", hx: 1136 * KS, hy: 421 * KS, mhp: 700, atk: 15, r: 58, h: 150, tier: 2, col: "#e0603a", col2: "#ffd27a", gold: 400, roar: .7 },
-  ...[[0, 0], [-150, 70], [150, 70]].map(([dx, dy], i) => ({ id: i ? "boar" + (i + 1) : "boar", n: "Thornback Boar", tn: "Thornback Boars", sub: "Terror of the Meadows", hx: 355 * KS + dx, hy: 543 * KS + dy, mhp: 300, atk: 17, r: 52, h: 100, tier: 2, col: "#a8784a", col2: "#8ac86a", gold: 200, spd: 1.3, roar: 1.1, sidekick: i ? 1 : 0, scol: "rgba(230,245,190,.9)", wcol: "rgba(190,230,140,.9)", bcols: ["#a8c878", "#d8c8a0"], pcol: "#9ad07a", spitSnd: "swing", dust: ["#b8d79a", "#d8c8a0"] })), // a pack of three (js/bosses.js)
-  { id: "mushroom", n: "Mushroom King", sub: "Sovereign of Spores", hx: 108 * KS, hy: 415 * KS, mhp: 1050, atk: 19, r: 52, h: 130, tier: 3, col: "#b85a8a", col2: "#f2e6d0", gold: 800, roar: .9 },
-  { id: "scarab", tn: "Scarab Queen and King", n: "Scarab Queen", sub: "Jewel of the Dunes", hx: 624 * KS, hy: 828 * KS, mhp: 650, atk: 21, r: 52, h: 110, tier: 3, col: "#3aa89a", col2: "#ffd27a", gold: 700, spd: 1.1, roar: 1.3, pcol: "#ffd27a", spitSnd: "sand-rumble", minion: "scorpion" },
-  { id: "scarabking", n: "Scarab King", sub: "Consort of the Dunes", hx: 624 * KS + 150, hy: 828 * KS + 20, mhp: 800, atk: 23, r: 52, h: 125, tier: 3, col: "#5a4ab8", col2: "#ffd27a", gold: 700, roar: 1, sidekick: 1 }, // fights beside the Queen (js/bosses.js)
-  { id: "sandworm", n: "Dune Sandworm", sub: "Terror Beneath the Dunes", hx: 759 * KS, hy: 1128 * KS, mhp: 1300, atk: 24, r: 50, h: 160, tier: 4, col: "#d89a5a", col2: "#7a4a3a", gold: 1400, roar: .6 },
-  { id: "wraith", n: "Frost Wraith", sub: "Whisper of the Peaks", hx: 622 * KS, hy: 365 * KS, mhp: 1300, atk: 26, r: 36, h: 160, tier: 4, col: "#bcd8f0", col2: "#8fd0ff", gold: 1800, spd: 1.1, roar: 1.5, scol: "rgba(210,240,255,.9)", pcol: "#cfeeff", spitSnd: "ice-shatter" },
-  { id: "wraithclone", n: "Wraith Clone", sub: "Mirror of the Peaks", hx: 622 * KS, hy: 365 * KS, mhp: 1, atk: 26, r: 36, h: 160, tier: 4, col: "#bcd8f0", col2: "#ff9aa8", gold: 0, roar: 1.5, sidekick: 1, clone: 1 }, // the Wraith summons it when enraged (js/bosses.js)
-  { id: "yeti", n: "Frost Yeti", sub: "Fury of Frostpeak", hx: 577 * KS, hy: 88 * KS, mhp: 1700, atk: 28, r: 54, h: 150, tier: 5, col: "#e8f2fa", col2: "#6a8ab8", gold: 2400, roar: .65 }
+  { id: "golem", n: "Cinder Golem", sub: "Warden of the Ash Gate", hx: 856 * KS, hy: 554 * KS, mhp: 850, atk: 19, r: 46, h: 140, tier: 1, col: "#8a6a7a", col2: "#ffb86a", gold: 250, spd: .75, roar: .55, scol: "rgba(255,170,100,.9)", wcol: "rgba(255,170,90,.9)", bcols: ["#9c7a8c", "#ffb86a"], pool: { fill: "#c8502a", cols: ["#ffb86a", "#ff7a3a"], snd: "fireball-cast" } },
+  { id: "forge", n: "Forgemaster", sub: "Smith of the Burning Terrace", hx: 1158 * KS, hy: 835 * KS, mhp: 1400, atk: 23, r: 50, h: 150, tier: 3, col: "#6a5a5a", col2: "#ff9a3a", gold: 1000, roar: .8, scol: "rgba(255,170,100,.9)" }, // js/newbosses.js
+  { id: "dragon", n: "Inferno Dragon", sub: "Tyrant of Ashfall", hx: 1136 * KS, hy: 421 * KS, mhp: 1700, atk: 27, r: 58, h: 150, tier: 4, col: "#e0603a", col2: "#ffd27a", gold: 1600, roar: .7 },
+  ...[[0, 0], [-150, 70], [150, 70]].map(([dx, dy], i) => ({ id: i ? "boar" + (i + 1) : "boar", n: "Thornback Boar", tn: "Thornback Boars", sub: "Terror of the Meadows", hx: 355 * KS + dx, hy: 543 * KS + dy, mhp: 300, atk: 15, r: 52, h: 100, tier: 1, col: "#a8784a", col2: "#8ac86a", gold: 90, spd: 1.3, roar: 1.1, sidekick: i ? 1 : 0, scol: "rgba(230,245,190,.9)", wcol: "rgba(190,230,140,.9)", bcols: ["#a8c878", "#d8c8a0"], pcol: "#9ad07a", spitSnd: "swing", dust: ["#b8d79a", "#d8c8a0"] })), // a pack of three (js/bosses.js)
+  { id: "stag", n: "Storm Stag", sub: "Herald of the Meadow Storms", hx: 66 * KS, hy: 835 * KS, mhp: 1100, atk: 20, r: 52, h: 150, tier: 2, col: "#8ab0d0", col2: "#e8f6ff", gold: 500, spd: 1.2, roar: 1.2, scol: "rgba(200,235,255,.9)" }, // js/newbosses.js
+  { id: "mushroom", n: "Mushroom King", sub: "Sovereign of Spores", hx: 108 * KS, hy: 415 * KS, mhp: 1300, atk: 22, r: 52, h: 130, tier: 3, col: "#b85a8a", col2: "#f2e6d0", gold: 1000, roar: .9 },
+  { id: "scarab", tn: "Scarab Queen and King", n: "Scarab Queen", sub: "Jewel of the Dunes", hx: 624 * KS, hy: 828 * KS, mhp: 600, atk: 19, r: 52, h: 110, tier: 2, col: "#3aa89a", col2: "#ffd27a", gold: 250, spd: 1.1, roar: 1.3, pcol: "#ffd27a", spitSnd: "sand-rumble", minion: "scorpion" },
+  { id: "scarabking", n: "Scarab King", sub: "Consort of the Dunes", hx: 624 * KS + 150, hy: 828 * KS + 20, mhp: 700, atk: 20, r: 52, h: 125, tier: 2, col: "#5a4ab8", col2: "#ffd27a", gold: 250, roar: 1, sidekick: 1 }, // fights beside the Queen (js/bosses.js)
+  { id: "sandworm", n: "Dune Sandworm", sub: "Terror Beneath the Dunes", hx: 713 * KS, hy: 943 * KS, mhp: 1200, atk: 23, r: 50, h: 160, tier: 3, col: "#d89a5a", col2: "#7a4a3a", gold: 1000, roar: .6 },
+  { id: "pharaoh", n: "Sand Pharaoh", sub: "King of the Living Coffins", hx: 762 * KS, hy: 1124 * KS, mhp: 1700, atk: 27, r: 46, h: 150, tier: 4, col: "#d8a83a", col2: "#3a8a7a", gold: 1600, roar: .9, scol: "rgba(255,215,140,.9)" }, // js/newbosses.js
+  { id: "yeti", n: "Frost Yeti", sub: "Fury of Frostpeak", hx: 208 * KS, hy: 56 * KS, mhp: 1500, atk: 24, r: 54, h: 150, tier: 3, col: "#e8f2fa", col2: "#6a8ab8", gold: 1000, roar: .65 },
+  { id: "wraith", n: "Frost Wraith", sub: "Whisper of the Peaks", hx: 434 * KS, hy: 71 * KS, mhp: 1600, atk: 27, r: 36, h: 160, tier: 4, col: "#bcd8f0", col2: "#8fd0ff", gold: 1600, spd: 1.1, roar: 1.5, scol: "rgba(210,240,255,.9)", pcol: "#cfeeff", spitSnd: "ice-shatter" },
+  { id: "wraithclone", n: "Wraith Clone", sub: "Mirror of the Peaks", hx: 434 * KS, hy: 71 * KS, mhp: 1, atk: 27, r: 36, h: 160, tier: 4, col: "#bcd8f0", col2: "#ff9aa8", gold: 0, roar: 1.5, sidekick: 1, clone: 1 }, // the Wraith summons it when enraged (js/bosses.js)
+  { id: "keys", n: "2011 Keys", sub: "Recovered from the Jupiter Tape", hx: 732 * KS, hy: 66 * KS, mhp: 2200, atk: 30, r: 44, h: 160, tier: 5, col: "#bfe8ff", col2: "#5ae0ff", gold: 2500, roar: 1.6, scol: "rgba(170,240,255,.9)" } // js/newbosses.js
 ];
 let activeBoss = null, CINE = null; // CINE: the boss awakening cutscene in progress
 // The boss controller, attacks, drawing and dev tools live in js/bosses.js.
@@ -219,11 +224,11 @@ const NPCS = [
   { id: "innkeeper", n: "Old Tam", x: 3560, y: 4020, hair: "#e8e8f0", out: "#3e9a6a", w: "mace", ac: "#ffd45c", shop: "inn", lines: ["Rest your bones, traveller. Your journey is written in my book."] },
   { id: "mystic", n: "Seren the Mystic", x: 4440, y: 4020, hair: "#9b6bd8", out: "#3b3b52", w: "staff", ac: "#c58bff", shop: "mystic", lines: ["Elixirs and heart crystals… for those who can pay."] },
   { id: "quest", n: "Quest Master Bram", x: 4240, y: 3990, hair: "#8a5a3a", out: "#5a6a8a", w: "spear", ac: "#8affd0", quest: true, lines: ["Work for the realm and I'll pay in gold and experience."] },
-  { id: "sage", n: "Sage Elowen", x: 3930, y: 3990, hair: "#f2d16b", out: "#4a7fd0", w: "staff", ac: "#6fb4ff", lines: ["Eight guardians hold the realm's crossings, two in every land.", "The Cinder Golem sleeps just past the east bridge. Start there, then face the Inferno Dragon on the high ledge.", "West: the Thornback Boar, then the Mushroom King. South: the Scarab Queen, then the Sandworm. North: the Frost Wraith, then the Yeti.", "Parry with Right Click, or time your slash into an attack. A perfect parry staggers anything.", "A guardian's shockwaves and shots hit you even mid-jump. Roll through them with Shift.", "Hold your attack to charge a heavy slash. The charge holds through a roll, and a parry spends it on a counter."] }
+  { id: "sage", n: "Sage Elowen", x: 3930, y: 3990, hair: "#f2d16b", out: "#4a7fd0", w: "staff", ac: "#6fb4ff", lines: ["Twelve guardians hold the realm, three in every land. The higher one stands, the harder it fights.", "East: the Cinder Golem past the bridge, the Forgemaster on the terrace, the Inferno Dragon on the summit.", "West: the Thornback Boars, the Storm Stag, the Mushroom King. South: the Scarab Queen and King, the Sandworm, the Sand Pharaoh.", "North, on Frostpeak, the highest hill: the Frost Yeti, then the Frost Wraith and the 2011 Keys at the very top.", "Parry with Right Click, or time your slash into an attack. A perfect parry staggers anything.", "A guardian's shockwaves and shots hit you even mid-jump. Roll through them with Shift.", "Hold your attack to charge a heavy slash. The charge holds through a roll, and a parry spends it on a counter."] }
 ];
 const SIGNS = [
-  { x: 4240, y: 3200, n: "North: Frostpeak Highlands", d: "Frost Yeti · Danger ★★★★★" }, { x: 3340, y: 3780, n: "West: Whisperleaf Meadows", d: "Mushroom King · Danger ★★☆☆☆" },
-  { x: 4850, y: 3780, n: "East: Ashfall Volcano", d: "Inferno Dragon · Danger ★☆☆☆☆ · Start here" }, { x: 4240, y: 4650, n: "South: Sunscar Dunes", d: "Dune Sandworm · Danger ★★★☆☆" }
+  { x: 4240, y: 3200, n: "North: Frostpeak Highlands", d: "Yeti, Wraith, 2011 Keys · Danger ★★★ to ★★★★★" }, { x: 3340, y: 3780, n: "West: Whisperleaf Meadows", d: "Boars, Storm Stag, Mushroom King · Danger ★ to ★★★" },
+  { x: 4850, y: 3780, n: "East: Ashfall Volcano", d: "Golem, Forgemaster, Dragon · Danger ★ to ★★★★ · Start here" }, { x: 4240, y: 4650, n: "South: Sunscar Dunes", d: "Scarabs, Sandworm, Pharaoh · Danger ★★ to ★★★★" }
 ];
 const CHESTS = [];
 for (const r of ["v", "g", "d", "s"]) { const rnd = seeded(r.charCodeAt(0) * 977); const tier = { v: 1, g: 2, d: 3, s: 4 }[r]; for (let i = 0; i < 4; i++) { const s = SPOTS[r][Math.floor(rnd() * SPOTS[r].length)]; if (s) CHESTS.push({ id: r + i, x: s[0] * 32 + 16, y: s[1] * 32 + 28, gold: 40 * tier + Math.floor(rnd() * 60 * tier), item: pick(["hp", "hp", "mp", tier > 2 ? "elixir" : "hp"]) }) } }

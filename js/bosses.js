@@ -12,7 +12,7 @@
 
 /* ---------- Atlases ---------- */
 // scarabking: the Queen's art, recoloured (BCFG filter), until his own atlas exists; then point it at "scarab-king".
-const BFILE = { golem: "cinder-golem", dragon: "inferno-dragon", boar: "thornback-boar", mushroom: "mushroom-king", scarab: "scarab-queen", scarabking: "scarab-queen", sandworm: "dune-sandworm", wraith: "frost-wraith", yeti: "frost-yeti", boar2: "thornback-boar", boar3: "thornback-boar", wraithclone: "frost-wraith" };
+const BFILE = { golem: "cinder-golem", dragon: "inferno-dragon", boar: "thornback-boar", mushroom: "mushroom-king", scarab: "scarab-queen", scarabking: "scarab-queen", sandworm: "dune-sandworm", wraith: "frost-wraith", yeti: "frost-yeti", boar2: "thornback-boar", boar3: "thornback-boar", wraithclone: "frost-wraith", ...NB.file };
 const BATL = {}; // id -> { j: frame data, im: atlas image }
 for (const [id, f] of Object.entries(BFILE)) fetch(`assets/sprites/bosses/${f}.json`).then(r => r.json()).then(j => { const im = new Image(); im.onload = () => BATL[id] = { j, im }; im.src = j.file }).catch(() => { });
 // Stand-in rows for moves whose art is not drawn yet (see the GPT art brief in the vault).
@@ -28,11 +28,14 @@ const BALIAS = {
   yeti: { "atk-icicle": "atk-slam", "atk-slide": "atk-charge", "atk-crack": "atk-slam" }
 };
 BALIAS.boar2 = BALIAS.boar3 = BALIAS.boar; BALIAS.wraithclone = BALIAS.wraith; // extra bodies share the art
+Object.assign(BALIAS, NB.alias);
 const bRes = (id, seq) => { const A = BATL[id]; return !A || A.j.seq[seq] ? seq : (BALIAS[id] || {})[seq] || seq };
 // A frame is [x, y, w, h, ox, oy, fx, fy]: atlas rect, top-left from the anchor, front point (fist, mouth, horn) from the anchor. Source px.
 function bFrame(id, seq, i) { const A = BATL[id], s = A && A.j.seq[bRes(id, seq)]; return s ? s[clamp(i | 0, 0, s.length - 1)] : null }
 const bCount = (id, seq) => { const A = BATL[id], s = A && A.j.seq[bRes(id, seq)]; return s ? s.length : 1 };
-const bScale = (b, seq) => b.cfg.scale * (bRes(b.id, seq).startsWith("atk-") && BATL[b.id] ? BATL[b.id].j.atkScale : 1);
+// Draw scale of a sequence: the boss scale times how much bigger or smaller that sheet was painted (sc per sequence, else atkScale for attack rows).
+const seqK = (id, seq) => { const A = BATL[id]; if (!A) return 1; const r = bRes(id, seq); return (A.j.sc && A.j.sc[r]) || (r.startsWith("atk-") ? A.j.atkScale : 1) };
+const bScale = (b, seq) => b.cfg.scale * seqK(b.id, seq);
 const BTC = document.createElement("canvas"), BTX = BTC.getContext("2d"); BTC.width = BTC.height = 512;
 // Draws one frame with its anchor at (x, y). The art faces right; face < 0 mirrors it. o: alpha, tint + tintA, sq, rot, filter.
 function drawBFrame(id, seq, i, x, y, s, face, o = {}) {
@@ -98,6 +101,16 @@ let BT = P;
 const towardP = (b, x, y) => Math.atan2(BT.y - 24 - y, BT.x - x);
 const angTo = (x, y) => Math.atan2(BT.y - y, BT.x - x); // along the ground
 const angP = (x, y) => Math.atan2(P.y - y, P.x - x); // toward the local hero (pushes and throws)
+// Everyone fighting boss b: this game's hero when close, plus (online) the other players in the same fight (js/net.js).
+// Swarms, coffins, marks and pits pick from this list, so a boss answers every player in its arena, not just one.
+function fighters(b) {
+  const L = !P.dead && dist(P.x, P.y, b.x, b.y) < 1100 ? [P] : [];
+  if (window.NET && NET.on) for (const p of NET.peers.values()) if (p.has && !p.dead && p.e === b.lead.id && dist(p.x, p.y, b.x, b.y) < 1100) L.push(p);
+  return L.length ? L : [BT];
+}
+const anyFighter = b => pick(fighters(b));
+// More players, harder boss: +10 % pace (up to +40 %), shorter pauses and cooldowns, harder to stagger. Its HP grows too (js/net.js).
+const crowd = b => window.NET && NET.on ? fighters(b).length : 1;
 function areaHit(b, x, y, r, mult, kind) { if (!P.dead && dist(x, y, P.x, P.y) < r + 8) { const h = hurtPlayer(b.atk * mult, { x, y, noJump: 1 }, kind || "area"); if (h) b.hitAt = b.clock; return h } }
 // Hits the hero inside a half-circle in front of the boss (sweeps, tail).
 function arcHit(b, r, half, mult) { const a = Math.atan2(P.y - b.y, P.x - b.x), f = b.face > 0 ? 0 : Math.PI; if (!P.dead && dist(b.x, b.y, P.x, P.y) < r && Math.abs(angDiff(a, f)) < half) return hurtPlayer(b.atk * mult, b) }
@@ -210,18 +223,23 @@ const calm = b => !b.enraged; // Boar: an enraged boar only charges
 const BCFG = {
   // Signature: ROCK ARMOUR. Half damage until a parry (or one of its own embers hit back) cracks it: 3 s of double damage.
   // Tuned hard: fast pace, short rests, hard to stagger; in phase 2 its fist can chain straight into a steam vent.
+  // Enraged: MOLTEN CORE. The armour melts off for good (full damage), it leaves a trail of lava, and every fist sends a shockwave.
   golem: {
     scale: .625, r: 46, h: 118, wcol: "rgba(255,170,90,.9)", hw: 30, hh: 12, spd: 62, phases: [.5], pace: 1.25, idle: [1.0, .8], poise: .2,
     ms: { dormant: 700, idle: 230, move: 170 },
-    dmgMul: (b, o) => { if (o.refl) crackArmour(b); if (b.crackT > 0) return 2; if (!o.peek && b.clangT <= 0) { b.clangT = .3; sparks(b.x, b.y - b.h * .5, 6, ["#c8b8c8", "#ffffff"], 220); snd("parry", { rate: 2.2, vol: .3 }) } return .5 },
-    onParried: b => crackArmour(b),
+    dmgMul: (b, o) => { if (b.enraged) return 1; if (o.refl) crackArmour(b); if (b.crackT > 0) return 2; if (!o.peek && b.clangT <= 0) { b.clangT = .3; sparks(b.x, b.y - b.h * .5, 6, ["#c8b8c8", "#ffffff"], 220); snd("parry", { rate: 2.2, vol: .3 }) } return .5 },
+    onParried: b => { if (!b.enraged) crackArmour(b) },
+    onEnrage: b => { b.crackT = 0; toastMsg("MOLTEN CORE: the Golem's armour melts away!"); burst(b.x, b.y - b.h * .5, 30, ["#ffd27a", "#ff7a3a", "#6d5466"], 320, .6, 7) },
     always: (b, dt) => {
+      if (b.enraged && b.state === "fight" && b.mode !== "phase") { if (Math.random() < .5) part({ x: b.x + rand(-b.r, b.r) * .6, y: b.y - rand(20, b.h), vy: -rand(40, 90), life: .5, size: 4, col: pick(["#ffd27a", "#ff8a3a"]), add: 1 });
+        if (dist(b.x, b.y, b.trailX ?? 0, b.trailY ?? 0) > 70) { b.trailX = b.x; b.trailY = b.y; bpool(b, b.x, b.y, null, 34, 4, b.atk * .3, { fill: "rgba(255,110,40,.5)", cols: ["#ffb86a", "#ff5a2a"], bfx: null, lava: 1 }) } } // lava trail
       if (b.crackT > 0) { if (Math.random() < .5) part({ x: b.x + rand(-b.r, b.r) * .6, y: b.y - rand(20, b.h), vy: -rand(40, 90), life: .5, size: 4, col: pick(["#ffd27a", "#ff8a3a"]), add: 1 }); if ((b.crackT -= dt) <= 0) { popText(b.x, b.y - b.h - 20, "ARMOUR BACK", "#d8c8d8", true); snd("boss-slam", { rate: 1.6, vol: .4 }); burst(b.x, b.y - b.h * .5, 14, ["#6d5466", "#9c7a8c"], 200, .5, 6) } }
     },
     atk: {
       // Magma fist: the fist sticks in the ground for a long recovery while a lava crack runs at the hero.
       fist: { seq: "atk-fist", t: [.4, .3, .12, .15, .9], rng: [0, 160], cd: 2, w: 3, hit: { r: 58, dmg: 1.1 }, next: b => b.phase > 1 && Math.random() < .5 ? "vent" : null,
         strike: (b, a) => { fxFront(b, a, "fx-burst"); snd("swing-heavy", { rate: .6 }); shake(.35); const p = groundFront(b, a), q = angTo(p.x, p.y);
+          if (b.enraged) bwave(b, p.x, p.y, "fx-shockwave", { sp: 320 });
           for (const o of b.phase > 1 ? [-.35, 0, .35] : [0]) bline(b, p.x, p.y, q + o, null, { sp: 340, len: 50, life: 1.5, dmg: b.atk * .7, fill: "rgba(255,110,40,.8)", cols: ["#ffb86a", "#ff5a2a"], bfx: null }) } },
       // Ember lob: three slow embers (five in phase 2) you can parry back; a returned ember cracks the armour.
       ember: { seq: "atk-ember", t: [.35, .35, .15, .15, .9], rng: [130, 600], cd: 3, w: 3, strike: (b, a) => {
@@ -238,8 +256,9 @@ const BCFG = {
     }
   },
   // Signature: LEAP AND GRAB. Its shadow follows the hero, then stops 0.6 s before it lands; caught = pinned, mash to escape.
+  // Enraged: BURNING SKY. Lava rings the arena edge, the sky dive comes twice as often and every dive chains into a grab.
   dragon: {
-    scale: .75, r: 54, h: 150, wcol: "rgba(255,170,110,.9)", hw: 38, hh: 14, spd: 78, phases: [.66, .33], pace: 1.05, idle: [1.3, 1.1, .9],
+    scale: .75, r: 54, h: 150, wcol: "rgba(255,170,110,.9)", hw: 38, hh: 14, spd: 78, phases: [.66, .33], pace: 1.3, idle: [1.0, .85, .7], poise: .14,
     ms: { dormant: 650, idle: 200, move: 140 },
     atk: {
       grab: { seq: "atk-grab", rng: [120, 650], cd: 4.5, w: 3, stages: () => [{ f: 0, d: .4, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "grabUp" }, { f: 2, d: 1.2, ev: "strike", tick: grabAir }, { f: 3, d: .15, ev: "grabLand" }, { f: 3, d: 9, ev: "grabHold", tick: grabHoldTick }, { f: [4, 5], d: 1.1, rec: 1 }] },
@@ -252,17 +271,18 @@ const BCFG = {
         strike: b => { shake(.45); snd("swing-heavy", { rate: .5 }); areaHit(b, b.x, b.y, 135, 1.1); for (let i = 0; i < 24; i++) { const q = i / 24 * 6.283; part({ x: b.x + Math.cos(q) * 120, y: b.y - 20 + Math.sin(q) * 70, vx: -Math.sin(q) * 260, vy: Math.cos(q) * 160, life: .35, size: 6, col: pick(["#ffb86a", "#ff7a3a", "#ffffff"]), add: 1 }) } } },
       // Wing gust: wind shoves the hero away and fireballs ride it.
       gust: { seq: "atk-gust", rng: [0, 520], cd: 6, w: 2, stages: () => [{ f: 0, d: .4, tell: 1, face: 1, ev: "tell" }, { f: 0, d: .3, tell: 1, face: 1, ev: "hold" }, { f: 1, d: 1.4, ev: "strike", tick: gustTick }, { f: [1, 0], d: .9, rec: 1 }],
-        strike: (b, a) => { snd("boss-roar", { rate: 1.8, vol: .4 }); const m = bFront(b, "cast", 1), n = nPh(b, [3, 4, 5]); for (let i = 0; i < n; i++) bq(b, .15 + i * .22, () => bshot(b, "fx-fireball", m.x, m.y, towardP(b, m.x, m.y) + rand(-.45, .45), 150, { r: 12, acc: 200, vmax: 400, curve: rand(-.4, .4), curveT: 1 })) } },
+        strike: (b, a) => { snd("boss-roar", { rate: 1.8, vol: .4 }); const m = bFront(b, "cast", 1), n = nPh(b, [4, 5, 6]) + (b.enraged ? 2 : 0); for (let i = 0; i < n; i++) bq(b, .15 + i * .22, () => bshot(b, "fx-fireball", m.x, m.y, towardP(b, m.x, m.y) + rand(-.45, .45), 150, { r: 12, acc: 200, vmax: 400, curve: rand(-.4, .4), curveT: 1 })) } },
       // Sky dive (phase 3): flies off-screen, then dives across the arena three times along shadowed lanes.
-      dive: { seq: "atk-dive", ph: 3, rng: [0, 900], cd: 9, w: 2, stages: () => { const s = [{ f: 0, d: .45, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, ev: "skyUp" }, { hide: 1, d: .4 }]; for (let i = 0; i < 3; i++) s.push({ hide: 1, d: .75, ev: "diveWarn" }, { f: 2, d: .32, ev: "diveGo", tick: diveTick }); s.push({ f: 3, d: .2, ev: "diveLand" }, { f: [4, 5], d: 1.3, rec: 1 }); return s } }
+      dive: { seq: "atk-dive", ph: 3, rng: [0, 900], cd: 9, w: 2, next: b => b.enraged ? "grab" : null, stages: () => { const s = [{ f: 0, d: .45, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, ev: "skyUp" }, { hide: 1, d: .4 }]; for (let i = 0; i < 3; i++) s.push({ hide: 1, d: .75, ev: "diveWarn" }, { f: 2, d: .32, ev: "diveGo", tick: diveTick }); s.push({ f: 3, d: .2, ev: "diveLand" }, { f: [4, 5], d: 1.3, rec: 1 }); return s } }
     },
+    onEnrage: b => { b.cds.dive = 0; toastMsg("BURNING SKY: lava rings the arena!"); for (let i = 0; i < 10; i++) { const q = i / 10 * 6.283, x = b.hx + Math.cos(q) * 470, y = b.hy + Math.sin(q) * 320; if (walkable(x, y)) bpool(b, x, y, "fx-meteor-hit", 60, 120, b.atk * .4, { fill: "rgba(255,110,50,.4)", cols: ["#ffb86a", "#ff7a3a"], bfx: null, lava: 1 }) } },
     onPhase: (b, n) => { if (n === 3) for (let i = 0; i < 4; i++) { const q = i * 1.57 + .4; bpool(b, b.hx + Math.cos(q) * 200, b.hy + Math.sin(q) * 130, "fx-meteor-hit", 56, 60, b.atk * .4, { fill: "rgba(255,110,50,.4)", cols: ["#ffb86a", "#ff7a3a"], bfx: null, lava: 1 }) } }
   },
   // Signature: BOAR PACK. Three boars (boar, boar2, boar3), each with its own HP, and pure brute force: nothing gets them
   // stuck. At most two attack at once. A boar below a third of its HP is enraged: every charge it makes is a stampede that
   // the other boars join, and it does nothing but charge.
   boar: {
-    scale: .625, r: 50, h: 100, wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.25, idle: [1.2, 1.0, .8],
+    scale: .625, r: 50, h: 100, wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.4, 1.2, 1.0],
     ms: { dormant: 650, idle: 200, move: 110 },
     always: (b, dt) => updMines(b, dt),
     busy: b => !b.enraged && b.mates.filter(m => m.act && m.state === "fight").length >= 2,
@@ -304,7 +324,7 @@ const BCFG = {
   },
   // Signature: ROYAL DUO, part 1. The Queen is the target; she marks you for the King's runs. Two phases.
   scarab: {
-    scale: .6875, r: 50, h: 120, wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, phases: [.5], pace: 1.15, idle: [1.2, 1.0],
+    scale: .6875, r: 50, h: 120, wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, phases: [.5], pace: 1.05, idle: [1.3, 1.1],
     ms: { dormant: 700, idle: 190, move: 120 },
     always: (b, dt) => updEggs(b, dt),
     atk: {
@@ -321,7 +341,7 @@ const BCFG = {
   // Signature: ROYAL DUO, part 2. While the Queen lives the King never stops: he zooms across the arena and nothing hurts him.
   // When she dies he lands, grieves (phase 2) and fights like any boss, with an idle you can punish.
   scarabking: {
-    scale: .82, r: 52, h: 130, wcol: "rgba(255,215,120,.9)", hw: 40, hh: 14, spd: 95, phases: [], pace: 1.15, idle: [0, 1.0], poise: .12, filter: "hue-rotate(205deg) saturate(1.3) brightness(.85)", phaseTxt: { 2: "GRIEF!" },
+    scale: .82, r: 52, h: 130, wcol: "rgba(255,215,120,.9)", hw: 40, hh: 14, spd: 95, phases: [], pace: 1.05, idle: [0, 1.1], poise: .12, filter: "hue-rotate(205deg) saturate(1.3) brightness(.85)", phaseTxt: { 2: "GRIEF!" },
     ms: { dormant: 700, idle: 190, move: 120 },
     immune: (b, o) => { if (b.grief) return false; if (!o.peek && b.clangT <= 0) { b.clangT = .3; popText(b.x, b.y - b.h - 10, "IMMUNE", "#c8c8ff"); sparks(b.x, b.y - b.h * .5, 8, ["#ffffff", "#ffd27a"], 260); snd("parry", { rate: 2.2, vol: .35 }) } return true },
     always: (b, dt) => { updEggs(b, dt); const r = b.royal; if (r) { r.t += dt; if (r.t < r.lock) { r.x = BT.x; r.y = BT.y } r.h.x = r.x; r.h.y = r.y; if (r.t > 5) { r.h.t = r.h.life; b.royal = null } } },
@@ -382,7 +402,7 @@ const BCFG = {
   // Signature: SHIFTING ARENA. Phase 1: icicles leave ice pillars that block you and shots. Phase 2: the floor cracks into
   // freezing water. Phase 3: snow walls close in and the whole floor turns slippery.
   yeti: {
-    scale: .8125, r: 56, h: 170, wcol: "rgba(215,235,255,.95)", hw: 40, hh: 14, spd: 80, phases: [.66, .33], pace: 1.4, idle: [1.4, 1.2, 1.0],
+    scale: .8125, r: 56, h: 170, wcol: "rgba(215,235,255,.95)", hw: 40, hh: 14, spd: 80, phases: [.66, .33], pace: 1.25, idle: [1.5, 1.3, 1.1],
     ms: { dormant: 750, idle: 220, move: 150 },
     always: (b, dt) => yetiArena(b, dt),
     onPhase: (b, n) => { if (n === 2) toastMsg("The ice cracks under the Yeti's weight!"); if (n === 3) { b.wall = { r: 560, tk: 0 }; toastMsg("A whiteout closes in. The floor turns to ice!") } },
@@ -399,6 +419,7 @@ const BCFG = {
 };
 
 BCFG.boar2 = BCFG.boar3 = BCFG.boar; BCFG.wraithclone = BCFG.wraith; // extra bodies fight like the lead
+Object.assign(BCFG, NB.cfg); // Forgemaster, Storm Stag, Sand Pharaoh, 2011 Keys (js/newbosses.js)
 
 /* ---------- Golem ---------- */
 function crackArmour(b) { if (b.crackT <= 0) { popText(b.x, b.y - b.h - 20, "ARMOUR CRACKED!", "#ffb86a", true); shake(.4); snd("boss-slam", { rate: 1.4 }); burst(b.x, b.y - b.h * .5, 24, ["#6d5466", "#9c7a8c", "#ffb86a"], 320, .6, 7) } b.crackT = 3 }
@@ -423,7 +444,7 @@ BEV.grabLand = (b, a) => {
   b.z = 0; shake(.7); snd("boss-slam"); burst(b.x, b.y, 20, ["#ffb86a", "#6d5466", "#ffffff"], 260, .5, 6);
   if (!P.dead && !P.pin && P.iframes <= 0 && P.z < 30 && dist(b.x, b.y, P.x, P.y) < 70) { // caught
     b.x = P.x - b.face * 34; popText(P.x, P.y - 90, "GRABBED!", "#ff7a5a", true); snd("boss-roar", { rate: 1.2, vol: .6 });
-    pinHero(b, { dur: 1.5, need: 7, escape: () => { b.stagger = .8; tossHero(angTo(b.x, b.y), 60, 120) }, done: () => grabFinish(b) });
+    pinHero(b, { dur: 1.5, need: 9, escape: () => { b.stagger = .8; tossHero(angTo(b.x, b.y), 60, 120) }, done: () => grabFinish(b) });
   } else { a.miss = 1; if (b.phase > 1) bwave(b, b.x, b.y, "fx-meteor-hit", { sp: 280, dmg: b.atk * .7, bfx: null }) }
 };
 BEV.grabHold = (b, a) => { if (a.miss) jumpStage(b, a, a.si + 1) };
@@ -553,7 +574,7 @@ function sandSnare(b) {
 function updSand(b, dt) {
   const storm = b.enraged && b.state === "fight";
   if (storm) { P.mud = Math.min(P.mud, .7); const [vx, vy, vw, vh] = camView(); for (let i = 0; i < 3; i++) part({ x: vx + rand(-100, vw), y: vy + rand(0, vh), vx: rand(500, 700), vy: rand(40, 90), life: .5, size: pick([2, 3]), col: pick(["#f1d3a0", "#d9b07a", "#c8945a"]), a: .7 }) }
-  if (b.mode !== "phase" && (b.sandT -= dt) <= 0) { b.sandT = nPh(b, [3.2, 2.6, 2.1]) * (storm ? .35 : 1) * rand(.8, 1.2); const q = spotNear(BT.x, BT.y, 40, 240); if (q && b.pits.length < (storm ? 10 : 5)) sandPit(b, q.x, q.y, 1) }
+  if (b.mode !== "phase" && (b.sandT -= dt) <= 0) { b.sandT = nPh(b, [3.6, 2.9, 2.3]) * (storm ? .35 : 1) * rand(.8, 1.2); const f = anyFighter(b), q = spotNear(f.x, f.y, 40, 240); if (q && b.pits.length < (storm ? 10 : 5)) sandPit(b, q.x, q.y, 1) }
   let inPit = false;
   for (let i = b.pits.length - 1; i >= 0; i--) { const p = b.pits[i]; p.t += dt;
     if (p.t > p.warn + p.life) { b.pits.splice(i, 1); continue }
@@ -565,7 +586,7 @@ function updSand(b, dt) {
 }
 // Stuck: the hero cannot move; the worm comes up under it 1.2 s later. A dash in the last 0.3 s before that frees it; an early dash wastes the one try.
 function stuckHero(b) {
-  if (b.act) endAct(b, true); startAct(b, "gulp"); const x = P.x, y = P.y, D = 1.2, W = .3;
+  if (b.act) endAct(b, true); startAct(b, "gulp"); const x = P.x, y = P.y, D = 1.2, W = .35;
   popText(P.x, P.y - 90, "STUCK!", "#ffb070", true); snd("sand-rumble", { rate: .7, vol: 1.1 }); shake(.3);
   pinHero(b, { dur: D + .3, sand: 1, D, W, hold: s => { P.x = x; P.y = y; if (s.tried || !actTap("dash")) return; s.tried = 1;
     if (s.t > D - W) { freeHero(); P.iframes = .6; tossHero(P.aim, 110, 220); popText(P.x, P.y - 90, "ESCAPED!", "#ffe27a", true); snd("jump", { rate: 1.3 }) }
@@ -662,6 +683,7 @@ function yetiArena(b, dt) {
 /* ---------- Ground layer and overlay (drawn by js/ui.js) ---------- */
 function drawBossGround() {
   for (const b of BOSSES) { if (b.state !== "fight") continue;
+    if (b.cfg.ground) b.cfg.ground(b);
     if (b.mines) for (const m of b.mines) { const on = m.t > .5; cx.fillStyle = on ? "#5a8a3a" : "rgba(90,138,58,.5)"; for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(m.x + i * 7 - 3, m.y); cx.lineTo(m.x + i * 7 + 3, m.y); cx.lineTo(m.x + i * 7, m.y - 12 - (i ? 0 : 5)); cx.fill() } }
     if (b.holes) for (const h of b.holes) { const a = Math.min(1, h.t * 4, (4 - h.t) * 2); cx.globalAlpha = a; cx.fillStyle = "#1e4678"; cx.beginPath(); cx.ellipse(h.x, h.y, h.r, h.r * .6, 0, 0, 6.283); cx.fill(); cx.strokeStyle = "#dff4ff"; cx.lineWidth = 3; cx.stroke(); cx.strokeStyle = "rgba(160,210,255,.5)"; cx.beginPath(); cx.ellipse(h.x, h.y, h.r * (.4 + .3 * Math.sin(T * 3)), h.r * .3, 0, 0, 6.283); cx.stroke(); cx.globalAlpha = 1 }
     if (b.pits) for (const p of b.pits) { const ry = .6, fade = Math.min(1, (p.warn + p.life - p.t) * 2); cx.save(); cx.translate(p.x, p.y); cx.globalAlpha = fade;
@@ -674,6 +696,7 @@ function drawBossGround() {
 }
 // Props stand in the world and sort by y with everything else.
 function drawProp(b, o) {
+  if (o.draw) return o.draw(b, o);
   shadow(o.x, o.y, o.r * 1.1, .3); const x = Math.round(o.x), y = Math.round(o.y), R = (c, a, q, w, h) => { cx.fillStyle = c; cx.fillRect(x + a, y + q, w, h) };
   if (o.kind === "tree") { R("#6a4a2a", -6, -40, 12, 40); const s = Math.sin(T * 1.5 + o.seed) * 2; cx.fillStyle = "#3a6a3a"; cx.beginPath(); cx.arc(x + s, y - 58, 30, 0, 6.283); cx.fill(); cx.fillStyle = "#5a8a3a"; cx.beginPath(); cx.arc(x + s - 8, y - 66, 18, 0, 6.283); cx.fill(); cx.fillStyle = "#8ac86a"; cx.fillRect(x + s - 14, y - 74, 6, 6) }
   else if (o.kind === "rock") { R("#5a5a6a", -24, -26, 48, 26); R("#7a7a8a", -18, -34, 34, 14); R("#9a9aaa", -12, -32, 10, 4) }
@@ -683,6 +706,7 @@ function drawProp(b, o) {
 function bossOverlay() {
   const [vx, vy, vw, vh] = camView();
   for (const b of BOSSES) { if (b.state !== "fight") continue;
+    if (b.cfg.overlay) b.cfg.overlay(b, vx, vy, vw, vh);
     if (b.cfg.storm && b.enraged) { cx.fillStyle = "rgba(205,160,95,.26)"; cx.fillRect(vx, vy, vw, vh) } // sandstorm
     if (b.wall) { cx.strokeStyle = "rgba(240,248,255,.85)"; cx.lineWidth = 40; cx.beginPath(); cx.arc(b.hx, b.hy, b.wall.r + 20, 0, 6.283); cx.stroke(); cx.strokeStyle = "rgba(200,225,255,.6)"; cx.lineWidth = 6; cx.setLineDash([18, 12]); cx.beginPath(); cx.arc(b.hx, b.hy, b.wall.r, 0, 6.283); cx.stroke(); cx.setLineDash([]) }
   }
@@ -699,7 +723,7 @@ function resetBoss(b) {
   const c = b.cfg = BCFG[b.id];
   Object.assign(b, { x: b.hx, y: b.hy, hp: b.mhp, lastHp: b.mhp, poise: 0, state: b.clone || bossDown(b) ? "gone" : "sleep", t: 0, cd: 1.5, act: null, face: -1, flash: 0, tellFlash: 0, stagger: 0, inv: false, z: 0, vz: 0, dead: false, boss: true, phase: 1, anim: 0,
     r: c.r, h: c.h, hw: c.hw, hh: c.hh, hide: false, step: 0, mode: "idle", modeT: 0, q: [], cds: {}, clock: 0, hist: [], nextK: null, jump: null, mound: null, moving: false, rot: 0,
-    props: null, mines: [], pits: [], sinkT: 0, sandT: 2, holes: null, wall: null, royal: null, tp: null, blinkT: 1.4, crackT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false });
+    props: null, mines: [], pits: [], sinkT: 0, sandT: 2, holes: null, wall: null, royal: null, tp: null, blinkT: 1.4, crackT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false, nb: null }); // nb: state of the newer bosses (js/newbosses.js)
   if (!walkable(b.x, b.y)) { const q = spotNear(b.x, b.y, 10, 120); if (q) { b.x = b.hx = q.x; b.y = b.hy = q.y } }
 }
 // Fights with more than one body: team is every body, mates the others, lead the one that wakes and names the fight.
@@ -725,18 +749,19 @@ function resetFoes() { FOES = []; PROJ.length = 0; HAZ.length = 0; BFX.length = 
 const liveMate = b => b.mates.find(m => !m.dead && m.state !== "gone"), mateAlive = b => !!liveMate(b);
 function bossDie(b) {
   if (b.act) endAct(b, true); clearBossStuff(b);
-  b.dead = true; b.state = "dying"; b.t = 2.4; b.hide = false; b.inv = true; b.z = 0; b.rot = 0;
-  slowmo(1, .3); hitstop(.3); flash(.7, "#ffffff"); shake(.8); snd("boss-roar", { rate: .7 });
+  b.dead = true; b.state = "dying"; b.t = DIE; b.hide = false; b.inv = true; b.z = 0; b.rot = 0; b.props = null;
+  shake(.25); snd("boss-roar", { rate: .7, vol: .7 }); // a short fall, no slow motion, flashes or explosions
   const m = liveMate(b); if (m) { activeBoss = m; if (m.cfg.onMateDie) m.cfg.onMateDie(m, b); return } // the fight goes on
   for (const x of b.team) me.bosses[x.id] = true; (me.bossT ||= {})[b.lead.id] = Date.now();
   FOES.forEach(e => { if (!e.dead) { e.quiet = 1; killFoe(e) } });
 }
+const DIE = .8; // seconds a beaten boss takes to fall (four death frames)
 // Speed of everything a boss does: its base pace, +15 % per phase.
-const bPace = b => (b.cfg.pace || 1) * (1 + .15 * (b.phase - 1)) * (b.enraged ? 1.35 : 1);
+const bPace = b => (b.cfg.pace || 1) * (1 + .15 * (b.phase - 1)) * (b.enraged ? 1.35 : 1) * Math.min(1.4, 1 + .1 * (crowd(b) - 1));
 // Enraged (last third of HP): almost no idle, so the punish windows are only the recoveries.
-const idleT = b => b.enraged ? rand(.1, .25) : nPh(b, b.cfg.idle) * rand(.85, 1.15);
+const idleT = b => (b.enraged ? rand(.1, .25) : nPh(b, b.cfg.idle) * rand(.85, 1.15)) / (1 + .3 * (crowd(b) - 1));
 function startAct(b, k) {
-  const d = b.cfg.atk[k], spd = bPace(b), a = { k, def: d, seq: d.seq || "atk-" + k, si: 0, st: 0, spd, rspd: 1 + (spd - 1) * .4, n: 0, hit: 0 }; // recoveries shrink less than tells: punish windows stay
+  const d = b.cfg.atk[k], spd = bPace(b), a = { k, def: d, seq: (b.enraged && d.eseq) || d.seq || "atk-" + k, si: 0, st: 0, spd, rspd: 1 + (spd - 1) * .4, n: 0, hit: 0 }; // recoveries shrink less than tells: punish windows stay
   a.stages = d.stages ? d.stages(b, a) : std(...d.t);
   const tell = a.stages.filter(s => s.tell).reduce((s, q) => s + q.d, 0) / spd; a.tellK = d.quick || !tell ? 1 : Math.max(1, .4 / tell); // every tell lasts at least 0.4 s, except quick moves
   b.act = a; b.mode = "atk"; b.hist.unshift(k); b.hist.length = 2; b.face = BT.x < b.x ? -1 : 1; enterStage(b, a);
@@ -751,7 +776,7 @@ function endAct(b, cancelled) {
   const a = b.act; if (!a) return; b.act = null; b.hide = false; b.inv = false; b.mode = "idle"; b.modeT = 0; b.jump = null; b.z = 0; b.rot = 0;
   if (b.mound) { b.mound.life = 0; b.mound = null }
   if (P.pinS && P.pinS.b === b) freeHero();
-  b.cds[a.k] = b.clock + (a.def.cd ?? 2) / a.spd * (b.enraged ? .5 : 1);
+  b.cds[a.k] = b.clock + (a.def.cd ?? 2) / a.spd * (b.enraged ? .5 : 1) / (1 + .3 * (crowd(b) - 1));
   const nx = !cancelled && a.def.next && a.def.next(b, a);
   if (nx && b.cfg.atk[nx]) { b.nextK = nx; b.cd = rand(.05, .15); return } // combo: the next move follows with no idle
   b.cd = idleT(b);
@@ -793,13 +818,11 @@ function updBosses(dt) {
     const c = b.cfg; b.flash -= dt; b.tellFlash -= dt; b.anim += dt; b.modeT += dt; b.clock += dt; b.clangT -= dt;
     for (let i = b.q.length - 1; i >= 0; i--) { const e = b.q[i]; if ((e.t -= dt) <= 0) { b.q.splice(i, 1); e.fn() } }
     if (b.state === "dying") {
-      b.t -= dt; const k = 2.4 - b.t;
-      if (k < .35 && Math.floor(k * 10) % 2 === 0) b.flash = .05; // three white flashes
-      if (k > .3 && Math.random() < .3) explode(b.x + rand(-b.r, b.r), b.y - rand(0, b.h), rand(24, 50), 0, [b.col, b.col2, "#ffffff"], false);
-      if (b.t <= 0) { b.state = "gone"; burst(b.x, b.y - b.h / 2, 40, [b.col, b.col2, "#ffffff"], 420, 1, 6); shake(.6); dropLoot(b.x, b.y, b.gold); if (activeBoss === b) activeBoss = null;
+      b.t -= dt;
+      if (b.t <= 0) { b.state = "gone"; smoke(b.x, b.y - b.h / 3, "#d8c8e0", .4); dropLoot(b.x, b.y, b.gold); if (activeBoss === b) activeBoss = null;
         if (!mateAlive(b)) { me.items.elixir++;
           const left = BOSSES.filter(x => !me.bosses[x.id] && !x.sidekick).length, n = b.lead.tn || b.lead.n; me.title = left ? n.split(" ").pop() + " Slayer" : "Realm Savior";
-          if (window.UI) { UI.banner("VICTORY", "#ffe27a", n + " defeated! +1 Elixir"); UI.music("victory"); setTimeout(() => UI.music(), 7000); UI.save(); if (!left) setTimeout(() => UI.banner("The Realm is Saved!", "#ffe27a", "All eight guardians have fallen"), 3500) } } }
+          if (window.UI) { UI.banner("VICTORY", "#ffe27a", n + " defeated! +1 Elixir"); UI.music("victory"); setTimeout(() => UI.music(), 7000); UI.save(); if (!left) setTimeout(() => UI.banner("The Realm is Saved!", "#ffe27a", "All twelve guardians have fallen"), 3500) } } }
       continue;
     }
     const dp = dist(b.x, b.y, P.x, P.y); BT = b.tgtP && !b.tgtP.gone ? b.tgtP : P; // BT: whom it is after (multiplayer, js/net.js)
@@ -810,7 +833,7 @@ function updBosses(dt) {
     const lost = b.lastHp - b.hp; b.lastHp = b.hp;
     if (lost > 0) b.poise += lost * (P.atkT > 0 && P.chgLv >= 2 && (!b.act || b.act.stages[b.act.si].rec) ? 2 : 1);
     b.poise = Math.max(0, b.poise - b.mhp * .025 * dt);
-    if (!b.follow && b.poise > b.mhp * (c.poise || .1) && b.mode !== "phase" && !b.hide && !(b.stagger > 0)) { b.poise = 0; if (b.act) endAct(b, true); b.stagger = 2; if (window.NET) NET.stg(b, 2); popText(b.x, b.y - b.h - 20, "POISE BROKEN!", "#ffe27a", true); snd("boss-slam", { rate: .8, vol: .7 }); shake(.4) }
+    if (!b.follow && b.poise > b.mhp * (c.poise || .1) * (1 + .5 * (crowd(b) - 1)) && b.mode !== "phase" && !b.hide && !(b.stagger > 0)) { b.poise = 0; if (b.act) endAct(b, true); b.stagger = 2; if (window.NET) NET.stg(b, 2); popText(b.x, b.y - b.h - 20, "POISE BROKEN!", "#ffe27a", true); snd("boss-slam", { rate: .8, vol: .7 }); shake(.4) }
     if (c.always) c.always(b, dt, dp);
     const want = 1 + c.phases.filter(v => b.hp < b.mhp * v).length;
     if (want > b.phase) { enterPhase(b, want); continue }
@@ -875,14 +898,15 @@ function bossTeleport(id) {
 function bossPose(b) {
   const c = b.cfg, ms = n => (c.ms && c.ms[n]) || 200, loop = (n, k) => [n, Math.floor(b.anim * 1000 / ms(n) * (k || 1)) % bCount(b.id, n)];
   if (b.state === "gone") return ["remains", 0];
-  if (b.state === "dying") return ["death", Math.min(3, Math.floor((2.4 - b.t) / .4))];
+  if (b.state === "dying") return ["death", Math.min(3, Math.floor((DIE - b.t) / (DIE / 4)))];
   if (b.state === "sleep") return loop("dormant");
   if (b.state === "intro") return b.t < 1.1 ? loop("dormant", 3) : b.t < 1.8 ? ["awaken", Math.floor((b.t - 1.1) / .7 * 3)] : ["roar", 0];
-  if (b.mode === "phase") return b.modeT < .5 ? ["phase", 0] : b.modeT < 1 ? ["phase", 1] : ["roar", 0];
+  if (b.mode === "phase") return b.enraged && c.enrageSeq ? [c.enrageSeq, Math.min(5, Math.floor(b.modeT / .25))] : b.modeT < .5 ? ["phase", 0] : b.modeT < 1 ? ["phase", 1] : ["roar", 0];
   if (b.mode === "stagger" || b.stagger > 0) return ["stagger", Math.floor(b.anim / .22) % 2];
   if (b.act) return [b.act.seq, curFrame(b)];
-  const enr = b.enraged ? 1.6 : 1; // enraged bosses idle faster
-  return b.moving ? loop("move", enr) : loop("idle", enr);
+  if (c.pose) { const r = c.pose(b); if (r) return r } // e.g. the Forgemaster's stance for the weapon it holds
+  const enr = b.enraged ? 1.6 : 1, E = b.enraged && BATL[b.id] && BATL[b.id].j.seq["e-idle"]; // enraged bosses idle faster, in their enraged art when it exists
+  return b.moving ? loop(E && !c.noEMove ? "e-move" : "move", enr) : loop(E ? "e-idle" : "idle", enr);
 }
 function drawBoss(b) {
   if (b.hide || (b.state === "sleep" || b.state === "gone") && dist(b.x, b.y, CAM.x, CAM.y) > 1400) return;

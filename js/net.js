@@ -5,11 +5,14 @@
    - One player in the fight, the boss's owner (the first to wake it), decides for everyone: which move, when, and at
      whom (BT in js/bosses.js). The other games copy those moves (b.follow) and follow its HP and position.
    - Damage, parry staggers and the kill go to everyone in the fight; each player gets their own rewards.
-   - A player who walks up to a fight already going on joins it straight away, with no awakening cutscene.
+   - A player who walks up to a fight already going on (even during the owner's awakening cutscene) joins it straight
+     away, with no cutscene of their own.
+   - More players make the boss harder: +60 % HP per extra player here, and in js/bosses.js a faster pace, shorter pauses
+     and cooldowns and more poise (crowd). It goes after whoever hurt it most, and its swarms target every player.
    Offline (not signed in, or the server is not set up) nothing here runs and the game plays solo exactly as before.
-   BOSS_HP_PER_PLAYER: extra boss HP for each extra player in a fight (0 for now; 0.5 would be +50 % per player).
+   BOSS_HP_PER_PLAYER: extra boss HP for each extra player in a fight (0.6 = +60 % per player).
    Uses ACCT and UI from js/ui.js, P / me / drawHero from js/game.js, BOSSES from js/foes.js, startAct from js/bosses.js. */
-const BOSS_HP_PER_PLAYER = 0;
+const BOSS_HP_PER_PLAYER = .6;
 const fightKey = b => b.lead.id; // a team (Scarab duo, Boar pack, Wraith and clone) is one fight, named after its lead
 const inFight = b => b.state === "intro" || b.state === "fight" || b.state === "dying";
 const NET = {
@@ -57,6 +60,7 @@ const NET = {
     if (m.t === "bd") { // another player's hit
       if (b.dead || b.state !== "fight") return;
       const n = Math.max(0, Math.min(99999, +m.n || 0)); b.hp -= n; b.flash = .12; b.lastHp = b.follow ? b.hp : b.lastHp;
+      const th = (b.lead.threat ||= {}), q = th[m.f] || { n: 0, at: 0 }; th[m.f] = { n: (T - q.at < 6 ? q.n : 0) + n, at: T }; // who is hurting it
       popText(b.x + rand(-16, 16), b.y - b.h - 6, String(n), "#bfe0ff");
       if (b.hp <= 0) killFoe(b);
       return;
@@ -102,7 +106,7 @@ const NET = {
     const L = BOSSES.filter(x => fightKey(x) === k);
     for (const b of L) if (b.dead && !b.sentDie) { b.sentDie = true; this.send({ t: "die", k, id: b.id }) }
     if ((this.snapT -= dt) > 0) return; this.snapT = .1; this.scaleHp(k);
-    this.send({ t: "bs", k, b: L.map(b => [b.id, Math.round(b.x), Math.round(b.y), Math.ceil(b.hp), b.phase, b.face, b.moving ? 1 : 0, b.state === "fight" ? 1 : 0, b.mhp]) });
+    this.send({ t: "bs", k, b: L.map(b => [b.id, Math.round(b.x), Math.round(b.y), Math.ceil(b.hp), b.phase, b.face, b.moving ? 1 : 0, b.state === "fight" || b.state === "intro" ? 1 : 0, b.mhp]) }); // a fight in its cutscene can be joined too
   },
   // Walking up to a fight another player is in: join it at once, at the owner's HP and phase.
   tryJoin(k) {
@@ -160,14 +164,17 @@ const NET = {
     const k = fightKey(b), far = 1100, L = !P.dead && dist(P.x, P.y, b.x, b.y) < far ? [P] : [];
     for (const p of this.peers.values()) if (p.has && !p.dead && p.e === k && dist(p.x, p.y, b.x, b.y) < far) L.push(p);
     if (L.length < 2) { b.tgtP = null; BT = L[0] || P; return }
-    const t = Math.random() < .65 ? L.reduce((a, q) => dist(q.x, q.y, b.x, b.y) < dist(a.x, a.y, b.x, b.y) ? q : a) : pick(L);
+    // Whoever hurt it most in the last 6 s (a third of the time), else mostly the nearest, sometimes anyone.
+    const th = b.lead.threat || {}, mine = (th.me && T - th.me.at < 6) ? th.me.n : 0; let top = null, tn = 0;
+    for (const p of L) { const q = p === P ? { n: mine } : th[p.id] && T - th[p.id].at < 6 ? th[p.id] : null; if (q && q.n > tn) { tn = q.n; top = p } }
+    const r = Math.random(), t = top && r < .33 ? top : r < .75 ? L.reduce((a, q) => dist(q.x, q.y, b.x, b.y) < dist(a.x, a.y, b.x, b.y) ? q : a) : pick(L);
     b.tgtP = t === P ? null : t; BT = t;
   },
   act(b, k) {
     if (b.follow) { if (!this.copying && b.act) b.act.local = 1; return } // a follower started a move itself, for its own hero
     const f = fightKey(b); if (this.on && this.eng[f]) this.send({ t: "ba", k: f, id: b.id, a: k, x: Math.round(b.x), y: Math.round(b.y), f: b.face, g: b.tgtP ? b.tgtP.id : this.id });
   },
-  dmg(b, n) { const f = fightKey(b); if (this.on && this.eng[f]) { this.send({ t: "bd", k: f, id: b.id, n }); this.pend.push({ b, n, at: T }) } },
+  dmg(b, n) { const f = fightKey(b); if (this.on && this.eng[f]) { this.send({ t: "bd", k: f, id: b.id, n }); this.pend.push({ b, n, at: T }); const th = (b.lead.threat ||= {}), q = th.me || { n: 0, at: 0 }; th.me = { n: (T - q.at < 6 ? q.n : 0) + n, at: T } } },
   stg(b, s) { const f = fightKey(b); if (this.on && this.eng[f]) this.send({ t: "stg", k: f, id: b.id, s }) },
 
   /* ---------- Drawing (js/ui.js) ---------- */

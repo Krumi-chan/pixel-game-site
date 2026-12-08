@@ -26,10 +26,10 @@ const tileAt = (tx, ty) => tx < 0 || ty < 0 || tx > 255 || ty > 255 ? "#" : TG[t
 const regAt = (x, y) => RG[clamp(Math.floor(y / TS), 0, 255)][clamp(Math.floor(x / TS), 0, 255)];
 const REGION = {
   h: { n: "Aurelia Plaza", sub: "The heart of the realm", music: "hub", lv: "Safe haven" },
-  g: { n: "Whisperleaf Meadows", sub: "Home of the Thornback Boar and the Mushroom King", music: "grassland", lv: "Danger ★★☆☆☆" },
-  s: { n: "Frostpeak Highlands", sub: "Lair of the Frost Wraith and the Frost Yeti", music: "snow", lv: "Danger ★★★★★" },
-  v: { n: "Ashfall Volcano", sub: "Home of the Cinder Golem and the Inferno Dragon", music: "volcano", lv: "Danger ★☆☆☆☆" },
-  d: { n: "Sunscar Dunes", sub: "Hunting ground of the Scarab Queen and the Sandworm", music: "desert", lv: "Danger ★★★☆☆" }
+  g: { n: "Whisperleaf Meadows", sub: "Home of the Thornback Boars, the Storm Stag and the Mushroom King", music: "grassland", lv: "Danger ★ to ★★★" },
+  s: { n: "Frostpeak Highlands", sub: "Lair of the Frost Yeti, the Frost Wraith and the 2011 Keys", music: "snow", lv: "Danger ★★★ to ★★★★★" },
+  v: { n: "Ashfall Volcano", sub: "Home of the Cinder Golem, the Forgemaster and the Inferno Dragon", music: "volcano", lv: "Danger ★ to ★★★★" },
+  d: { n: "Sunscar Dunes", sub: "Hunting ground of the Scarabs, the Sandworm and the Sand Pharaoh", music: "desert", lv: "Danger ★★ to ★★★★" }
 };
 // Static colliders (buildings, props): {x, y, w, h} in world px.
 const RECTS = [];

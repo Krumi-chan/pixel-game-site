@@ -83,3 +83,72 @@ Written by `tools/bosses/build.py`. Originals are read from the source folder an
 - Baseline drift in atk-charge: 218..231 px inside the cell (normalised).
 - Atlas 2038x1581, 71 frames.
 
+## forge (forgemaster)
+
+- **sheet** `forgemaster-body.png`: keyed 960604 px, unmixed edge 597 px, peeled fringe 1014 px, magenta-hued pixels left inside the art 728.
+- **sheet** `forgemaster-attacks-1.png`: keyed 1041016 px, unmixed edge 999 px, peeled fringe 1728 px, magenta-hued pixels left inside the art 2433.
+  - r3c5: 45 px spill past the cell line (kept)
+- **sheet** `forgemaster-attacks-2.png`: keyed 1013974 px, unmixed edge 922 px, peeled fringe 2167 px, magenta-hued pixels left inside the art 512.
+- **sheet** `forgemaster-enraged.png`: keyed 944042 px, unmixed edge 3510 px, peeled fringe 1713 px, magenta-hued pixels left inside the art 324.
+- **sheet** `forgemaster-fx.png`: keyed 1396520 px, unmixed edge 2258 px, peeled fringe 1193 px, magenta-hued pixels left inside the art 92.
+- **sheet** `forgemaster-props.png`: keyed 1382587 px, unmixed edge 111 px, peeled fringe 582 px, magenta-hued pixels left inside the art 29.
+- Size check `forgemaster-attacks-1.png`: body idle vs attack rest frames, linear ratio 1.13.
+  - Drawn 1.129x in game (`sc` in the JSON, no resampling).
+- Size check `forgemaster-attacks-2.png`: body idle vs attack rest frames, linear ratio 1.13.
+  - Drawn 1.128x in game (`sc` in the JSON, no resampling).
+- Size check `forgemaster-enraged.png`: body idle vs its idle, linear ratio 1.00.
+- Baseline drift in atk-vault: 225..232 px inside the cell (normalised).
+- Baseline drift in atk-comboa: 221..228 px inside the cell (normalised).
+- Atlas 2021x2744, 130 frames.
+
+## stag (storm-stag)
+
+- **sheet** `stag-body.png`: keyed 1139372 px, unmixed edge 819 px, peeled fringe 2351 px, magenta-hued pixels left inside the art 117.
+- **sheet** `stag-attacks.png`: keyed 1110153 px, unmixed edge 3229 px, peeled fringe 2279 px, magenta-hued pixels left inside the art 353.
+- **sheet** `stag-enraged.png`: keyed 944721 px, unmixed edge 1955 px, peeled fringe 3225 px, magenta-hued pixels left inside the art 91.
+- **sheet** `stag-fx.png`: keyed 1301013 px, unmixed edge 6722 px, peeled fringe 2371 px, magenta-hued pixels left inside the art 265.
+  - 1 px frame line round the sheet removed
+  - r3 split at the cell lines (edge-to-edge art)
+- Size check `stag-attacks.png`: body idle vs attack rest frames, linear ratio 1.05.
+- Size check `stag-enraged.png`: body idle vs its idle, linear ratio 0.92.
+- Baseline drift in atk-stomp: 218..233 px inside the cell (normalised).
+- Baseline drift in atk-echarge: 200..235 px inside the cell (normalised).
+- Atlas 2013x2110, 95 frames.
+
+## pharaoh (sand-pharaoh)
+
+- **sheet** `pharaoh-body.png`: keyed 934513 px, unmixed edge 1626 px, peeled fringe 2363 px, magenta-hued pixels left inside the art 1675.
+- **sheet** `pharaoh-attacks.png`: keyed 1084352 px, unmixed edge 1382 px, peeled fringe 1176 px, magenta-hued pixels left inside the art 480.
+  - r2c3: 164 px spill past the cell line (kept)
+  - r2c4: 226 px spill past the cell line (kept)
+  - r3c3: 170 px spill past the cell line (kept)
+  - r3c4: 83 px spill past the cell line (kept)
+  - r4c3: 44 px spill past the cell line (kept)
+  - r4c4: 255 px spill past the cell line (kept)
+- **sheet** `pharaoh-coffins.png`: keyed 1150569 px, unmixed edge 2753 px, peeled fringe 5023 px, magenta-hued pixels left inside the art 3642.
+- **sheet** `pharaoh-ghosts.png`: keyed 1173062 px, unmixed edge 4995 px, peeled fringe 957 px, magenta-hued pixels left inside the art 5731.
+- **sheet** `pharaoh-enraged.png`: keyed 931040 px, unmixed edge 4883 px, peeled fringe 3811 px, magenta-hued pixels left inside the art 27850.
+  - r3c3: 354 px spill past the cell line (kept)
+  - r3c4: 224 px spill past the cell line (kept)
+- **sheet** `pharaoh-fx.png`: keyed 1257797 px, unmixed edge 2079 px, peeled fringe 1473 px, magenta-hued pixels left inside the art 3833.
+- Size check `pharaoh-attacks.png`: body idle vs attack rest frames, linear ratio 1.20.
+  - Drawn 1.199x in game (`sc` in the JSON, no resampling).
+- Size check `pharaoh-enraged.png`: body idle vs its idle, linear ratio 1.02.
+- Baseline drift in death: 239..248 px inside the cell (normalised).
+- Atlas 2024x2933, 143 frames.
+
+## keys (keys-2011)
+
+- **sheet** `keys-body.png`: keyed 1116661 px, unmixed edge 2371 px, peeled fringe 3373 px, magenta-hued pixels left inside the art 672.
+- **sheet** `keys-enraged.png`: keyed 912536 px, unmixed edge 12142 px, peeled fringe 9402 px, magenta-hued pixels left inside the art 1877.
+  - r1c5: 45 px spill past the cell line (kept)
+  - r3c4: 385 px spill past the cell line (kept)
+- **sheet** `keys-minions.png`: keyed 1497018 px, unmixed edge 753 px, peeled fringe 589 px, magenta-hued pixels left inside the art 95.
+- **sheet** `keys-fx.png`: keyed 1156867 px, unmixed edge 2177 px, peeled fringe 538 px, magenta-hued pixels left inside the art 303.
+- Size check `keys-enraged.png`: body idle vs its idle, linear ratio 0.77.
+  - Overridden in sheets.json: 1.0.
+- Baseline drift in idle: 225..234 px inside the cell (normalised).
+- Baseline drift in move: 215..226 px inside the cell (normalised).
+- Baseline drift in stagger: 219..230 px inside the cell (normalised).
+- Atlas 2016x1803, 93 frames.
+
