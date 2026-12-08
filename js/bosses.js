@@ -863,7 +863,7 @@ function awaken(b, dt) {
   if (b.t > 3.4) { b.state = "fight"; if (lead) CINE = null; P.iframes = .6; b.cd = .8 } // 0.8 s grace before the first move
 }
 
-// Seiya's hero only (js/ui.js Hero tab): teleport to a spot near a guardian's home without touching the fight.
+// The "seiya" account only (js/ui.js Hero tab): teleport to a spot near a guardian's home without touching the fight.
 function bossTeleport(id) {
   const b = BOSSES.find(x => x.id === id); if (!b || mode !== "game" || CINE) return;
   for (let r = 320; r < 700; r += 40) for (let q = 0; q < 6.28; q += .5) { const x = b.hx + Math.cos(q) * r, y = b.hy + Math.sin(q) * r * .7; if (walkable(x, y)) { freeHero(); P.x = x; P.y = y; P.z = 0; CAM.x = x; CAM.y = y; flash(.3, "#ffffff"); snd("boss-teleport"); return } }
