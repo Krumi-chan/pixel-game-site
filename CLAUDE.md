@@ -17,6 +17,7 @@ Shared by two people, each using their own Claude on their own device. Both Clau
 - Sprites live in `assets/sprites/` with `sprites.json`. They are drawn in code by `tools/sprites/` with the Codixel skill.
 - The player hero is a sprite atlas (`assets/sprites/hero.png` + `hero.json`) built from the painted sheet `assets/hero-raw/hero-all.webp` by `tools/hero/build.js`. The hero look is fixed (no hair or outfit choice). NPCs are still drawn in code by `drawChar`.
 - Bosses are sprite atlases in `assets/sprites/bosses/`, built from painted sheets by `tools/bosses/build.py` (see `tools/bosses/README.md`).
+- Accounts and saves: players sign in with a username and password (no email). `functions/api/[[route]].js` is a Cloudflare Pages Function that stores accounts, sessions and saves in a D1 database bound as `DB` (tables are created on first use; passwords are PBKDF2-hashed). `js/ui.js` holds the save in `ACCT.save` and uploads it at most every 15 s, on Save, on quit and when the tab closes. The game needs this server to save: test it locally with `npx wrangler pages dev . --d1 DB=er-local`, not by opening `play.html` as a file.
 - Ideas for what to add next: `SUGGESTIONS.md`.
 - Landing colors live in the `:root` variables in `style.css` and match the game. Reuse them; don't add new hex colors in other places.
 
