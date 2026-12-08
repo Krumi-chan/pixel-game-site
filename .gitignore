@@ -5,3 +5,5 @@
 tools/terrain/overlay.png
 tools/terrain/.*.npy
 .wrangler/
+tools/terrain/stitched-4096.png
+tools/terrain/stitch-cuts.png
