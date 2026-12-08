@@ -802,7 +802,7 @@ function updBosses(dt) {
       continue;
     }
     const dp = dist(b.x, b.y, P.x, P.y); BT = b.tgtP && !b.tgtP.gone ? b.tgtP : P; // BT: whom it is after (multiplayer, js/net.js)
-    if (b.state === "sleep") { if (dp < 420 && !P.dead && !CINE) wake(b); continue }
+    if (b.state === "sleep") { if (dp < 420 && !P.dead && !CINE && !(window.NET && NET.on && (NET.own[b.lead.id] || NET.id) !== NET.id)) wake(b); continue } // a fight another player is in: join it (NET.tryJoin), no intro
     if (b.state === "intro") { awaken(b, dt); continue }
     if (dp > 1100 || P.dead) { if (!P.dead) toastMsg("The " + b.n + " lost interest…"); leash(b); continue }
     // Poise: damage dealt quickly piles up; past the limit the boss staggers for 2 s. A charged slash in its recovery counts double.
