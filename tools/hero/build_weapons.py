@@ -13,7 +13,7 @@ SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(RAW, "weapons.png")
 GRIPS = sys.argv[2] if len(sys.argv) > 2 else os.path.join(RAW, "weapons_grips.json")
 C = 40
 MAP = {  # id: (row, col, accent hex to recolour the glow to, or None)
-    "wanderer-sword": (0, 0, None), "cinder-blade": (0, 0, "#ff7a3a"), "frost-blade": (0, 1, None), "keyblade": (0, 3, None),
+    "wanderer-sword": (0, 0, None), "cinder-blade": (0, 0, "ember"), "frost-blade": (0, 1, None), "keyblade": (0, 3, None),
     "wanderer-hammer": (1, 0, None), "cinder-hammer": (1, 1, None), "inferno-greatsword": (1, 2, None), "lockbreaker": (1, 3, "#ffd45c"),
     "wanderer-spear": (2, 0, None), "dragonfang-spear": (2, 1, None), "storm-spear": (2, 1, "#7ad8ff"), "pharaoh-scythe": (2, 2, None), "wraith-scythe": (2, 3, None),
     "wanderer-daggers": (3, 0, None), "stormhorn-daggers": (3, 1, "#7ad8ff"), "sun-daggers": (3, 2, None),
@@ -34,11 +34,25 @@ def recolour(cell, accent):  # saturated pixels take the accent's hue, keeping t
     return cell
 
 
+def ember(cell, gy):  # the steel blade above the grip turns to a glowing ember ramp (the outline stays)
+    ramp = [(.85, (255, 226, 160)), (.62, (255, 154, 58)), (.42, (224, 86, 42)), (.22, (138, 42, 30))]
+    px = cell.load()
+    for y in range(min(cell.height, gy - 2)):
+        for x in range(cell.width):
+            r, g, b, a = px[x, y]
+            if not a: continue
+            l = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)[1]
+            for k, col in ramp:
+                if l > k: px[x, y] = col + (a,); break
+    return cell
+
+
 out = Image.new("RGBA", (C * len(MAP), C), (0, 0, 0, 0))
 j = {"file": "assets/sprites/weapons-gear.png", "up": 1, "weapons": {}}
 for i, (wid, (r, c, acc)) in enumerate(MAP.items()):
     cell = im.crop((c * C, r * C, c * C + C, r * C + C))
-    if acc: cell = recolour(cell, acc)
+    if acc == "ember": cell = ember(cell, grips[(r, c)][1])
+    elif acc: cell = recolour(cell, acc)
     x0, y0, x1, y1 = cell.getbbox()
     out.paste(cell.crop((x0, y0, x1, y1)), (i * C, 0))
     gx, gy = grips[(r, c)]

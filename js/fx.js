@@ -7,13 +7,16 @@
    Everything here hangs off the FX object from js/engine.js, so it adds no top-level names. */
 (() => {
   const S = {}, LIVE = [];
-  const load = url => fetch(url).then(r => r.json()).then(j => { for (const [n, m] of Object.entries(j)) { const im = new Image(); im.onload = () => { S[n] = { m, im } }; im.src = m.file } }).catch(() => { });
+  // Every load is retried once after 2 s when the json or an image fails (a flaky network must not leave art missing).
+  const load = (url, tries = 1) => fetch(url).then(r => { if (!r.ok) throw 0; return r.json() }).then(j => { for (const [n, m] of Object.entries(j)) { const one = k => { const im = new Image(); im.onload = () => { S[n] = { m, im } }; im.onerror = () => k > 0 && setTimeout(() => one(k - 1), 2000); im.src = m.file }; one(tries) } }).catch(() => tries > 0 && setTimeout(() => load(url, tries - 1), 2000));
   load("assets/fx/pixelfx.json"); load("assets/fx/spritefx.json"); load("assets/fx/combat.json");
   const W = { j: null, im: null };
-  fetch("assets/sprites/weapons.json").then(r => r.json()).then(j => { const im = new Image(); im.onload = () => { W.j = j; W.im = im }; im.src = j.file }).catch(() => { });
+  const atlas = (url, done, tries = 1) => { const again = () => tries > 0 && setTimeout(() => atlas(url, done, tries - 1), 2000);
+    fetch(url).then(r => { if (!r.ok) throw 0; return r.json() }).then(j => { const im = new Image(); im.onload = () => done(j, im); im.onerror = again; im.src = j.file }).catch(again) };
+  atlas("assets/sprites/weapons.json", (j, im) => { W.j = j; W.im = im });
   // Gear weapon art (tools/hero/build_weapons.py): one sprite per gear id, drawn pointing up with the grip at g.
   const GA = { j: null, im: null };
-  fetch("assets/sprites/weapons-gear.json").then(r => r.json()).then(j => { const im = new Image(); im.onload = () => { GA.j = j; GA.im = im }; im.src = j.file }).catch(() => { });
+  atlas("assets/sprites/weapons-gear.json", (j, im) => { GA.j = j; GA.im = im });
   const gearSp = id => GA.j && GA.j.weapons[id];
   function blitUp(g, sp, x, y, ang, mirror) { // grip at (x, y), turned ang from straight up
     g.save(); g.translate(x, y); if (ang) g.rotate(ang); if (mirror) g.scale(-1, 1);
