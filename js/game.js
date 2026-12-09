@@ -178,6 +178,7 @@ function assist(a, range, cone) {
 }
 function updPlayer(dt) {
   { const w = gear.weapon(), c = CLS[me.ci]; c.k = w.skill.n; c.u = w.ult.n } // HUD labels follow the weapon's skill and ultimate
+  FX.flashMax = lowFx() ? .12 : .3; // full-screen flash peak (photosensitivity): never a white-out, faint with reduced effects
   if (lowFx()) { FX.zoom = Math.min(FX.zoom, .03); FX.slow = Math.min(FX.slow, .1) } // reduced effects: no long slow-mo or zoom punch from anyone
   if (P.dead) return;
   const st = stats(), c = CLS[me.ci], wp = WPN[st.g.type];
@@ -608,7 +609,7 @@ function useUlt(st) { P.castAt = T; P.casting = 1; ultBody(st); P.casting = 0 }
 function ultBody(st) {
   const w = gear.weapon(), u = w.ult; me.ult = 0; hitstop(.45); flash(.5, w.accent); shake(.5); FX.zoom = .12; snd("ultimate", { vol: 1.2 });
   if (window.UI) UI.banner(u.n, w.accent); relay({ k: "ul", id: w.id });
-  ring(P.x, P.y, 10, 220, w.accent, .6, 8); ring(P.x, P.y, 10, 160, "#ffffff", .5, 4); glow(P.x, P.y - 30, 200, "rgba(255,255,255,.8)", .5);
+  ring(P.x, P.y, 10, 220, w.accent, .6, 8); ring(P.x, P.y, 10, 160, "#ffffff", .5, 4); glow(P.x, P.y - 30, 200, lowFx() ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.8)", .5);
   const tx = P.mx ?? P.x, ty = P.my ?? P.y;
   if (w.type === "sword") P.storm = 4;
   else if (w.type === "great") { P.fury = 8; burst(P.x, P.y - 30, 40, ["#ff5a4a", "#ffb0a0", "#ffffff"], 400, .7, 6) }
