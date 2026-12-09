@@ -104,7 +104,8 @@ const econ = (() => {
     const m = S();
     m.inv = m.inv || {}; m.inv.mats = m.inv.mats || {}; m.inv.items = m.inv.items || {};
     m.eq = Object.assign({ weapon: "wanderer-sword", helm: "wanderer-helm", chest: "wanderer-chest", legs: "wanderer-legs" }, m.eq || {});
-    for (const id of Object.values(m.eq)) if (id && !(id in m.inv.items)) m.inv.items[id] = 0;
+    for (const [k, id] of Object.entries(m.eq)) if (k !== "dye" && id && !(id in m.inv.items)) m.inv.items[id] = 0; // dye: a cloak colour, not an item
+    for (const id of Object.keys(m.inv.items)) if (!GEAR.weapons[id] && !GEAR.armor[id]) delete m.inv.items[id]; // drop junk (dye ids stored by older builds)
     m.seen = m.seen || {}; m.pity = m.pity || {}; m.gold = m.gold || 0; m.jour = m.jour || {}; // jour: Hunter's Journal {bossId: {met, k: kills, best: seconds}}
   }
   const kindOf = id => GEAR.weapons[id] ? "weapon" : GEAR.armor[id] ? "armor" : CRAFT.mats[id] ? "mat" : null;
@@ -113,7 +114,7 @@ const econ = (() => {
   const owned = id => S().inv && id in S().inv.items;
   const lvl = id => owned(id) ? S().inv.items[id] : -1;
   const count = id => S().inv && S().inv.mats[id] || 0;
-  const seen = id => !!(S().seen && S().seen[id]);
+  const seen = id => !!(S().seen && S().seen[id]) || Object.values(CRAFT.ORE).includes(id); // ores are never a secret: starter recipes name them
   // The next craft step for an item: 0 = forge, 1-2 = upgrade, null = fully upgraded (armour has only the forge).
   function next(id) { const r = CRAFT.R[id]; if (!r) return null; const l = lvl(id) + 1; return l < r.length ? l : null }
   // Progress toward one craft step: ok (can craft now), close (0-1 share of materials and gold in hand), missing list.

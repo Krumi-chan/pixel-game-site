@@ -96,12 +96,14 @@ function startGame(save) {
 }
 // First-time tips for a new hero: toasts one after another while playing (paused menus hold them), never blocking.
 const HINTS = ["WASD to move, the mouse to aim, Left Click to attack. Time your presses for a 3-hit combo.",
+  "Your first guardian is the Cinder Golem: leave the plaza east, past the signpost. F talks to people, reads signs and opens chests.",
   "Shift dashes, up to 3 in a row. Press again in rhythm for a perfect chain.",
   "Hold Left Click to charge a heavy blow. The charge survives a dash. Dash right after a swing for a phantom strike.",
   "Right Click parries just as a hit lands. A held charge turns it into a counter.",
   "Guardians drop parts and foes drop ore. Take them to Borin the Blacksmith in the plaza to forge gear.",
   "Press Tab for your bag and Esc for the menu: the Gear tab equips what Borin forges."];
 const HINTS_TOUCH = ["Drag the stick to move and aim. Tap Attack, and time your taps for a 3-hit combo.",
+  "Your first guardian is the Cinder Golem: leave the plaza east, past the signpost. Use talks to people, reads signs and opens chests.",
   "Dash dodges, up to 3 in a row. Tap again in rhythm for a perfect chain.",
   "Hold Attack to charge a heavy blow. The charge survives a dash. Dash right after a swing for a phantom strike.",
   "Tap Parry just as a hit lands. A held charge turns it into a counter.",
@@ -115,7 +117,7 @@ const TABS = ["Hero", "Gear", "Bag", "Journal", "Controls", "Settings"];
 function openMenu(t, fromTitle) { paused = true; $("#menu").hidden = false; $("#menu").dataset.title = fromTitle ? 1 : ""; $("#mSave").hidden = $("#mQuit").hidden = !!fromTitle; $("#bClose").textContent = fromTitle ? "Back" : TOUCH.on ? "Resume" : "Resume (Esc)"; tab(t || "Hero"); snd("ui-open") }
 function closeMenu() { paused = false; $("#menu").hidden = true; snd("ui-close") }
 const KEYCAP = s => `<kbd>${s}</kbd>`;
-const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged blow (hold, release; the charge survives a dash)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Dash (up to 3 in a row; press again in rhythm for a perfect chain with longer dodge)", "Shift"], ["Phantom strike: dash right after a swing to cut every foe on your path", "Swing, then Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Plunge slam (attack while in the air)", "Left Click / J"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu (Gear tab: equip what Borin forges)", "Esc / Tab"]];
+const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged blow (hold, release; the charge survives a dash)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Dash (up to 3 in a row; press again in rhythm for a perfect chain with longer dodge)", "Shift"], ["Phantom strike: dash right after a swing to cut every foe on your path", "Swing, then Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Plunge slam (attack while in the air)", "Left Click / J"], ["Boss shockwave rings: dash through them (a jump won't clear them; the dash makes you untouchable)", "Shift / L"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu (Gear tab: equip what Borin forges)", "Esc / Tab"]];
 // The four weapon types, each with its own moveset (shown under the controls).
 const WEAPON_TIPS = [["Sword", "fast 3-hit combo"], ["Greatsword / hammer", "slow, huge arcs, staggers bosses"], ["Spear / scythe", "long reach, sweeping arcs"], ["Dual daggers", "very fast, short reach"]];
 function tab(t) {
@@ -167,16 +169,29 @@ const shopHead = npc => `<h3>${npc.n}</h3><p class="dim">${pick(npc.lines)}</p><
 // Pause menu: the four slots, owned gear to equip, and what you are wearing adds up to.
 // The weapon's signature skill (E) and its type's ultimate (Q), from GEAR.weapons[id].skill / .ult (js/gear.js).
 const skillHtml = w => `<p class="skl"><b>Skill (E): ${w.skill.n}</b> — ${w.skill.d} · ${w.skill.mp} MP · ${w.skill.cd} s<br><b>Ultimate (Q): ${w.ult.n}</b> — ${w.ult.d}</p>`;
+// Cloak dyes (COMBAT's gear.dyes / gear.setDye, saved in me.eq.dye): free swatches beside a live hero preview.
+const hasDyes = () => typeof gear.setDye === "function" && Array.isArray(gear.dyes) && gear.dyes.length;
+const dyeRow = () => hasDyes() ? `<div class="dyes"><canvas id="gPrev" width="96" height="112"></canvas><div><h4>Cloak dye <small class="dim">· free</small></h4><div class="sw">`
+  + gear.dyes.map(d => `<button class="${(me.eq.dye || gear.dyes[0].id) === d.id ? "on" : ""}" data-dye="${d.id}" title="${d.n}" aria-label="${d.n}" style="background:${d.col}"></button>`).join("")
+  + `</div><small class="dim" id="dyeN">${(gear.dyes.find(d => d.id === me.eq.dye) || gear.dyes[0]).n}</small></div></div>` : "";
+function dyeWire(m) {
+  if (!hasDyes()) return;
+  m.querySelectorAll("[data-dye]").forEach(b => b.onclick = () => { gear.setDye(b.dataset.dye); m.querySelectorAll("[data-dye]").forEach(x => x.classList.toggle("on", x === b)); $("#dyeN").textContent = b.title; snd("equip"); UI.save() });
+  const c = $("#gPrev"), g = c.getContext("2d"), dirs = [["idle-down", 0], ["idle-right", 0], ["idle-up", 0], ["idle-right", 1]];
+  const loop = () => { if (!c.isConnected) return; requestAnimationFrame(loop); g.clearRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false;
+    const [a, flip] = dirs[Math.floor(T / 1.6) % 4], w = me.eq.weapon; drawHero(g, 48, 102, 2, { a, i: heroLoop(a), wpn: 1, flip }, w, (GEAR.weapons[w] || {}).accent, { eq: gear.eq() }) };
+  loop();
+}
 function gearTab(m) {
   econ.init(); const g = gstats(), slots = ["weapon", ...GEAR.SLOTS], ready = econ.list().filter(c => c.ok).length;
-  m.innerHTML = `<div class="slots">` + slots.map(s => { const id = me.eq[s]; return `<div class="slot">${ICO(id, 40)}<small class="dim">${SLOT_N[s]}</small><b>${econ.nameOf(id)}${GEAR.weapons[id] ? lvTag(econ.lvl(id)) : ""}</b></div>` }).join("") + `</div>`
+  m.innerHTML = `<div class="slots">` + slots.map(s => { const id = me.eq[s]; return `<div class="slot">${ICO(id, 40)}<small class="dim">${SLOT_N[s]}</small><b>${econ.nameOf(id)}${GEAR.weapons[id] ? lvTag(econ.lvl(id)) : ""}</b></div>` }).join("") + `</div>` + dyeRow()
     + `<p class="dim">Damage <b>${g.dmg}</b> · speed <b>×${g.spd}</b> · reach <b>×${g.reach}</b> · defence <b>${g.def}</b> · HP <b>+${g.hp}</b>${g.bonuses.map(b => `<br>${GEAR.sets[b.set].n} ${b.pieces}-piece: ${b.d}`).join("")}</p>`
     + skillHtml(GEAR.weapons[me.eq.weapon])
     + (ready ? `<p class="ok">Borin the Blacksmith can make ${ready} thing${ready > 1 ? "s" : ""} for you right now.</p>` : "")
     + slots.map(s => { const own = Object.keys(me.inv.items).filter(id => econ.slotOf(id) === s); return `<h4>${SLOT_N[s]}</h4>` + own.map(id => { const w = GEAR.weapons[id], a = GEAR.armor[id], l = econ.lvl(id);
       return `<div class="good">${ICO(id)}<span><b>${econ.nameOf(id)}${w ? lvTag(l) : ""}</b><br><small class="dim">${w ? `${TYPE_N[w.type]} · damage ${w.lv[l].dmg}` : `defence ${a.def} · HP +${a.hp}`}</small></span>${me.eq[s] === id ? `<small class="ok">Equipped</small>` : `<button class="btn small" data-eq="${id}">Equip</button>`}</div>` }).join("") }).join("");
   m.querySelectorAll("[data-eq]").forEach(b => b.onclick = () => { econ.equip(b.dataset.eq); tab("Gear") });
-  paintIcons(m);
+  paintIcons(m);  dyeWire(m);
 }
 // Pause menu: potions, then every material found so far, by where it comes from.
 function bagTab(m) {
@@ -207,7 +222,7 @@ function openShop(npc) {
 }
 // Mira: potions for gold, one card each.
 function potionShop(npc, box, draw) {
-  box.innerHTML = shopHead(npc) + `<div class="cards">` + CRAFT.POTIONS.map((p, i) => `<div class="card">${ICO(p.k, 40)}<b>${ITEMS[p.k].n}</b><small class="dim">${ITEMS[p.k].d}</small><small>You have ${me.items[p.k]} · key ${i + 1}</small><button class="btn small" data-b="${i}" ${me.gold < p.p ? "disabled" : ""}>🪙 ${p.p}</button></div>`).join("") + `</div>` + leaveBtn;
+  box.innerHTML = shopHead(npc) + `<div class="cards">` + CRAFT.POTIONS.map((p, i) => `<div class="card">${ICO(p.k, 40)}<b>${ITEMS[p.k].n}</b><small class="dim">${ITEMS[p.k].d}</small><small>You have ${me.items[p.k]} · ${TOUCH.on ? ["HP", "MP", "EL"][i] + " button" : "key " + (i + 1)}</small><button class="btn small" data-b="${i}" ${me.gold < p.p ? "disabled" : ""}>🪙 ${p.p}</button></div>`).join("") + `</div>` + leaveBtn;
   box.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { const p = CRAFT.POTIONS[+b.dataset.b]; if (me.gold < p.p) return snd("error"); me.gold -= p.p; me.items[p.k]++; snd("buy"); UI.save(); draw() });
 }
 // Seren: trade spare parts of one guardian for the ones you lack (only guardians you have parts from).
@@ -303,7 +318,7 @@ UI.loot = o => {
   clearTimeout(UI._lt); UI._lt = setTimeout(() => e.hidden = true, 8000);
 };
 // NPC lines for the gear economy (the NPC list itself is in js/foes.js).
-{ const L = { blacksmith: ["Bring me parts from the guardians and I'll forge you something worth swinging.", "Every weapon has two upgrades in it. Ore from the lands, parts from the guardians."], mystic: ["Too many of one part and too few of another? I can turn one into the other… for a fee."], quest: ["Work for the realm and I'll pay you in gold and ore."], merchant: ["Potions brewed fresh every dawn!", "Press 1, 2 or 3 in battle to drink one."] };
+{ const L = { blacksmith: ["Bring me parts from the guardians and I'll forge you something worth swinging.", "Every weapon has two upgrades in it. Ore from the lands, parts from the guardians."], mystic: ["Too many of one part and too few of another? I can turn one into the other… for a fee."], quest: ["Work for the realm and I'll pay you in gold and ore."], merchant: ["Potions brewed fresh every dawn!", "Drink one in battle with 1, 2 or 3 (on a phone: the HP, MP and EL buttons)."] };
   for (const n of NPCS) if (L[n.id]) n.lines = L[n.id] }
 // Quest Master Bram's ore on top of the quest gold (js/foes.js finishQuest pays the gold).
 if (typeof finishQuest === "function") { const fq = finishQuest; finishQuest = function () { const q = me.quest; fq.apply(this, arguments); econ.questDone(q) } }
@@ -374,7 +389,7 @@ function journalTab(m) {
 // Fight tracking for the journal: met, and the start of the clock for the best time.
 function journalTick() {
   const b = activeBoss, L = b && (b.lead || b);
-  if (L && b.state === "fight" && !P.dead) { if (UI.fightK !== L.id) { UI.fightK = L.id; econ.fightStarted(L.id) } }
+  if (L && b.state === "fight" && !P.dead) { if (UI.fightK !== L.id) { UI.fightK = L.id; econ.fightStarted(L.id); if (!me.ringTip) { me.ringTip = 1; UI.toast(`Boss rings: ${TOUCH.on ? "tap Dash" : "dash (Shift)"} through them. Jumping won't clear them, but your dash makes you untouchable.`, 7000) } } } // first boss fight: one-time tip
   else if (!b || P.dead) { if (UI.fightK) econ.fightOver(); UI.fightK = null }
 }
 
