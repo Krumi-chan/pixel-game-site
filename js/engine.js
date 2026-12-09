@@ -117,7 +117,11 @@ const LQ = { water: null, lava: null };
 function drawMap(cx0, cy0, vw, vh) {
   cx.imageSmoothingEnabled = false;
   const c0 = Math.max(0, Math.floor(cx0 / 1024)), c1 = Math.min(7, Math.floor((cx0 + vw) / 1024)), r0 = Math.max(0, Math.floor(cy0 / 1024)), r1 = Math.min(7, Math.floor((cy0 + vh) / 1024));
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const im = MAPT[r * 8 + c]; if (im.complete && im.naturalWidth) cx.drawImage(im, c * 1024, r * 1024) }
+  // Snap section edges to whole screen pixels: at fractional zoom/camera the edges were half-covered and the backdrop showed as a 1 px seam.
+  const m = cx.getTransform(), X = v => Math.round(m.a * v + m.e), Y = v => Math.round(m.d * v + m.f);
+  cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const im = MAPT[r * 8 + c], x = X(c * 1024), y = Y(r * 1024); if (im.complete && im.naturalWidth) cx.drawImage(im, x, y, X(c * 1024 + 1024) - x, Y(r * 1024 + 1024) - y) }
+  cx.restore();
 }
 
 /* ---------- Animated water, lava, falls ---------- */

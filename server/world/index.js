@@ -20,12 +20,12 @@
    A fight nobody has been in for 30 s starts again from full HP.
    A boss fight is run by one player, its owner: the first to start it. When the owner stops fighting or leaves,
    another player in that fight takes over, so the fight goes on. */
-const RESPAWN = 180000, SHRINK = 10000, FORGET = 30000, CREDIT = .04;
+const RESPAWN = 180000, SHRINK = 10000, CREDIT = .04;
 const mult = n => Math.pow(Math.max(1, Math.min(8, n)), .8);
 export class World {
   constructor(ctx) {
     this.ctx = ctx; this.own = {}; this.st = new Map(); // st: last position message of each socket, for the hello list
-    this.F = {}; // fight key -> { b: { id: { base, hp, mhp, dead, sum } }, dmg: { playerId: n }, n, shrinkAt, emptyAt }
+    this.F = {}; // fight key -> { b: { id: { base, hp, mhp, dead, sum } }, dmg: { playerId: n }, n, shrinkAt }
     this.down = {}; // fight key -> time (ms) it comes back
     for (const ws of ctx.getWebSockets()) { const a = this.who(ws); if (a.eng && !this.own[a.eng]) this.own[a.eng] = a.id } // after a restart
     ctx.blockConcurrencyWhile(async () => { this.down = (await ctx.storage.get("down")) || {} });
@@ -82,11 +82,10 @@ export class World {
   join(ws, a, k, L) {
     if (this.down[k] > Date.now()) return this.tell(ws, { t: "down", k, ms: this.down[k] - Date.now() });
     let F = this.F[k];
-    if (F && !F.n && F.emptyAt && Date.now() - F.emptyAt > FORGET) F = null; // abandoned: start again at full HP
     if (!F) {
       if (!Array.isArray(L) || !L.length || L.length > 4) return;
       const b = {}; for (const r of L) { if (!Array.isArray(r) || typeof r[0] !== "string" || r[0].length > 24) return; const base = Math.max(1, Math.min(1e6, +r[1] || 1)); b[r[0]] = { base, hp: base, mhp: base, dead: base <= 1, sum: base <= 1 } }
-      F = this.F[k] = { b, dmg: {}, n: 0, shrinkAt: 0, emptyAt: 0 };
+      F = this.F[k] = { b, dmg: {}, n: 0, shrinkAt: 0 };
     }
     if (a.eng !== k) { a.eng = k; ws.serializeAttachment(a) }
     if (!this.own[k]) this.setOwn(k, a.id); else this.tell(ws, { t: "own", k, id: this.own[k] });
@@ -97,7 +96,7 @@ export class World {
   // The number of fighters changed: grow at once, shrink after 10 s (no flicker when someone steps out and back).
   count(k) {
     const F = this.F[k]; if (!F) return; const n = this.fighters(k);
-    if (!n) F.emptyAt = Date.now();
+    if (!n) { delete this.F[k]; return } // the last fighter died or left: the next fight starts at full HP
     if (n > F.n || !F.n) { F.shrinkAt = 0; this.scale(k, n) }
     else if (n < F.n) { if (!F.shrinkAt) F.shrinkAt = Date.now() + SHRINK }
     else F.shrinkAt = 0;

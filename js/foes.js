@@ -97,11 +97,13 @@ function foeAI(e, dt) {
     if (d.ai === "hop") { if (e.cd <= 0 && e.z === 0) { e.st = "wind"; e.t = .3 } return }
     if (dp > want + 30) steer(e, P.x, P.y, d.sp, dt); else if (dp < want - 50 && d.ai !== "melee") steer(e, e.x - Math.cos(ang) * 60, e.y - Math.sin(ang) * 60, d.sp * .8, dt);
     else steer(e, e.x + Math.cos(ang + 1.57) * 40, e.y + Math.sin(ang + 1.57) * 40, d.sp * .5, dt);
-    if (e.cd <= 0 && dp < want + 80) { e.st = "wind"; e.t = { shoot: .5, lunge: .45, melee: .5, lob: .6, charge: .6, spike: .6 }[d.ai]; e.ta = ang; e.tx = P.x; e.ty = P.y; e.face = P.x < e.x ? -1 : 1 }
+    if (e.cd <= 0 && dp < want + 80) { e.st = "wind"; e.t = { shoot: .5, lunge: .45, melee: .5, lob: .6, charge: .6, spike: .6 }[d.ai]; e.ta = ang; e.tx = P.x; e.ty = P.y; e.face = P.x < e.x ? -1 : 1;
+      if (e.minion && d.ai === "melee") telegraph(e, { shape: "cone", ang, half: 1, r: 66, t: .64, snd: 0, glint: 0 }); // boss minions (Shroomlings): the bite cone
+      if (e.minion && d.ai === "charge") e.tgl = telegraph(e, { shape: "line", ang, len: 310 + e.r, w: (e.r + 18) * 2, t: 1.1, snd: 0, glint: 0 }) } // boss minions (Scorpions): the dash lane
     return;
   }
   if (e.st === "wind") {
-    if (d.ai === "lunge" || d.ai === "charge") { e.ta = Math.atan2(P.y - e.y, P.x - e.x); e.face = Math.cos(e.ta) < 0 ? -1 : 1 }
+    if (d.ai === "lunge" || d.ai === "charge") { e.ta = Math.atan2(P.y - e.y, P.x - e.x); e.face = Math.cos(e.ta) < 0 ? -1 : 1; if (e.tgl) e.tgl.ang = e.ta }
     if (e.t > 0) return;
     e.st = "act";
     switch (d.ai) {
@@ -125,7 +127,7 @@ function foeAI(e, dt) {
       return;
     }
     if (d.ai === "melee") {
-      if (!e.hitDone && dp < 66 && Math.abs(angDiff(ang, e.ta)) < 1) { e.hitDone = true; hurtPlayer(e.atk, e) }
+      if (!e.hitDone && (e.minion ? edist(e.x, e.y, P.x, P.y) : dp) < 66 && Math.abs(angDiff(ang, e.ta)) < 1) { e.hitDone = true; hurtPlayer(e.atk, e) }
       if (e.t <= 0) { e.st = "rec"; e.t = .55; e.cd = rand(1.2, 1.9) }
       return;
     }
