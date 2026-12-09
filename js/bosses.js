@@ -187,7 +187,7 @@ const nPh = (b, list) => list[Math.min(list.length, b.phase) - 1];
 function ringShot(b, seq, x, y, n, sp, o) { const q = rand(0, 6.283); for (let i = 0; i < n; i++) bshot(b, seq, x, y, q + i / n * 6.283, sp, o) }
 function jumpStage(b, a, i) { a.si = i; a.st = 0; if (i >= a.stages.length) return endAct(b); enterStage(b, a) }
 // Aim a run at where the hero is heading; the lane is drawn as a red strip during the tell.
-function aimLane(b, a, len, tgt) { const q = tgt || ahead(.35, rand(.3, 1)); a.ang = Math.atan2(q.y - b.y, q.x - b.x); a.lane = len; a.hit = 0; b.face = Math.cos(a.ang) < 0 ? -1 : 1 }
+function aimLane(b, a, len, tgt) { const q = tgt || ahead(.35, rand(.3, 1)); a.ang = Math.atan2(q.y - b.y, q.x - b.x); a.lane = len; a.lx = b.x; a.ly = b.y; a.hit = 0; b.face = Math.cos(a.ang) < 0 ? -1 : 1 }
 // One step of a straight run. Returns "wall" when it bumps the level. Contact hurts once per run.
 function runStep(b, a, dt, sp, mult, dust) {
   const bump = moveEnt(b, Math.cos(a.ang) * sp * dt, Math.sin(a.ang) * sp * dt);
@@ -324,14 +324,14 @@ const BCFG = {
     atk: {
       // Feast: drags a nearby Shroomling in and eats it (+3 % HP). Kill them to stop it.
       feast: { seq: "atk-feast", t: [.4, .5, .2, .2, .9], rng: [0, 900], cd: 7, w: 2, can: b => b.hp < b.mhp * .97 && !!nearShroom(b, 340),
-        tell: (b, a) => { a.food = nearShroom(b, 340); if (a.food) { a.food.stagger = 2; a.fx0 = a.food.x; a.fy0 = a.food.y; telegraph(b, { x: a.food.x, y: a.food.y, r: 40, t: .9, col: "125,255,176" }) } }, /* green ring: the mushroom it is about to eat (kill it first) */
+        tell: (b, a) => { a.food = nearShroom(b, 340); if (a.food) { a.food.stagger = 2; a.food.st = "rec"; a.food.t = 2; /* no bites while it is dragged in */ a.fx0 = a.food.x; a.fy0 = a.food.y; telegraph(b, { x: a.food.x, y: a.food.y, r: 40, t: .9, col: "125,255,176" }) } }, /* green ring: the mushroom it is about to eat (kill it first) */
         tick: (b, a) => { const e = a.food; if (!e || e.dead || a.si > 1) return; const k = clamp(a.st / (a.stages[a.si].d / a.spd * a.tellK), 0, 1) * .5 + (a.si === 1 ? .5 : 0); e.x = lerp(a.fx0, b.x + b.face * 30, k); e.y = lerp(a.fy0, b.y, k); if (Math.random() < .5) part({ x: e.x, y: e.y - 14, life: .3, size: 4, col: "#ffd0e0", add: 1 }) },
         strike: (b, a) => { const e = a.food; if (!e || e.dead) return; e.dead = true; e.deadT = 0; e.quiet = 1; const h = Math.round(b.mhp * .03); b.hp = Math.min(b.mhp, b.hp + h); b.lastHp = b.hp; if (window.NET) NET.heal(b, h); popText(b.x, b.y - b.h - 20, "+" + h, "#7dffb0", true); snd("spore-burst", { rate: .7 }); burst(b.x + b.face * 30, b.y - 60, 14, ["#ffd0e0", "#d85a6a", "#ffffff"], 200, .5, 5) } },
       hop: { seq: "atk-hop", eseq: "atk-ehop", stages: (b, a) => bounceSt(nPh(b, [2, 3, 3]), a.hopK = Math.max(1, .8 * a.spd)), /* each landing mark shows at least 0.4 s, also enraged */ rng: [0, 520], cd: 4, w: 3 },
       // Cap spin (phase 2): spins like a top around the arena, bouncing off walls, then is dizzy.
       spin: { seq: "atk-spin", eseq: "atk-espin", ph: 2, rng: [0, 700], cd: 7, w: 2, stages: () => [{ f: [0, 1], d: .5, tell: 1, face: 1, ev: "tell" }, { f: [2, 3], cyc: .06, d: 2.5, ev: "spinGo", tick: capSpin }, { f: [4, 5], cyc: .25, d: 1.5, rec: 1, ev: "dizzy" }],
         tg: (b, a) => ({ shape: "line", x: b.x, y: b.y, ang: aimAt(a, () => angTo(b.x, b.y)), len: 520, w: b.r * 1.6 }),
-        spinGo: (b, a) => { a.ang = aimAt(a, () => angTo(b.x, b.y)); a.sring = telegraph(b, { r: b.r + 14, t: a.stages[a.si].d / a.spd, snd: 0, glint: 0 }); /* follows the spinning cap (capSpin) */ snd("boss-roar", { rate: 1.7, vol: .4 }) }, dizzy: (b, a) => { if (a.sring) a.sring.t = a.sring.life; popText(b.x, b.y - b.h - 20, "DIZZY", "#ffe27a", true) } },
+        spinGo: (b, a) => { a.ang = aimAt(a, () => angTo(b.x, b.y)); a.sring = telegraph(b, { r: b.r + 22, t: a.stages[a.si].d / a.spd, snd: 0, glint: 0 }); /* follows the spinning cap (capSpin) */ snd("boss-roar", { rate: 1.7, vol: .4 }) }, dizzy: (b, a) => { if (a.sring) a.sring.t = a.sring.life; popText(b.x, b.y - b.h - 20, "DIZZY", "#ffe27a", true) } },
       // Rally (phase 3): every Shroomling jumps at you at once.
       rally: { seq: "atk-rally", ph: 3, t: [.5, .4, .2, .2, .9], rng: [0, 900], cd: 8, w: 2, can: b => myFoes(b, "shroomling").length >= 2, strike: b => rallyShrooms(b) }
     }
@@ -457,7 +457,7 @@ function golemMeteor(b, x, y) {
 }
 function crackArmour(b) { if (b.crackT <= 0) { popText(b.x, b.y - b.h - 20, "ARMOUR CRACKED!", "#ffb86a", true); shake(.4); snd("boss-slam", { rate: 1.4 }); burst(b.x, b.y - b.h * .5, 24, ["#6d5466", "#9c7a8c", "#ffb86a"], 320, .6, 7) } b.crackT = 3 }
 // A bounce stops the run for a beat and shows the new lane, so a ricochet is telegraphed like the first run.
-function bounceTg(b, a, len) { a.wait = .35; b.face = Math.cos(a.ang) < 0 ? -1 : 1; telegraph(b, { shape: "line", x: b.x, y: b.y - 10, ang: a.ang, len, w: (b.r + 16) * 2, t: .35, snd: 0 }) }
+function bounceTg(b, a, len) { a.wait = .35; a.lx = undefined; /* the first lane is spent: the ricochet shows its own */ b.face = Math.cos(a.ang) < 0 ? -1 : 1; telegraph(b, { shape: "line", x: b.x, y: b.y - 10, ang: a.ang, len, w: (b.r + 16) * 2, t: .35, snd: 0 }) }
 function rollTick(b, a, dt) {
   if ((a.wait = (a.wait || 0) - dt) > 0) return;
   b.rot += b.face * 14 * dt; const sp = 470, vx = Math.cos(a.ang) * sp * dt, vy = Math.sin(a.ang) * sp * dt;
@@ -469,7 +469,7 @@ function rollTick(b, a, dt) {
 
 /* ---------- Dragon ---------- */
 const BEV = {}; // shared special events (filled per boss below); a def's own handler wins
-BEV.hop = (b, a) => { const q = ahead(.4, rand(0, 1), 25), tx = q.x, ty = q.y; snd("jump", { rate: .7 }); bjump(b, tx, ty, .5 * (a.hopK || 1) / a.spd, 110, () => { shake(.45); snd("boss-slam", { rate: 1.3 }); bfx(b, "fx-stars", b.x, b.y - 20, { ms: 45 }); areaHit(b, b.x, b.y, b.r * 1.4, 1); /* = the landing mark (bjump) */ bwave(b, b.x, b.y, "fx-shockwave", { sp: 260 }) }) };
+BEV.hop = (b, a) => { const q = ahead(.4, rand(0, 1), 25), tx = q.x, ty = q.y; snd("jump", { rate: .7 }); bjump(b, tx, ty, .5 * (a.hopK || 1) / a.spd, 110, () => { shake(.45); snd("boss-slam", { rate: 1.3 }); bfx(b, "fx-stars", b.x, b.y - 20, { ms: 45 }); areaHit(b, b.x, b.y, b.r * 1.4 - 8, 1); /* = the landing mark (bjump r * 1.4; areaHit adds 8) */ bwave(b, b.x, b.y, "fx-shockwave", { sp: 260 }) }) };
 BEV.grabUp = (b, a) => { snd("jump", { rate: .5 }); a.sx = b.x; a.sy = b.y; a.tx = BT.x; a.ty = BT.y; a.air = 0; a.mark = bmark(b, BT.x, BT.y, 64, 1.2 / a.spd, null, "rgba(255,90,40,.5)"); burst(b.x, b.y, 16, ["#ffb86a", "#6d5466"], 220, .5, 6) };
 function grabAir(b, a, dt) { // the shadow (mark) chases the hero until 0.6 s before landing, then locks
   const D = 1.2 / a.spd; a.air += dt; const k = Math.min(1, a.air / D);
@@ -604,7 +604,7 @@ BEV.erupt = (b, a) => { b.x = a.tx; b.y = a.ty; shake(.6); snd("boss-slam"); bfx
 const halfHp = () => { const st = stats(); return Math.ceil(st.mhp / 2) * (50 + st.def) / 50 };
 function wormHit(b, x, y, r) { if (!P.dead && edist(x, y, P.x, P.y) < r + 8) { const h = hurtPlayer(halfHp(), { x, y, noJump: 1 }, "unparryable"); if (h) b.hitAt = b.clock; return h } }
 // Quicksand pit: warn s of sand swirl (harmless), then 5 s of quicksand.
-function sandPit(b, x, y, warn, r = 58) { if (!walkable(x, y)) return null; const p = { x, y, r, warn, life: 5, t: 0 }; b.pits.push(p); return p }
+function sandPit(b, x, y, warn, r = 58) { if (!walkable(x, y)) return null; const p = { x, y, r, warn, life: 5, t: 0 }; b.pits.push(p); telegraph(b, { x, y, r, t: warn, snd: 0, glint: 0, col: "255,200,120" }); return p } // sand-coloured shape: quicksand opens here
 function sandSnare(b) {
   snd("sand-rumble", { rate: .8, vol: 1 }); const n = 8, gap = Math.floor(rand(0, n)), q0 = rand(0, 6.283);
   for (let i = 0; i < n; i++) if (i !== gap && (i + 1) % n !== gap) { const q = q0 + i / n * 6.283; sandPit(b, BT.x + Math.cos(q) * 125, BT.y + Math.sin(q) * 90, 1.1, 50) }
@@ -630,7 +630,7 @@ function stuckHero(b) {
   pinHero(b, { dur: D + .3, sand: 1, D, W, hold: s => { P.x = x; P.y = y; if (s.tried || !actTap("dash")) return; s.tried = 1;
     if (s.t > D - W) { freeHero(); P.iframes = .6; tossHero(P.aim, 110, 220); popText(P.x, P.y - 90, "ESCAPED!", "#ffe27a", true); snd("jump", { rate: 1.3 }) }
     else { popText(P.x, P.y - 90, "TOO EARLY!", "#ff7a5a", true); snd("boss-tell", { rate: .6, vol: .5 }) } } });
-  b.gulpX = x; b.gulpY = y;
+  b.gulpX = x; b.gulpY = y; telegraph(b, { x, y, r: 60, t: D, snd: 0 }); /* where the worm comes up */
 }
 BEV.gulpBite = b => {
   b.x = b.gulpX ?? BT.x; b.y = b.gulpY ?? BT.y; /* gulpX: where this game's own hero got stuck; otherwise the owner's target (multiplayer) */ b.gulpX = b.gulpY = undefined; shake(.7); snd("boss-slam"); bfx(b, "fx-erupt", b.x, b.y - 20, { ms: 70 });
@@ -727,7 +727,7 @@ function yetiArena(b, dt) {
   if (!b.props) { b.props = []; b.holes = []; b.wall = null }
   propsBlock(b);
   for (let i = b.holes.length - 1; i >= 0; i--) { const h = b.holes[i]; if ((h.t += dt) > 4) { b.holes.splice(i, 1); continue }
-    if (P.z < 10 && dist(P.x, P.y, h.x, h.y) < h.r * .8) { P.mud = .5; if ((b.holeTk = (b.holeTk || 0) - dt) <= 0) { b.holeTk = .5; hurtPlayer(b.atk * .35, { x: h.x, y: h.y, noJump: 1 }, "area") } } }
+    if (P.z < 10 && edist(h.x, h.y, P.x, P.y) < h.r * .8) { P.mud = .5; if ((b.holeTk = (b.holeTk || 0) - dt) <= 0) { b.holeTk = .5; hurtPlayer(b.atk * .35, { x: h.x, y: h.y, noJump: 1 }, "area") } } }
   if (b.phase > 2) P.ice = 1;
   const w = b.wall; if (w) { w.r = Math.max(300, w.r - 13 * dt); const d = dist(P.x, P.y, b.hx, b.hy);
     if (d > w.r) { moveEnt(P, (b.hx - P.x) / d * 160 * dt, (b.hy - P.y) / d * 160 * dt); if ((w.tk -= dt) <= 0) { w.tk = .6; hurtPlayer(b.atk * .3, { x: P.x, y: P.y, noJump: 1 }, "area") } } }
@@ -985,6 +985,7 @@ function drawBoss(b) {
   if (b.hide || b.clone && b.state === "gone" || (b.state === "sleep" || b.state === "gone") && dist(b.x, b.y, CAM.x, CAM.y) > 1400) return; // a clone that is not out leaves no remains
   const c = b.cfg, a = b.act, [seq, i] = bossPose(b), s = bScale(b, seq), lift = bLift(b), y = b.y - lift;
   if (b.state !== "gone") shadow(b.x, b.y, b.r * (1 - Math.min(.5, b.z / 300)), .3);
+  if (a && a.lane && a.lx !== undefined && !a.hit && a.stages[a.si].ev === "strike") tgShape({ shape: "line", x: a.lx, y: a.ly - 10, ang: a.ang, len: a.lane, w: (b.r + 16) * 2 }, 1, false); // the lane stays on the ground while the charge runs
   if (a && a.stages[a.si].tell) { // the move's danger zone fills up over its tell (js/worldboss.js)
     const k = a.tellTot ? a.tellEl / a.tellTot : 1, hot = tellEnd(a, a.si) && a.stages[a.si].d / a.spd * a.tellK - a.st < .08;
     if (a.def.hit) { const p = bFront(b, a.seq, 2, .8), r = a.def.hit.r; tgShape({ x: p.x - b.face * r * .35, y: a.def.hit.ground ? b.y : b.y - 6, r }, k, hot) }
