@@ -4,6 +4,7 @@
 //   gear.onEquip()        -> call after me.eq changes: refreshes the hero look and clamps HP
 //   gear.icon(ctx, itemId, x, y, size) -> draws a weapon or armour icon; false while the art loads
 //   gear.level(itemId)    -> owned upgrade level 0-2 (me.inv.items[itemId])
+//   gear.dyes = [{ id, n, col }], gear.setDye(id) -> cloak dye in me.eq.dye (default "wanderer"); gear.eq() includes it
 //   GEAR.weapons[id].skill -> { n: name, d: description, mp: cost, cd: cooldown s } of its signature skill (E)
 //   GEAR.weapons[id].ult   -> { n, d } of its type's ultimate (Q); gear.skill() / gear.ult() give the equipped ones
 // Area order sets the tier (each area's gear is a clear step over the last): wanderer 0, cinder (golem) 1,
@@ -78,8 +79,11 @@ const GEAR = (() => {
       armor[iid] = { id: iid, set: id, slot, n: n + " " + { helm: "Hood", chest: "Mantle", legs: "Greaves" }[slot], tier, def: Math.round(def * kd), hp: Math.round(hp * kh) };
     }
   }
-  const DEFAULT_EQ = { weapon: "wanderer-sword", helm: "wanderer-helm", chest: "wanderer-chest", legs: "wanderer-legs" };
-  return { weapons, armor, sets, DEFAULT_EQ, ULTS, SLOTS: ["helm", "chest", "legs"] };
+  const DEFAULT_EQ = { weapon: "wanderer-sword", helm: "wanderer-helm", chest: "wanderer-chest", legs: "wanderer-legs", dye: "wanderer" };
+  // Cloak dyes: a palette swap of the hero's crimson cloak pixels (js/game.js heroDyed), col is the swatch colour.
+  const DYES = [["wanderer", "Wanderer Crimson", "#9a3242"], ["ember", "Ember", "#c8601e"], ["forest", "Forest", "#3f7a3a"], ["royal", "Royal Blue", "#3a4fa8"],
+    ["violet", "Violet", "#7a3aa8"], ["gold", "Gold", "#b8902a"], ["frost", "Frost", "#5aa8c8"], ["shadow", "Shadow", "#3a3446"]].map(([id, n, col]) => ({ id, n, col }));
+  return { weapons, armor, sets, DEFAULT_EQ, ULTS, DYES, SLOTS: ["helm", "chest", "legs"] };
 })();
 
 const gear = {
@@ -90,6 +94,9 @@ const gear = {
   },
   // Upgrade level of an owned item (0-2): me.inv.items[itemId].
   level(id) { const it = typeof me !== "undefined" && me.inv && me.inv.items; return Math.max(0, Math.min(2, it && it[id] || 0)) },
+  dyes: GEAR.DYES,
+  // Sets the cloak dye (me.eq.dye); the look updates on the next frame. Unknown ids are ignored.
+  setDye(id) { if (!GEAR.DYES.some(d => d.id === id) || typeof me === "undefined") return false; me.eq.dye = id; gear.rev++; return true },
   skill(override) { return gear.weapon(override).skill },
   ult(override) { return gear.weapon(override).ult },
   weapon(override) { const id = gear.eq(override).weapon; return GEAR.weapons[id] || GEAR.weapons["wanderer-sword"] },

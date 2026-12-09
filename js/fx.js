@@ -57,7 +57,21 @@
     cx.drawImage(e.s.im, (f % c) * m.w, (Math.floor(f / c) + (m.row || 0)) * m.h, m.w, m.h, -m.pivot[0], -m.pivot[1], m.w, m.h);
     cx.restore();
   }
-  function draw(back) { if (!back) vignette(); if (!LIVE.length) return; cx.imageSmoothingEnabled = false; for (const e of LIVE) if (e.back === !!back) drawOne(e) }
+  function draw(back) { if (!back) { vignette(); impacts() } if (!LIVE.length) return; cx.imageSmoothingEnabled = false; for (const e of LIVE) if (e.back === !!back) drawOne(e) }
+  // Impact frames (impactFrame in js/game.js): frame 1 darkens the screen (not with reduced effects), then 5 frames of
+  // speed lines burst out from the hit. Counted in drawn frames, so a hit-stop does not stretch the dark frame.
+  const IMP = [];
+  function impact(x, y, col, low) { IMP.push({ x, y, col, f: 0, low, a0: Math.random() }); if (IMP.length > 4) IMP.shift() }
+  function impacts() {
+    for (let i = IMP.length - 1; i >= 0; i--) {
+      const m = IMP[i]; m.f++; if (m.f > 6) { IMP.splice(i, 1); continue }
+      if (m.f === 1 && !m.low) { cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "rgba(12,6,24,.55)"; cx.fillRect(0, 0, cx.canvas.width, cx.canvas.height); cx.restore() }
+      const n = m.low ? 8 : 16, k = m.f / 6; cx.save(); cx.globalCompositeOperation = "lighter"; cx.lineCap = "round";
+      for (let j = 0; j < n; j++) { const a = (j / n + m.a0) * 6.283, r0 = 18 + 70 * k, r1 = r0 + 50 + 40 * (1 - k); cx.strokeStyle = j % 2 ? m.col : "#ffffff"; cx.globalAlpha = 1 - k * .8; cx.lineWidth = (j % 2 ? 3 : 5) * (1 - k * .6);
+        cx.beginPath(); cx.moveTo(m.x + Math.cos(a) * r0, m.y + Math.sin(a) * r0 * .8); cx.lineTo(m.x + Math.cos(a) * r1, m.y + Math.sin(a) * r1 * .8); cx.stroke() }
+      cx.restore();
+    }
+  }
   // Low-HP warning: a crimson vignette that pulses below 35% HP (steady and fainter with reduced effects, OPT.lowFx).
   function vignette() {
     if (typeof P === "undefined" || P.dead || !me.hp) return; const k = clamp((.35 - me.hp / stats().mhp) / .35, 0, 1); if (!k) return;
@@ -239,5 +253,5 @@
     for (const b of BOSSES) { if (b.state === "intro" && !b._fxAwake) { b._fxAwake = 1; play("awake_ring", b.x, b.y, { back: true, scale: 3 }) } if (b.state === "sleep") b._fxAwake = 0 }
   }
 
-  Object.assign(FX, { play, update, draw, slash, hit, freeze, boom, proj, thrust, smear, inHand, swing, icon, gearIcon, has: n => !!S[n], live: LIVE, sheets: S });
+  Object.assign(FX, { play, update, draw, slash, hit, freeze, boom, proj, thrust, smear, impact, inHand, swing, icon, gearIcon, has: n => !!S[n], live: LIVE, sheets: S });
 })();

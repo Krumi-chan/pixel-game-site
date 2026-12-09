@@ -51,6 +51,12 @@ const fxOn = () => typeof (window.FX || FX).play === "function";
 const fxPlay = (n, x, y, o) => { if (fxOn()) (window.FX || FX).play(n, x, y, o) };
 // Reduced effects: OPT.lowFx (Settings checkbox in js/ui.js) trims particles, slow-mo, zoom punches and camera kicks.
 const lowFx = () => typeof OPT !== "undefined" && !!OPT.lowFx;
+// Impact frame on a big hit (charged slash or ultimate on a boss): a short freeze, one dark frame and a radial burst of
+// speed lines (js/fx.js). At most every .25 s; reduced effects drop the dark frame and halve the lines.
+function impactFrame(x, y, col) {
+  if (T < (P.impT || 0)) return; P.impT = T + .25; hitstop(.06);
+  if (FX.impact) FX.impact(x, y, col, lowFx()); ring(x, y, 10, 120, "#ffffff", .25, 5); sparks(x, y, lowFx() ? 6 : 18, ["#ffffff", col], 520);
+}
 // Directional camera kick along a: the camera follow eases it back (off with screen shake or reduced effects).
 function kick(a, s) { if (lowFx() || (typeof OPT !== "undefined" && !OPT.shake)) return; CAM.x += Math.cos(a) * s; CAM.y += Math.sin(a) * s }
 const me = { name: "Hero", ci: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, eq: Object.assign({}, GEAR.DEFAULT_EQ), inv: { mats: {}, items: {} }, seen: {}, pity: {}, bosses: {}, bossT: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", quest: null };
@@ -157,7 +163,8 @@ function dealDmg(e, mult, o = {}) {
   if (!lowFx()) for (let i = 0, n = crit ? 9 : heavy ? 7 : 4; i < n; i++) { const b = a + rand(-.7, .7), v = rand(120, 300); part({ x: e.x, y: ey, vx: Math.cos(b) * v, vy: Math.sin(b) * v - 120, g: 760, drag: 2, life: rand(.35, .6), size: pick([2, 4]), col: i % 2 ? cols[2] : e.col || cols[1] }) }
   if (!FX.hit(e, a, crit, o)) ring(e.x, e.y - (e.h || 40) / 2, 4, crit ? 46 : 28, "#ffffff", .14, crit ? 4 : 3); // impact pop (js/fx.js sheet)
   if (o.stop !== 0) { const hs = o.stop ?? (crit ? .07 : .045); hitstop(FX.freeze(hs)); shake(.06 + hs * 2 + (crit ? .1 : 0)); kick(a, 2 + hs * 60 + (crit ? 3 : 0)) } else shake(.05);
-  if (e.boss && e.hp <= 0 && !lowFx()) { slowmo(1.1, .22); FX.zoom = Math.max(FX.zoom, .16); flash(.4, "#ffffff"); hitstop(.16) } // boss kill punch
+  if (e.boss && ((P.hit && P.hit.chg && T - P.swingAt < .3 && !(o.mag ?? P.casting)) || T < (P.ultUntil || 0))) impactFrame(e.x, e.y - (e.h || 40) / 2, wacc());
+  if (e.boss && e.hp <= 0 && !lowFx()) { slowmo(.6, .25); FX.zoom = Math.max(FX.zoom, .16); flash(.4, "#ffffff"); hitstop(.16) } // boss kill punch
   snd(crit ? "hit-crit" : "enemy-hit", { vol: .9 });
   if (e.hp <= 0) killFoe(e);
   return d;
@@ -206,7 +213,7 @@ function updPlayer(dt) {
   if (dashTap) dashPress(ix, iy, st);
   if (P.buf.dash && P.dashCd <= 0 && P.dash <= 0 && !P.cuts) { delete P.buf.dash; doDash(ix, iy, st, 0) }
   if (P.dash > 0 && P.phantom) for (const e of allFoes()) if (!e.dead && !P.phantom.has(e) && dist(P.x, P.y, e.x, e.y) < (e.r || 16) + 22) { P.phantom.add(e); dealDmg(e, .8, { kb: 0, stop: .03, ang: Math.atan2(P.dashV[1], P.dashV[0]) }); slashFx(e.x, e.y - (e.h || 40) / 2, Math.atan2(P.dashV[1], P.dashV[0]), 40, 1.2, "#ffffff", .15, 6) }
-  if (P.dash > 0) { const u = 1 - P.dash / DASH.t; const s = DASH.sp * (1 - u * .8); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, f: P.lastF, t: .24, col: P.dashPerf === P.dashAt ? "#ffffff" : wacc() }) }
+  if (P.dash > 0) { const u = 1 - P.dash / DASH.t; const s = DASH.sp * (1 - u * .8); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, f: P.lastF, t: P.dashN >= 2 ? .36 : .24, col: P.dashPerf === P.dashAt ? "#ffffff" : P.dashN >= 2 ? (P.dashN > 2 ? "#ff5a6e" : "#ff9aa8") : wacc() }) } // chain dashes 2 and 3 leave a longer crimson trail
   else if (P.hop) { P.vx *= .98; P.vy = Math.max(P.vy, 160) }
   else { P.vx = lerp(P.vx, ix * sp, k); P.vy = lerp(P.vy, iy * sp, k) }
   if (P.cuts) P.vx = P.vy = 0;
@@ -607,6 +614,7 @@ function updSkillsBody(dt, st) {
 }
 function useUlt(st) { P.castAt = T; P.casting = 1; ultBody(st); P.casting = 0 }
 function ultBody(st) {
+  P.ultUntil = T + 4.5; // ultimate hits on a boss get impact frames (dealDmg)
   const w = gear.weapon(), u = w.ult; me.ult = 0; hitstop(.45); flash(.5, w.accent); shake(.5); FX.zoom = .12; snd("ultimate", { vol: 1.2 });
   if (window.UI) UI.banner(u.n, w.accent); relay({ k: "ul", id: w.id });
   ring(P.x, P.y, 10, 220, w.accent, .6, 8); ring(P.x, P.y, 10, 160, "#ffffff", .5, 4); glow(P.x, P.y - 30, 200, lowFx() ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.8)", .5);
@@ -787,6 +795,24 @@ function heroTint(col) { // flat-colour silhouette of the atlas, for dash ghosts
   return HERO.tint[col];
 }
 const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// Cloak dye (me.eq.dye, gear.dyes): the atlas with the 4 crimson cloak shades swapped to the dye's hue, built once per dye.
+// Each shade keeps its lightness and saturation relative to the mid shade, so the cloak's shading survives.
+const CAPE = ["#511f2d", "#7d2335", "#9a3242", "#b84a4a"];
+function hsl([r, g, b]) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1)), h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, s, l] }
+function rgbOfHsl([h, s, l]) { const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, k = Math.floor(h / 60) % 6;
+  const [r, g, b] = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][k]; return [r, g, b].map(v => Math.round((v + m) * 255)) }
+function heroDyed(id) {
+  if (!id || id === "wanderer" || !HERO.im) return HERO.im;
+  HERO.dye = HERO.dye || {}; if (HERO.dye[id]) return HERO.dye[id];
+  const d = GEAR.DYES.find(x => x.id === id); if (!d) return HERO.im;
+  const im = HERO.im; if (!HERO.px) { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0); HERO.px = g.getImageData(0, 0, im.width, im.height) }
+  const [dh, ds, dl] = hsl(rgbOf(d.col)), [, ms, ml] = hsl(rgbOf(CAPE[2])), map = {};
+  for (const c of CAPE) { const [, s0, l0] = hsl(rgbOf(c)); map[rgbOf(c).join()] = rgbOfHsl([dh, clamp(ds * s0 / ms, 0, 1), clamp(dl * l0 / ml, .05, .92)]) }
+  const out = new ImageData(new Uint8ClampedArray(HERO.px.data), im.width, im.height), p = out.data;
+  for (let i = 0; i < p.length; i += 4) { const t = p[i + 3] && map[p[i] + "," + p[i + 1] + "," + p[i + 2]]; if (t) { p[i] = t[0]; p[i + 1] = t[1]; p[i + 2] = t[2] } }
+  const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(out, 0, 0); return HERO.dye[id] = c;
+}
 // The recoloured overlay for one armour piece over the whole atlas (built once per piece, then cached).
 function heroLayer(set, slot) {
   const key = set + ":" + slot; if (key in HERO.layer) return HERO.layer[key];
@@ -857,7 +883,7 @@ function drawHero(g, x, y, s, fr, w, ac, o = {}) {
     drawWpn((c, px, py, ww, hh) => { g.fillStyle = c; g.fillRect(px, py, ww, hh) }, key, ac, h[0] - j.anchor[0], h[1] - j.anchor[1], 3) };
   if (back) wp();
   const ax = -j.anchor[0], ay = -j.anchor[1];
-  g.drawImage(o.tint ? heroTint(o.tint) : HERO.im, r[0], r[1], r[2], r[3], ax, ay, r[2], r[3]);
+  g.drawImage(o.tint ? heroTint(o.tint) : heroDyed(o.eq && o.eq.dye), r[0], r[1], r[2], r[3], ax, ay, r[2], r[3]);
   if (o.eq && !o.tint) for (const slot of ["legs", "chest", "helm"]) {
     const it = GEAR.armor[o.eq[slot]]; if (!it || drawArmour(g, it.set, slot, A, i, fr.a, ax, ay)) continue;
     const L = heroLayer(it.set, slot); if (L) g.drawImage(L, r[0], r[1], r[2], r[3], ax, ay, r[2], r[3]);
