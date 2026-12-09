@@ -73,7 +73,7 @@ const NET = {
     const ok = v => typeof v === "number" && isFinite(v);
     if (!ok(m.x) || !ok(m.y)) return;
     if (!p.has || dist(p.x, p.y, m.x, m.y) > 400) { p.x = m.x; p.y = m.y } // first sight or a teleport: no slide
-    Object.assign(p, { tx: m.x, ty: m.y, z: ok(m.z) ? m.z : 0, vx: ok(m.vx) ? m.vx : 0, vy: ok(m.vy) ? m.vy : 0, aim: ok(m.aim) ? m.aim : 0, dead: !!m.d, a: String(m.a || "idle-down"), fl: !!m.fl, w: !!m.w, e: m.e || 0, ci: CLS[m.ci] ? m.ci : 0, hn: String(m.n || "").slice(0, 14), has: true });
+    Object.assign(p, { tx: m.x, ty: m.y, z: ok(m.z) ? m.z : 0, vx: ok(m.vx) ? m.vx : 0, vy: ok(m.vy) ? m.vy : 0, aim: ok(m.aim) ? m.aim : 0, dead: !!m.d, a: String(m.a || "idle-down"), fl: !!m.fl, w: !!m.w, e: m.e || 0, ci: 0, /* for now everyone is a Swordsman */ hn: String(m.n || "").slice(0, 14), has: true });
   },
 
   /* ---------- Every frame (js/ui.js) ---------- */
