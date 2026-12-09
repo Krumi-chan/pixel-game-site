@@ -295,14 +295,14 @@ const BCFG = {
   // stuck. At most two attack at once. A boar below a third of its HP is enraged: every charge it makes is a stampede that
   // the other boars join, and it does nothing but charge.
   boar: {
-    scale: 2, r: 54, h: 100, enrageSeq: "atk-rager", wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.4, 1.2, 1.0],
+    scale: 2, r: 54, h: 100, enrageSeq: "atk-rager", wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.1, .95, .8],
     ms: { dormant: 650, idle: 200, move: 110 },
     always: (b, dt) => updMines(b, dt),
     busy: b => !b.enraged && b.mates.filter(m => m.act && m.state === "fight").length >= 2,
     atk: {
       charge: { seq: "atk-charge", eseq: "atk-echarge", rng: [0, 700], cd: 4, w: 3, spam: 1, reps: [1, 2, 3], stages: () => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "aim" }, { f: [2, 3], cyc: .08, d: 1.1, ev: "strike", tick: boarRun }, { f: 1, d: .4, tell: 1, ev: "reaim", to: 2 }, { f: [4, 5], d: 1.2, rec: 1 }],
         tell: b => { snd("boss-roar", { rate: 1.6, vol: .3 }); for (let i = 0; i < 8; i++) part({ x: b.x - b.face * 30, y: b.y, vx: -b.face * rand(40, 120), vy: -rand(20, 70), life: .5, size: 6, col: pick(["#b8d79a", "#d8c8a0"]) }) }, // hoof scrape
-        aim: (b, a) => aimLane(b, a, 560), strike: (b, a) => { snd("boss-roar", { rate: 1.4, vol: .5 }); if (b.enraged && !a.joined) stampede(b) } },
+        aim: (b, a) => aimLane(b, a, 560), strike: (b, a) => { snd("boss-roar", { rate: 1.4, vol: .5 }); if ((b.enraged || b.phase > 1) && !a.joined) stampede(b) } }, /* from phase 2 the pack charges together (crossing lanes) */
       // Tusk sweep: 180 degrees in front.
       tusk: { seq: "atk-tusk", t: [.35, .3, .12, .15, .8], rng: [0, 160], cd: 2, w: 3, can: calm, tell: (b, a) => { a.arc = 125 }, strike: (b, a) => { fxFront(b, a, "fx-smear", { ms: 45 }); snd("swing-heavy", { rate: .9 }); arcHit(b, 125, Math.PI / 2, 1.1) } },
       // Quill mines: quills stick in the ground (step on one and it hurts); a charge through them launches them at you.
