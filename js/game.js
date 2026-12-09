@@ -22,16 +22,16 @@ const WPN = {
     { m: 1.15, wind: .05, rec: .22, step: 18, rng: 66, arc: 2.3, kb: 50, stop: .05, side: -1 },
     { m: 2, wind: .08, rec: .4, step: 30, rng: 74, arc: 2.9, kb: 120, stop: .085, side: 1, fin: 1, shake: .1 }] },
   great: { win: .2, cm: 2.4, chg: { rng: 1.3, arc: 9 }, hits: [
-    { m: 2.4, wind: .2, rec: .42, step: 22, rng: 84, arc: 2.9, kb: 170, stop: .11, side: 1, shake: .25, stag: .5, act: .2 },
-    { m: 3.4, wind: .26, rec: .65, step: 34, rng: 92, arc: 3.5, kb: 240, stop: .14, side: -1, fin: 1, shake: .45, stag: 1.1, act: .22 }] },
+    { m: 2, wind: .2, rec: .42, step: 22, rng: 84, arc: 2.9, kb: 170, stop: .11, side: 1, shake: .25, stag: .5, act: .2 },
+    { m: 3.4, wind: .26, rec: .55, step: 34, rng: 92, arc: 3.5, kb: 240, stop: .14, side: -1, fin: 1, shake: .45, stag: 1.1, act: .22 }] },
   spear: { win: .17, cm: 1.5, chg: { rng: 1.2, arc: 1.8, step: 16 }, hits: [ // charged: a 360° spin sweep
-    { m: 1.6, wind: .07, rec: .24, step: 22, rng: 112, arc: .5, kb: 70, stop: .05, thrust: 1 },
-    { m: 2.2, wind: .11, rec: .42, step: 12, rng: 94, arc: 3.6, kb: 110, stop: .075, side: 1, fin: 1, shake: .12 }] },
+    { m: 1.5, wind: .07, rec: .24, step: 22, rng: 112, arc: .5, kb: 70, stop: .05, thrust: 1 },
+    { m: 2.1, wind: .11, rec: .42, step: 12, rng: 94, arc: 3.6, kb: 110, stop: .075, side: 1, fin: 1, shake: .12 }] },
   dagger: { win: .12, cm: 1.1, crit: .1, chg: { rng: 1.15, arc: 9, step: 40 }, hits: [
-    { m: .62, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: 1, act: .1 },
-    { m: .62, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: -1, act: .1 },
-    { m: .62, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: 1, act: .1 },
-    { m: .62, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: -1, act: .1 },
+    { m: .7, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: 1, act: .1 },
+    { m: .7, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: -1, act: .1 },
+    { m: .7, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: 1, act: .1 },
+    { m: .7, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: -1, act: .1 },
     { m: 1.3, wind: .05, rec: .32, step: 24, rng: 56, arc: 2.4, kb: 90, stop: .07, side: 1, fin: 1, shake: .08 }] }
 };
 const wtype = () => gear.weapon().type, wacc = () => gear.weapon().accent;
@@ -767,10 +767,15 @@ function drawSwing(wid) {
    base's cloth pixels in that body band recoloured to the set's ramp (GEAR.sets[set].ramp); the Wanderer set is the
    base look itself. */
 const HERO = { j: null, im: null, tint: {}, layer: {}, arm: null, armIm: null };
-fetch("assets/sprites/hero.json").then(r => r.json()).then(j => { const im = new Image(); im.onload = () => { HERO.j = j; HERO.im = im }; im.src = j.file }).catch(() => { });
+// Loads a json + image atlas and calls done(json, image); a failed fetch or image is retried once after 2 s.
+function loadAtlas(url, done, tries = 1) {
+  const again = () => { if (tries > 0) setTimeout(() => loadAtlas(url, done, tries - 1), 2000) };
+  fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json() }).then(j => { const im = new Image(); im.onload = () => done(j, im); im.onerror = again; im.src = j.file }).catch(again);
+}
+loadAtlas("assets/sprites/hero.json", (j, im) => { HERO.j = j; HERO.im = im });
 // Armour art (tools/hero/build_armour.py): per set, slot and view a piece placed on the idle frame; each frame moves it
 // by its own anchors against the idle ones (helm: head, chest: neck, legs: hips). Sets without art use heroLayer.
-fetch("assets/sprites/armor.json").then(r => r.json()).then(j => { const im = new Image(); im.onload = () => { HERO.arm = j; HERO.armIm = im }; im.src = j.file }).catch(() => { });
+loadAtlas("assets/sprites/armor.json", (j, im) => { HERO.arm = j; HERO.armIm = im });
 function drawArmour(g, set, slot, A, i, name, ax, ay) {
   const view = name.endsWith("-up") ? "up" : name.endsWith("-right") ? "right" : "down", S = HERO.arm && HERO.arm.sets[set], pc = S && S[slot] && S[slot][view];
   if (!pc || name.startsWith("death")) return false;
@@ -845,7 +850,7 @@ function heroFrame() {
 // or null if not loaded.
 function drawHero(g, x, y, s, fr, w, ac, o = {}) {
   if (!HERO.im) return null;
-  const j = HERO.j, A = j.anims[fr.a] || j.anims["idle-down"], i = Math.min(fr.i || 0, A.frames - 1), r = A.rects[i], h = A.hand[i], fl = fr.flip ? -1 : 1, sq = o.sq || 0, back = fr.a.endsWith("-up");
+  const j = HERO.j, A = j.anims[fr.a] || j.anims["idle-down"], i = Math.min(fr.i || 0, A.frames - 1), r = A.rects[i], h = A.hand[i], fl = fr.flip ? -1 : 1, sq = o.sq || 0, back = fr.a.endsWith("-up") || /^(idle|run|walk)-right/.test(fr.a); // side idle/run: the weapon goes behind the body so the hood and face show
   g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s * fl * (1 + sq), s * (1 - sq));
   const wp = () => { if (!fr.wpn || !w || o.tint) return; if (FX.inHand(g, w, h[0] - j.anchor[0], h[1] - j.anchor[1], fr.a.startsWith("guard"))) return; const ol = j.palette.outline, k = (GEAR.weapons[w] || {}).type || w, key = { great: "axe" }[k] || k;
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawWpn((c, px, py, ww, hh) => { g.fillStyle = ol; g.fillRect(px + dx, py + dy, ww, hh) }, key, ac, h[0] - j.anchor[0], h[1] - j.anchor[1], 3);
