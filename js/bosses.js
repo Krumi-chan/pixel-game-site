@@ -174,6 +174,11 @@ const leapSt = air => [{ f: 0, d: .35, tell: 1, face: 1, ev: "tell" }, { f: 1, d
 const bounceSt = (n, k = 1) => { const s = [{ f: 0, d: .3, tell: 1, face: 1 }, { f: 1, d: .3, tell: 1, face: 1 }]; for (let i = 0; i < n; i++) s.push({ f: 2, d: .55 * k, ev: "hop" }, { f: 3, d: .14 }); s.push({ f: [4, 5], d: .9, rec: 1 }); return s };
 // Run in a line (charge, slide, zoom): tell 1, aim + lane (red strip), run, recovery.
 const runSt = (aimD, runD, rec) => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: aimD, tell: 1, face: 1, ev: "aim" }, { f: [2, 3], cyc: .08, d: runD, ev: "strike", tick: (b, a, dt) => a.def.run(b, a, dt) }, { f: [4, 5], d: rec, rec: 1, ev: "recover" }];
+// A heavy landing: a beat of hitstop, a camera punch, a dust ring and rock chunks thrown up (no chunks in reduced effects).
+function bImpact(b, x, y, k = 1, cols = [b.col, "#6d5466", b.col2]) {
+  hitstop(.04 * k); shake(.35 * k); FX.zoom = Math.max(FX.zoom, .04 * k); ring(x, y - 6, 16, 90 * k, "#fff0dc", .35, 5);
+  if (lowFx()) return; for (let i = 0; i < 10 * k; i++) { const q = rand(Math.PI * 1.1, Math.PI * 1.9), v = rand(140, 280) * k; part({ x: x + rand(-24, 24), y: y - 6, vx: Math.cos(q) * v, vy: Math.sin(q) * v, g: 900, life: rand(.45, .75), size: pick([4, 6, 8]), col: pick(cols) }) }
+}
 const fxFront = (b, a, seq, o) => { const p = bFront(b, a.seq, 2, .85); bfx(b, seq, p.x, p.y, Object.assign({ ms: 55 }, o)) };
 // Red ground decal for the rest of the telegraph.
 const tele = (b, a, x, y, r) => { const left = a.stages.slice(a.si).filter(s => s.tell).reduce((s, q) => s + q.d, 0) / a.spd * a.tellK; bmark(b, x, y, r, Math.max(.2, left)) };
@@ -237,7 +242,7 @@ const BCFG = {
       // Magma fist: the fist sticks in the ground for a long recovery while a lava crack runs at the hero.
       fist: { seq: "atk-fist", eseq: "atk-efist", t: [.4, .3, .12, .15, .9], rng: [0, 160], cd: 2, w: 3, hit: { r: 58, dmg: 1.1 }, next: b => b.phase > 1 && Math.random() < .5 ? "vent" : null,
         tg: (b, a) => { const p = groundFront(b, a), q = aimAt(a, () => angTo(p.x, p.y)); return (b.phase > 1 ? [-.35, 0, .35] : [0]).map(o => ({ shape: "line", x: p.x, y: p.y, ang: q + o, len: 470, w: 34, more: .12 })) },
-        strike: (b, a) => { fxFront(b, a, "fx-burst"); snd("swing-heavy", { rate: .6 }); shake(.35); const p = groundFront(b, a), q = aimAt(a, () => angTo(p.x, p.y));
+        strike: (b, a) => { fxFront(b, a, "fx-burst"); snd("swing-heavy", { rate: .6 }); shake(.35); const p = groundFront(b, a), q = aimAt(a, () => angTo(p.x, p.y)); bImpact(b, p.x, p.y, 1);
           if (b.enraged) bwave(b, p.x, p.y, "fx-shockwave", { sp: 320 });
           for (const o of b.phase > 1 ? [-.35, 0, .35] : [0]) bline(b, p.x, p.y, q + o, null, { sp: 340, len: 50, life: 1.5, dmg: b.atk * .7, fill: "rgba(255,110,40,.8)", cols: ["#ffb86a", "#ff5a2a"], bfx: null }) } },
       // Ember lob: three slow embers (five in phase 2) you can parry back; a returned ember cracks the armour.
@@ -473,7 +478,7 @@ function grabAir(b, a, dt) { // the shadow (mark) chases the hero until 0.6 s be
 }
 BEV.grabLand = (b, a) => {
   b.z = 0; shake(.7); snd("boss-slam"); burst(b.x, b.y, 20, ["#ffb86a", "#6d5466", "#ffffff"], 260, .5, 6);
-  if (!P.dead && !P.pin && P.iframes <= 0 && P.z < 30 && dist(b.x, b.y, P.x, P.y) < 70) { // caught
+  if (!P.dead && !P.pin && P.iframes <= 0 && P.z < 30 && edist(b.x, b.y, P.x, P.y) < 72) { // caught: inside the drawn landing mark (r 64 ellipse)
     b.x = P.x - b.face * 34; popText(P.x, P.y - 90, "GRABBED!", "#ff7a5a", true); snd("boss-roar", { rate: 1.2, vol: .6 });
     pinHero(b, { dur: 1.5, need: 9, escape: () => { b.stagger = .8; tossHero(angTo(b.x, b.y), 60, 120) }, done: () => grabFinish(b) });
   } else { a.miss = 1; if (b.phase > 1) bwave(b, b.x, b.y, "fx-meteor-hit", { sp: 280, dmg: b.atk * .7, bfx: null }) }
@@ -508,7 +513,7 @@ function diveTick(b, a) {
   part({ x: b.x, y: b.y - 60, vx: rand(-40, 40), vy: rand(-40, 40), life: .4, size: 8, col: pick(["#ffb86a", "#ff7a3a"]), add: 1 });
   if (!a.hitD && !P.dead && dist(b.x, b.y, P.x, P.y) < 72) { a.hitD = 1; hurtPlayer(b.atk * 1.3, { x: b.x, y: b.y, noJump: 1 }, "unparryable") }
 }
-BEV.diveLand = b => { b.z = 0; if (!walkable(b.x, b.y)) { b.x = b.hx; b.y = b.hy } shake(.6); snd("boss-slam"); areaHit(b, b.x, b.y, 80, 1); bfx(b, "fx-divehit", b.x, b.y - 30, { ms: 90 }); burst(b.x, b.y, 20, ["#ffb86a", "#6d5466"], 260, .5, 6) };
+BEV.diveLand = b => { b.z = 0; if (!walkable(b.x, b.y)) { b.x = b.hx; b.y = b.hy } shake(.6); snd("boss-slam"); areaHit(b, b.x, b.y, 80, 1); bImpact(b, b.x, b.y, 1.4, ["#ffb86a", "#6d5466", "#3a2a30"]); bfx(b, "fx-divehit", b.x, b.y - 30, { ms: 90 }); burst(b.x, b.y, 20, ["#ffb86a", "#6d5466"], 260, .5, 6) };
 function drawLane(h) { const k = h.t / h.life; cx.save(); cx.strokeStyle = `rgba(40,10,30,${.25 + .35 * k})`; cx.lineWidth = h.w; cx.beginPath(); cx.moveTo(h.x0, h.y0); cx.lineTo(h.x1, h.y1); cx.stroke(); cx.strokeStyle = "rgba(255,90,60,.7)"; cx.lineWidth = 3; cx.setLineDash([14, 10]); cx.stroke(); cx.restore() }
 
 /* ---------- Boar ---------- */
@@ -649,7 +654,10 @@ BEV.tpMark = (b, a) => { // the spot: mostly behind the hero (or at its front si
 };
 BEV.tpIn = (b, a) => { b.x = a.tx; b.y = a.ty; b.face = BT.x < b.x ? -1 : 1; snd("boss-teleport"); bfx(b, "fx-blink", b.x, b.y - bLift(b) - 100, { ms: 40 }) };
 BEV.rendTell = b => { b.tellFlash = .12; snd("boss-tell"); glow(b.x, b.y - 70, 70, "rgba(190,230,255,.9)", .2) };
-BEV.rendCut = (b, a) => { fxFront(b, a, "fx-smear", { ms: 40 }); snd("swing-heavy", { rate: 1.3 }); snd("ice-shatter", { rate: 1.4, vol: .5 }) };
+BEV.rendCut = (b, a) => { const p = bFront(b, a.seq, 2, .8), x = p.x - b.face * 21, y = b.y - 40, g = b.face > 0 ? 0 : Math.PI; // an ice arc over the hit circle (wraith-fx.png has no smear)
+  slashFx(x, y, g, 62, 2.3, "rgba(170,225,255,.9)", .2, 14); slashFx(x, y, g, 54, 2.0, "rgba(255,255,255,.95)", .14, 5);
+  if (!lowFx()) for (let i = 0; i < 6; i++) { const q = g + rand(-1, 1); part({ x: x + Math.cos(q) * 55, y: y + Math.sin(q) * 30, vx: Math.cos(q) * 140, vy: Math.sin(q) * 80 - 40, life: .35, size: 4, col: pick(["#ffffff", "#bfe6ff", "#8fd0ff"]), add: 1 }) }
+  snd("swing-heavy", { rate: 1.3 }); snd("ice-shatter", { rate: 1.4, vol: .5 }) };
 BEV.rendNext = (b, a) => { if (++a.n < a.reps) { Object.assign(a, { si: 0, st: 0, hit: 0, repeat: 1 }); enterStage(b, a) } };
 // Idle: never walks; blinks to a fresh spot around the hero every 1.2-1.8 s.
 function wraithIdle(b, dt) {
@@ -758,7 +766,7 @@ function bossOverlay() {
   const s = P.pinS; if (!s) return;
   if (s.sand) { const k = Math.min(1, s.t / s.D), now = s.t > s.D - s.W && !s.tried; cx.strokeStyle = now ? "#ffe27a" : s.tried ? "rgba(255,90,60,.8)" : "rgba(255,255,255,.85)"; cx.lineWidth = now ? 5 : 3; cx.beginPath(); cx.ellipse(P.x, P.y, 90 - 60 * k, (90 - 60 * k) * .6, 0, 0, 6.283); cx.stroke();
     cx.font = "bold 16px 'Pixelify Sans',monospace"; cx.textAlign = "center"; cx.fillStyle = now ? "#ffe27a" : "#ffffff"; cx.fillText(now ? "DASH NOW!" : s.tried ? "STUCK" : "WAIT FOR IT…", P.x, P.y - 96) }
-  if (s.need) { const k = s.mash / s.need; cx.font = "bold 16px 'Pixelify Sans',monospace"; cx.textAlign = "center"; cx.fillStyle = Math.floor(T * 8) % 2 ? "#ffe27a" : "#ffffff"; cx.fillText("MASH ATTACK!", P.x, P.y - 96); cx.fillStyle = "#1a1230"; cx.fillRect(P.x - 30, P.y - 90, 60, 7); cx.fillStyle = "#ffe27a"; cx.fillRect(P.x - 29, P.y - 89, 58 * k, 5) }
+  if (s.need) { const k = s.mash / s.need, r = 26 + 54 * Math.max(0, 1 - s.t / s.dur), j = rand(-2, 2); cx.strokeStyle = "rgba(20,6,16,.55)"; cx.lineWidth = 6; cx.beginPath(); cx.ellipse(P.x + j, P.y, r, r * .6, 0, 0, 6.283); cx.stroke(); cx.strokeStyle = "rgba(255,90,60,.95)"; cx.lineWidth = 3; cx.stroke(); /* struggle timer: the ring closes when the hold hits */ cx.font = "bold 16px 'Pixelify Sans',monospace"; cx.textAlign = "center"; cx.fillStyle = Math.floor(T * 8) % 2 ? "#ffe27a" : "#ffffff"; cx.fillText("MASH ATTACK!", P.x, P.y - 96); cx.fillStyle = "#1a1230"; cx.fillRect(P.x - 30, P.y - 90, 60, 7); cx.fillStyle = "#ffe27a"; cx.fillRect(P.x - 29, P.y - 89, 58 * k, 5) }
 }
 
 /* ---------- Controller ---------- */
@@ -868,7 +876,7 @@ function runAct(b, a, dt) {
 function enterPhase(b, n) {
   const up = n > b.phase, enr = !b.enraged && b.hp < b.mhp / 3; if (enr) b.enraged = true;
   if (b.act) endAct(b, true); b.phase = n; b.mode = "phase"; b.modeT = 0; b.inv = true; b.cd = .6; b.nextK = null;
-  hitstop(.25); snd("boss-roar", { rate: (b.roar || .8) * 1.1, vol: 1.3 }); shake(.8); flash(.35, b.col); slowmo(.6, .35); FX.zoom = .1;
+  hitstop(.25); snd("boss-roar", { rate: (b.roar || .8) * 1.1, vol: 1.3 }); shake(.8); if (!lowFx()) flash(.35, b.col); slowmo(.6, .35); FX.zoom = .1;
   ring(b.x, b.y - b.h * .4, 20, 260, "#ffffff", .6, 7); bq(b, .15, () => ring(b.x, b.y - b.h * .4, 20, 350, "#ff7a5a", .6, 7));
   burst(b.x, b.y - b.h * .5, 30, [b.col, "#ff7a5a", "#ffffff"], 380, .7, 6); popText(b.x, b.y - b.h - 30, (up && (b.cfg.phaseTxt || {})[n]) || (enr ? "ENRAGED!" : "FURY!"), enr ? "#ff3a3a" : "#ff7a5a", true);
   if (up && b.cfg.onPhase) b.cfg.onPhase(b, n);
@@ -942,7 +950,7 @@ function awaken(b, dt) {
   if (b.t > 1.1 && b.step === 0) { b.step = 1; if (!b.cfg.noHop) bjump(b, b.x, b.y, .45, 40, null, true); snd("boss-slam", { rate: .55 }); shake(.4); burst(b.x, b.y, 18, [b.col, "#6d5466"], 200, .5, 6, 200) }
   if (b.t > 1.8 && b.step === 1) {
     b.step = 2; snd("boss-roar", { rate: b.roar || .8, vol: 1.5, vary: 0 }); if (lead) { snd("boss-slam", { rate: .4, vol: 1.2 }); snd("sand-rumble", { rate: .7, vol: 1 }) }
-    shake(1); flash(.35, b.col2); FX.zoom = .14; hitstop(.08);
+    shake(1); if (!lowFx()) flash(.35, b.col2); FX.zoom = .14; hitstop(.08);
     ring(b.x, b.y - b.h * .4, 20, 300, "#ffffff", .7, 8); bq(b, .14, () => ring(b.x, b.y - b.h * .4, 20, 380, b.col2, .7, 6)); bq(b, .28, () => ring(b.x, b.y - b.h * .4, 20, 460, b.col2, .7, 4));
     burst(b.x, b.y - b.h * .5, 40, [b.col, b.col2, "#ffffff"], 420, .8, 6);
     if (lead) { const a = Math.atan2(P.y - b.y, P.x - b.x); moveEnt(P, Math.cos(a) * 40, Math.sin(a) * 40); if (window.UI) UI.bossCard(b) }
@@ -954,7 +962,7 @@ function awaken(b, dt) {
 // The "seiya" account only (js/ui.js Hero tab): teleport to a spot near a guardian's home without touching the fight.
 function bossTeleport(id) {
   const b = BOSSES.find(x => x.id === id); if (!b || mode !== "game" || CINE) return;
-  for (let r = 320; r < 700; r += 40) for (let q = 0; q < 6.28; q += .5) { const x = b.hx + Math.cos(q) * r, y = b.hy + Math.sin(q) * r * .7; if (walkable(x, y)) { freeHero(); P.x = x; P.y = y; P.z = 0; CAM.x = x; CAM.y = y; flash(.3, "#ffffff"); snd("boss-teleport"); return } }
+  for (let r = 320; r < 700; r += 40) for (let q = 0; q < 6.28; q += .5) { const x = b.hx + Math.cos(q) * r, y = b.hy + Math.sin(q) * r * .7; if (walkable(x, y)) { freeHero(); P.x = x; P.y = y; P.z = 0; CAM.x = x; CAM.y = y; if (!lowFx()) flash(.3, "#ffffff"); snd("boss-teleport"); return } }
 }
 
 /* ---------- Drawing ---------- */

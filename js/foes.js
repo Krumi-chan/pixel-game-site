@@ -242,7 +242,7 @@ function nearestThing() {
   return best;
 }
 function openChest(c) {
-  me.chests.push(c.id); heroPose("pickup", .4); snd("chest"); me.items[c.item]++; dropLoot(c.x, c.y - 10, c.gold); flash(.15, "#ffe27a");
+  me.chests.push(c.id); heroPose("pickup", .4); snd("chest"); me.items[c.item]++; dropLoot(c.x, c.y - 10, c.gold); if (!lowFx()) flash(.15, "#ffe27a");
   burst(c.x, c.y - 20, 24, ["#ffe27a", "#ffffff"], 220, .6, 4); popText(c.x, c.y - 60, "+1 " + ITEMS[c.item].n, "#ffffff", true); if (window.UI) UI.save();
 }
 function worldDrawables() {
