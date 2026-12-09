@@ -74,7 +74,8 @@ $("#bOut").onclick = async () => { await pushSave(); api("logout", { method: "PO
 if (ACCT.token) { $("#who").textContent = "Loading your hero…"; $("#tmenu").hidden = false; $("#bGo").disabled = true; /* until the cloud save arrives, so a fresh hero can't replace it */ api("save").then(d => { ACCT.name = d.name; ACCT.save = d.save; refreshTitle() }, e => e.status === 401 ? loggedOut("Your session ended. Log in again.") : ($("#who").textContent = e.message)) }
 else refreshTitle();
 document.querySelectorAll("[data-sfx]").forEach(b => b.addEventListener("click", () => snd("ui-click")));
-$("#bGo").onclick = () => { const s = UI.load(); if (!s) Object.assign(me, fresh(), { name: ACCT.name }); startGame(s) }; // one save per account: carry on, or start a fresh hero named after the account
+const realmLoaded = () => LOAD.n >= LOAD.total || performance.now() > 20000;
+$("#bGo").onclick = () => { if (!realmLoaded()) return; const s = UI.load(); if (!s) Object.assign(me, fresh(), { name: ACCT.name }); startGame(s) }; // one save per account: carry on, or start a fresh hero named after the account
 $("#bHow").onclick = () => openMenu("Controls", true);
 $("#bSet").onclick = () => openMenu("Settings", true);
 // A new hero: the Wanderer's sword and armour, 50 gold and a few potions. inv/eq/seen/pity: see js/craft.js.
@@ -91,7 +92,7 @@ function startGame(save) {
   $("#hudDom").hidden = false; if (matchMedia("(pointer:coarse)").matches) { $("#touch").hidden = false; TOUCH.on = true }
   NET.start(); // the shared world, when signed in (js/net.js)
   UI.music(); if (!save) UI.save();
-  UI.hints = me.hints ? null : HINTS.slice(); UI.hintT = 2.2; me.hints = 1; // first-time tips, once per hero
+  UI.hints = me.hints ? null : (TOUCH.on ? HINTS_TOUCH : HINTS).slice(); UI.hintT = 4; me.hints = 1; // first-time tips, once per hero
 }
 // First-time tips for a new hero: toasts one after another while playing (paused menus hold them), never blocking.
 const HINTS = ["WASD to move, the mouse to aim, Left Click to attack. Time your presses for a 3-hit combo.",
@@ -100,15 +101,21 @@ const HINTS = ["WASD to move, the mouse to aim, Left Click to attack. Time your 
   "Right Click parries just as a hit lands. A held charge turns it into a counter.",
   "Guardians drop parts and foes drop ore. Take them to Borin the Blacksmith in the plaza to forge gear.",
   "Press Tab for your bag and Esc for the menu: the Gear tab equips what Borin forges."];
+const HINTS_TOUCH = ["Drag the stick to move and aim. Tap Attack, and time your taps for a 3-hit combo.",
+  "Dash dodges, up to 3 in a row. Tap again in rhythm for a perfect chain.",
+  "Hold Attack to charge a heavy blow. The charge survives a dash. Dash right after a swing for a phantom strike.",
+  "Tap Parry just as a hit lands. A held charge turns it into a counter.",
+  "Guardians drop parts and foes drop ore. Take them to Borin the Blacksmith in the plaza to forge gear.",
+  "The ≡ button opens your bag and the menu: the Gear tab equips what Borin forges."];
 function hintTick(dt) { if (!UI.hints || !UI.hints.length || (UI.hintT -= dt) > 0) return; UI.toast(UI.hints.shift(), 6000); UI.hintT = 7 }
 $("#bRise").onclick = () => { $("#death").hidden = true; const g = me.gold; respawn(); me.gold = g; /* death costs nothing now */ UI.music(); UI.save(); snd("ui-close") };
 
 /* ---------- Pause menu, settings, controls ---------- */
 const TABS = ["Hero", "Gear", "Bag", "Journal", "Controls", "Settings"];
-function openMenu(t, fromTitle) { paused = true; $("#menu").hidden = false; $("#menu").dataset.title = fromTitle ? 1 : ""; $("#mSave").hidden = $("#mQuit").hidden = !!fromTitle; tab(t || "Hero"); snd("ui-open") }
+function openMenu(t, fromTitle) { paused = true; $("#menu").hidden = false; $("#menu").dataset.title = fromTitle ? 1 : ""; $("#mSave").hidden = $("#mQuit").hidden = !!fromTitle; $("#bClose").textContent = fromTitle ? "Back" : TOUCH.on ? "Resume" : "Resume (Esc)"; tab(t || "Hero"); snd("ui-open") }
 function closeMenu() { paused = false; $("#menu").hidden = true; snd("ui-close") }
 const KEYCAP = s => `<kbd>${s}</kbd>`;
-const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged blow (hold, release; the charge survives a dash)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Dash (up to 3 in a row; press again in rhythm for a perfect chain with longer dodge)", "Shift"], ["Phantom strike: dash right after a swing to cut every foe on your path", "Swing, then Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Attack in the air", "Plunge slam"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu (Gear tab: equip what Borin forges)", "Esc / Tab"]];
+const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged blow (hold, release; the charge survives a dash)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Dash (up to 3 in a row; press again in rhythm for a perfect chain with longer dodge)", "Shift"], ["Phantom strike: dash right after a swing to cut every foe on your path", "Swing, then Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Plunge slam (attack while in the air)", "Left Click / J"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu (Gear tab: equip what Borin forges)", "Esc / Tab"]];
 // The four weapon types, each with its own moveset (shown under the controls).
 const WEAPON_TIPS = [["Sword", "fast 3-hit combo"], ["Greatsword / hammer", "slow, huge arcs, staggers bosses"], ["Spear / scythe", "long reach, sweeping arcs"], ["Dual daggers", "very fast, short reach"]];
 function tab(t) {
@@ -117,7 +124,7 @@ function tab(t) {
   const m = $("#mbody"), c = CLS[me.ci], st = stats();
   if (t === "Hero") {
     const g = gstats(), w = GEAR.weapons[g.weapon] || {};
-    m.innerHTML = `<h3>${me.name} <span class="dim">the ${me.title}</span></h3>` + [["Bosses defeated", BOSSES.filter(b => !b.sidekick && me.bosses[b.id]).length + " / " + BOSSES.filter(b => !b.sidekick).length], ["HP", Math.ceil(me.hp) + " / " + st.mhp], ["MP", Math.floor(me.mp) + " / " + st.mmp], ["Weapon", `${w.n || "?"}${lvTag(gear.level(g.weapon))} <span class="dim">· ${TYPE_N[g.type] || g.type}</span>`], ["Damage", g.dmg], ["Attack speed", "×" + g.spd], ["Reach", "×" + g.reach], ["Defence", g.def], ["Set bonuses", g.bonuses.length ? g.bonuses.map(b => `${GEAR.sets[b.set].n} ${b.pieces}-piece: <span class="dim">${b.d}</span>`).join("<br>") : "<span class=dim>none</span>"], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Guardians", BOSSES.filter(b => !b.sidekick).map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + (b.tn || b.n) + (ACCT.name.toLowerCase() === "seiya" && !$("#menu").dataset.title ? ` <button class="btn small" data-tp="${b.id}">Teleport</button>` : "")).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+    m.innerHTML = `<h3>${me.name} <span class="dim">the ${me.title}</span></h3>` + [["Bosses defeated", BOSSES.filter(b => !b.sidekick && me.bosses[b.id]).length + " / " + BOSSES.filter(b => !b.sidekick).length], ["HP", Math.ceil(me.hp) + " / " + st.mhp], ["MP", Math.floor(me.mp) + " / " + st.mmp], ["Weapon", `${w.n || "?"}${lvTag(gear.level(g.weapon))} <span class="dim">· ${TYPE_N[g.type] || g.type}</span>`], ["Damage", g.dmg], ["Attack speed", "×" + g.spd], ["Reach", "×" + g.reach], ["Defence", g.def], ["Set bonuses", g.bonuses.length ? g.bonuses.map(b => `${GEAR.sets[b.set].n} ${b.pieces}-piece: <span class="dim">${b.d}</span>`).join("<br>") : "<span class=dim>none</span>"], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Guardians", BOSSES.filter(b => !b.sidekick).map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + (bossMet(b) ? b.tn || b.n : "???") + (ACCT.name.toLowerCase() === "seiya" && !$("#menu").dataset.title ? ` <button class="btn small" data-tp="${b.id}">Teleport</button>` : "")).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
   }
   m.querySelectorAll("[data-tp]").forEach(x => x.onclick = () => { closeMenu(); bossTeleport(x.dataset.tp) }); // the "seiya" account only: jump to any guardian
   if (t === "Gear") gearTab(m);
@@ -188,7 +195,7 @@ function bagTab(m) {
 function openShop(npc) {
   paused = true; $("#shop").hidden = false; snd("ui-open"); econ.init(); $("#loot").hidden = true;
   const box = $("#shop .box"), kind = npc.id === "blacksmith" ? "smith" : npc.id === "mystic" ? "trade" : npc.shop;
-  box.classList.toggle("wide", kind === "smith");
+  box.classList.toggle("wide", kind === "smith"); if (kind === "smith") smithOpen();
   const draw = () => {
     if (kind === "inn") { box.innerHTML = `<h3>${npc.n}</h3><p>${pick(npc.lines)}</p><p class="dim">Resting restores all HP and MP and records your journey.</p><div class="row"><button class="btn" id="rest">Rest and save</button><button class="btn ghost" id="sx">Leave</button></div>`; $("#rest").onclick = () => { const st = stats(); me.hp = st.mhp; me.mp = st.mmp; UI.save(); snd("save"); flash(.5, "#fff2c0"); closeShop(); UI.banner("Rested", "#ffe27a", "Journey saved") }; $("#sx").onclick = closeShop; return }
     if (kind === "smith") smithy(npc, box, draw);
@@ -211,21 +218,32 @@ function exchange(npc, box, draw) {
   box.innerHTML = shopHead(npc) + (rows.length ? rows.map(({ t, i }) => { const can = me.gold >= t.gold && Object.entries(t.give).every(([k, n]) => econ.count(k) >= n);
     const h = t.boss !== last ? `<h4>${CRAFT.BOSS[t.boss].n} parts</h4>` : ""; last = t.boss;
     return h + `<div class="trade"><span class="tside">${side(t.give)}</span><b>→</b><span class="tside">${side({ [t.get[0]]: t.get[1] })}</span><button class="btn small" data-t="${i}" ${can ? "" : "disabled"}>🪙 ${t.gold}</button></div>` }).join("")
-    : `<p>Bring me parts from the guardians. Too many of one and too few of another? I can turn one into the other… for a fee.</p>`) + leaveBtn;
+    : `<p class="dim">No trades yet: they open once you find a guardian's parts.</p>`) + leaveBtn;
   box.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { const t = CRAFT.TRADE[+b.dataset.t]; if (econ.trade(+b.dataset.t)) UI.toast(`Seren hands you ${t.get[1]} ${CRAFT.mats[t.get[0]].n}`); draw() });
 }
 
 // Borin: a Monster Hunter smithy. Tabs: everything you can make now (Terraria-style), weapon trees by type, armour by set.
 const SM = { tab: "can", sel: null };
+// Items each tab lists, in order ("can": ready now, then almost there).
+const canList = all => all.filter(c => c.ok).concat(all.filter(c => !c.ok && c.close > .2).slice(0, 10));
+const smithIds = (tab, all) => tab === "can" ? canList(all).map(c => c.id) : tab === "weapons" ? Object.keys(TYPE_N).flatMap(t => Object.values(GEAR.weapons).filter(w => w.type === t).sort((a, b) => a.tier - b.tier).map(w => w.id))
+  : Object.values(GEAR.sets).sort((a, b) => a.tier - b.tier).flatMap(s => GEAR.SLOTS.map(sl => s.id + "-" + sl));
+// Every visit: "Can craft now" when it lists something, else the tab of the cheapest next step.
+function smithOpen() {
+  const all = econ.list(), can = canList(all);
+  if (can.length) { SM.tab = "can"; SM.sel = can[0].id; return }
+  const c = all.slice().sort((a, b) => a.gold - b.gold)[0]; SM.tab = c && econ.kindOf(c.id) === "weapon" ? "weapons" : c ? "armour" : "can"; SM.sel = c ? c.id : null;
+}
 function smithy(npc, box, draw) {
-  const all = econ.list(), ready = all.filter(c => c.ok);
-  if (!SM.sel || !CRAFT.R[SM.sel] && !econ.owned(SM.sel)) SM.sel = (ready[0] || all[0] || {}).id;
+  const all = econ.list(), ready = all.filter(c => c.ok), ids = smithIds(SM.tab, all);
+  if (!ids.includes(SM.sel)) SM.sel = ids[0] || null;
   const tabs = [["can", `Can craft now (${ready.length})`], ["weapons", "Weapons"], ["armour", "Armour"]];
   box.innerHTML = `<div class="shead"><h3>${npc.n}</h3><span>🪙 <b>${me.gold}</b> gold</span></div>`
     + `<div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${SM.tab === k ? "" : "ghost"}" data-st="${k}">${n}</button>`).join("")}</div>`
     + `<div class="smith"><div class="slist">${smithList(all)}</div><div class="sdet">${smithDetail(SM.sel)}</div></div>` + leaveBtn;
-  box.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { SM.tab = b.dataset.st; snd("ui-click"); draw() });
-  box.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => { SM.sel = b.dataset.sel; snd("ui-click"); draw() });
+  box.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { SM.tab = b.dataset.st; SM.sel = null; snd("ui-click"); draw() });
+  // On a phone the detail sits under the list: bring it into view when an item is picked.
+  box.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => { SM.sel = b.dataset.sel; snd("ui-click"); draw(); if (innerWidth <= 720) $(".sdet").scrollIntoView({ block: "start", behavior: "smooth" }) });
   const c = $("#sCraft"); if (c) c.onclick = () => { const id = SM.sel, l = econ.next(id); if (!econ.craft(id)) return; flash(.25, "#ffe27a"); UI.toast(l ? `${econ.nameOf(id)} is now +${l}` : `Borin forged the ${econ.nameOf(id)}`); draw() };
   const e = $("#sEquip"); if (e) e.onclick = () => { econ.equip(SM.sel); UI.toast(`Equipped the ${econ.nameOf(SM.sel)}`); draw() };
 }
@@ -253,7 +271,7 @@ function cmp(n, a, b) {
   return `<div class="row"><span>${n}</span><b>${f(a)}${Math.abs(d) > 1e-6 ? ` → ${f(b)} <span class="${d > 0 ? "ok" : "no"}">${d > 0 ? "▲" : "▼"}</span>` : ""}</b></div>`;
 }
 function smithDetail(id) {
-  if (!id) return `<p class="dim">Pick an item to see what it needs.</p>`;
+  if (!id) return `<p class="dim">Nothing yet: kill guardians for parts and foes for ore.</p>`;
   const w = GEAR.weapons[id], a = GEAR.armor[id], slot = econ.slotOf(id), have = econ.lvl(id), nx = econ.next(id), c = nx == null ? null : econ.check(id, nx);
   const lv = nx == null ? have : nx, cur = gstats(), cand = gstats(w ? { weapon: id, level: lv } : { [slot]: id });
   let h = `<div class="dhead">${ICO(id, 48)}<div><b>${econ.nameOf(id)}${w ? lvTag(lv) : ""}</b><br><small class="dim">${w ? TYPE_N[w.type] + (w.element ? " · " + w.element : "") : SLOT_N[slot] + " · " + GEAR.sets[a.set].n + " set"}${have >= 0 ? " · owned" + (w ? lvTag(have) || " (base)" : "") : ""}</small></div></div>`;
@@ -337,10 +355,11 @@ function bossPortrait(c, id, met) {
   g.drawImage(A.im, f[0], f[1], f[2], f[3], (c.width - w) / 2, c.height - h, w, h);
   if (!met) { g.globalCompositeOperation = "source-in"; g.fillStyle = "#0f0a1e"; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = "source-over" }
 }
+const bossMet = b => { const j = (me.jour || {})[b.id] || {}; return !!(j.met || j.k || me.bosses[b.id]) }; // the Journal and the Hero tab hide guardians you have not met
 function journalTab(m) {
   econ.init();
   m.innerHTML = `<p class="dim">Every guardian you have faced. Parts show as "?" until you find one.</p>` + leads().map(b => {
-    const id = b.id, j = me.jour[id] || {}, met = j.met || j.k || me.bosses[id], st = bossStatus(b), reg = REGION[regAt(b.hx, b.hy)], dr = econ.drops(id);
+    const id = b.id, j = me.jour[id] || {}, met = bossMet(b), st = bossStatus(b), reg = REGION[regAt(b.hx, b.hy)], dr = econ.drops(id);
     const name = b.tn || (b.base ? b.base.n : b.n), pity = CRAFT.BOSS[id] ? dr.find(d => d.rare) : null;
     return `<div class="jent"><canvas width="72" height="72" data-boss="${id}" data-met="${met ? 1 : ""}"></canvas><div class="jbody">`
       + `<div class="shead"><b>${met ? name : "???"}</b><small style="color:${statusCol(st)}" data-st="${id}">${statusText(st)}</small></div>`
@@ -504,6 +523,7 @@ function drawTitleBg() {
   ambientTitle(vx, vy, vw, vh); drawParts(false); drawParts(true);
   cx.setTransform(1, 0, 0, 1, 0, 0); const g = cx.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, "rgba(26,18,48,.75)"); g.addColorStop(.5, "rgba(26,18,48,.25)"); g.addColorStop(1, "rgba(26,18,48,.8)"); cx.fillStyle = g; cx.fillRect(0, 0, cv.width, cv.height);
   const ld = $("#loading"); if (ld) ld.textContent = LOAD.n < LOAD.total ? `Loading the realm… ${Math.round(LOAD.n / LOAD.total * 100)}%` : "";
+  $("#bGo").classList.toggle("wait", !realmLoaded()); // Play waits for the map (or 20 s, then starts with whatever has loaded)
 }
 function ambientTitle(vx, vy, vw, vh) { if (Math.random() < .4) part({ x: vx + Math.random() * vw, y: vy + vh, vx: rand(-10, 10), vy: -rand(20, 50), life: rand(4, 8), size: 4, col: pick(["#ffe9c4", "#c58bff", "#8affd0"]), add: 1 }) }
 

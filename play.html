@@ -46,13 +46,14 @@ kbd{display:inline-block;min-width:30px;text-align:center;font:inherit;font-weig
 input[type=range]{width:180px;accent-color:#c58bff}
 #death h2{font-size:56px;margin:0;color:#ff8a9a;text-shadow:0 4px 0 #3a1a2a}
 #touch{position:fixed;inset:0;pointer-events:none}
-#stick{position:absolute;left:18px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:140px;height:140px;border-radius:50%;background:#ffffff14;border:3px solid #ffffff40;pointer-events:auto;display:flex;align-items:center;justify-content:center}
+#stick{position:absolute;left:18px;bottom:calc(30px + env(safe-area-inset-bottom,0px));width:140px;height:140px;border-radius:50%;background:#ffffff14;border:3px solid #ffffff40;pointer-events:auto;display:flex;align-items:center;justify-content:center}
 #knob{width:60px;height:60px;border-radius:50%;background:#ffe9c4aa;border:3px solid #1a1230}
-#tbtns{position:absolute;right:14px;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,64px);gap:8px;pointer-events:auto}
+#tbtns{position:absolute;right:14px;bottom:calc(28px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,64px);gap:8px;pointer-events:auto}
 #tbtns button{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #tbtns button,#tMenu{font:inherit;font-weight:700;font-size:13px;width:64px;height:64px;border-radius:50%;border:3px solid #1a1230;background:#9a6ad8dd;color:#fff}
 #tbtns [data-a=attack]{background:#e0566bdd}#tbtns [data-a=ult]{background:#ffe27add;color:#1a1230}
-#tpots{position:absolute;left:14px;top:130px;display:flex;gap:6px;pointer-events:auto}
+#tpots{position:absolute;left:14px;top:130px;display:flex;flex-direction:column;gap:6px;pointer-events:auto} /* a column at the edge: clear of the area banner */
+#bGo.wait{opacity:.5;pointer-events:none}
 #tpots button{font:inherit;font-weight:700;font-size:12px;width:44px;height:44px;border-radius:10px;border:3px solid #1a1230;background:#241a3ddd;color:#fff}#tpots [data-a=hp]{background:#e0566bcc}#tpots [data-a=mp]{background:#5a8ae0cc}
 #tMenu{position:absolute;right:14px;top:270px;width:52px;height:52px;pointer-events:auto;background:#241a3ddd}
 /* Gear economy: smithy, exchange, potion cards, gear slots, loot popup (js/ui.js) */
@@ -63,7 +64,6 @@ h4{margin:12px 0 4px;color:var(--gold);font-size:16px}
 .smith{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
 .slist{max-height:62vh;overflow:auto;padding-right:6px}
 .sdet{background:#1a1230;border:2px solid #4a3a6a;border-radius:10px;padding:10px 12px;position:sticky;top:0}
-@media (max-width:720px){.smith{grid-template-columns:1fr}.slist{max-height:none}.sdet{order:-1;position:static}.slots{grid-template-columns:repeat(2,1fr)}}
 .overlay{z-index:4} /* above the touch buttons */
 .srow{display:flex;align-items:center;gap:10px;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;border-bottom:2px dashed #ffffff1c;padding:6px 4px;cursor:pointer;border-radius:8px}
 .srow:hover{background:#ffffff0d}.srow.sel{background:#3a2c5a;box-shadow:inset 0 0 0 2px var(--gold)}
@@ -93,6 +93,8 @@ h4{margin:12px 0 4px;color:var(--gold);font-size:16px}
 .wrow .btn{min-width:64px}.wdot{width:12px;height:12px;transform:rotate(45deg);background:#4a3a6a;border:2px solid #0f0a1e;flex:none}.wdot.on{background:#5ff5e0;box-shadow:0 0 8px #5ff5e0}
 .skl{font-size:14px;line-height:1.35;background:#1a1230;border:2px solid #4a3a6a;border-radius:10px;padding:6px 10px;margin:8px 0}
 @keyframes lootIn{from{opacity:0;transform:translate(30px,-50%)}to{opacity:1;transform:translate(0,-50%)}}
+/* phone: after the rules it overrides */
+@media (max-width:720px){.smith{grid-template-columns:1fr}.slist{max-height:none}.sdet{position:static;scroll-margin-top:8px}.slots{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -100,7 +102,7 @@ h4{margin:12px 0 4px;color:var(--gold);font-size:16px}
 
 <section id="title" class="scr">
   <h1>ETERNAL<span>REALMS</span></h1>
-  <p class="tag">Eight guardians. Four lands. One plaza at the heart of it all.</p>
+  <p class="tag">Twelve guardians. Four lands. One plaza at the heart of it all.</p>
   <form id="acct" class="box menu" hidden>
     <input id="aName" class="fld" type="text" maxlength="16" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="off" spellcheck="false">
     <input id="aPass" class="fld" type="password" maxlength="128" placeholder="Password" aria-label="Password" autocomplete="current-password">

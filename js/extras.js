@@ -85,11 +85,11 @@ function drawDummy(e) {
   cx.strokeStyle = white ? "#ffffff" : "#c84a4a"; cx.lineWidth = 3; cx.beginPath(); cx.arc(0, -46, 9, 0, 6.283); cx.stroke(); cx.fillStyle = cx.strokeStyle; cx.fillRect(-2, -48, 4, 4);
   cx.fillStyle = "#6a4a30"; cx.fillRect(-14, -36, 28, 3); cx.fillRect(-4, -80, 3, 3); cx.fillRect(2, -80, 3, 3);
   cx.restore();
-  // readout
+  // readout under its feet, away from the damage numbers that rise from its head
   const dps = dummyDps(), on = DUMMY.hits.length > 0;
-  rr(x - 52, y - 128, 104, 36, 8, "#0f0a1ecc", on ? WAY_COL : "#4a3a6a", 2);
-  txt(on ? "DPS " + Math.round(dps) : "Training Dummy", x, y - 110, on ? 15 : 12, on ? "#ffffff" : "#c8b8e8", "center");
-  txt(on ? "Last hit " + DUMMY.last : "Hit me!", x, y - 96, 11, on ? "#ffe27a" : "#a89ab8", "center");
+  rr(x - 52, y + 10, 104, 36, 8, "#0f0a1ecc", on ? WAY_COL : "#4a3a6a", 2);
+  txt(on ? "DPS " + Math.round(dps) : "Training Dummy", x, y + 28, on ? 15 : 12, on ? "#ffffff" : "#c8b8e8", "center");
+  txt(on ? "Last hit " + DUMMY.last : "Hit me!", x, y + 42, 11, on ? "#ffe27a" : "#a89ab8", "center");
 }
 
 /* ---------- Hooks (js/foes.js) ---------- */
