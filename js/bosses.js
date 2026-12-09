@@ -338,7 +338,7 @@ const BCFG = {
   },
   // Signature: ROYAL DUO, part 1. The Queen is the target; she marks you for the King's runs. Two phases.
   scarab: {
-    scale: 2, r: 50, h: 120, enrageSeq: "atk-enrage", wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, phases: [.5], pace: 1.05, idle: [1.3, 1.1],
+    scale: 2, r: 50, h: 120, enrageSeq: "atk-enrage", wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, phases: [.5], pace: 1.05, idle: [1.0, .85],
     ms: { dormant: 700, idle: 190, move: 120 },
     always: (b, dt) => updEggs(b, dt),
     atk: {
@@ -357,7 +357,7 @@ const BCFG = {
   // Signature: ROYAL DUO, part 2. While the Queen lives the King never stops: he zooms across the arena and nothing hurts him.
   // When she dies he lands, grieves (phase 2) and fights like any boss, with an idle you can punish.
   scarabking: {
-    scale: 2, r: 52, h: 130, enrageSeq: "atk-grief", wcol: "rgba(255,215,120,.9)", hw: 40, hh: 14, spd: 95, phases: [], pace: 1.05, idle: [0, 1.1], poise: .12, phaseTxt: { 2: "GRIEF!" },
+    scale: 2, r: 52, h: 130, enrageSeq: "atk-grief", wcol: "rgba(255,215,120,.9)", hw: 40, hh: 14, spd: 95, phases: [], pace: 1.05, idle: [0, .85], poise: .12, phaseTxt: { 2: "GRIEF!" },
     ms: { dormant: 700, idle: 190, move: 120 },
     immune: (b, o) => { if (b.grief) return false; if (!o.peek && b.clangT <= 0) { b.clangT = .3; popText(b.x, b.y - b.h - 10, "IMMUNE", "#c8c8ff"); sparks(b.x, b.y - b.h * .5, 8, ["#ffffff", "#ffd27a"], 260); snd("parry", { rate: 2.2, vol: .35 }) } return true },
     always: (b, dt) => { updEggs(b, dt); const r = b.royal; if (r) { r.t += dt; if (r.t < r.lock) { r.x = BT.x; r.y = BT.y } r.h.x = r.x; r.h.y = r.y; if (r.t > 5) { r.h.t = r.h.life; b.royal = null } } },
