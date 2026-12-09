@@ -98,10 +98,10 @@ const NET = {
   srvHp(b, hp, mhp, dead) {
     if (mhp > 0 && mhp !== b.mhp) b.mhp = mhp;
     b.srvHp = hp; if (dead) b.srvDead = true;
-    if (!this.eng[fightKey(b)] || b.state !== "fight" || b.dead) return;
-    if (dead) { b.hp = 0; killFoe(b); return }
+    if (!this.eng[fightKey(b)] || b.state !== "fight" && b.state !== "intro" || b.dead) return; // also during the intro: the bar shows the server's HP from the start
+    if (dead) { if (b.state === "fight") { b.hp = 0; killFoe(b) } return }
     const mine = this.pend.filter(d => d.b === b).reduce((s, d) => s + d.n, 0);
-    b.hp = Math.max(1, hp - mine); if (b.follow) b.lastHp = b.hp; // the owner counts everyone's damage toward poise
+    b.hp = Math.max(1, hp - mine); if (b.follow || b.state === "intro") b.lastHp = b.hp; // the owner counts everyone's damage toward poise (not the HP it joined at)
   },
   setHunters(k, n) {
     this.hunters[k] = n; for (const b of BOSSES) if (fightKey(b) === k) { b.sub0 ??= b.sub; b.sub = n > 1 ? `${b.sub0} · ×${n} hunters` : b.sub0 }
