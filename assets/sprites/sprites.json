@@ -223,7 +223,7 @@
       }
     },
     "anchor": [
-      19,
+      20,
       30
     ]
   },
@@ -275,7 +275,7 @@
       }
     },
     "anchor": [
-      21,
+      20,
       29
     ]
   },
@@ -301,7 +301,7 @@
       }
     },
     "anchor": [
-      17,
+      18,
       38
     ]
   },
@@ -327,7 +327,7 @@
       }
     },
     "anchor": [
-      15,
+      16,
       30
     ]
   },
@@ -343,8 +343,8 @@
       }
     },
     "anchor": [
-      15,
-      39
+      16,
+      38
     ]
   },
   "blacksmith": {
@@ -577,6 +577,70 @@
     "anchor": [
       32,
       82
+    ]
+  },
+  "innkeeper": {
+    "file": "assets/sprites/innkeeper.png",
+    "fw": 32,
+    "fh": 40,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      }
+    },
+    "anchor": [
+      15,
+      38
+    ]
+  },
+  "mystic": {
+    "file": "assets/sprites/mystic.png",
+    "fw": 32,
+    "fh": 40,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      }
+    },
+    "anchor": [
+      16,
+      38
+    ]
+  },
+  "quest": {
+    "file": "assets/sprites/quest.png",
+    "fw": 32,
+    "fh": 40,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      }
+    },
+    "anchor": [
+      17,
+      38
+    ]
+  },
+  "sage": {
+    "file": "assets/sprites/sage.png",
+    "fw": 32,
+    "fh": 40,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 160
+      }
+    },
+    "anchor": [
+      16,
+      38
     ]
   }
 }

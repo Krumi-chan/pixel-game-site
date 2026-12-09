@@ -1,0 +1,337 @@
+{
+ "gs-sword-l": {
+  "id": "gs-sword-l",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 0,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 26
+ },
+ "gs-sword-h": {
+  "id": "gs-sword-h",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 1,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 31
+ },
+ "gs-sword-c": {
+  "id": "gs-sword-c",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 2,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 34
+ },
+ "gs-great-l": {
+  "id": "gs-great-l",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 3,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 29
+ },
+ "gs-great-h": {
+  "id": "gs-great-h",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 4,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 34
+ },
+ "gs-great-c": {
+  "id": "gs-great-c",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 5,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 34
+ },
+ "gs-spear-l": {
+  "id": "gs-spear-l",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 6,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 28
+ },
+ "gs-spear-h": {
+  "id": "gs-spear-h",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 7,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 33
+ },
+ "gs-spear-c": {
+  "id": "gs-spear-c",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 8,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 28
+ },
+ "gs-dagger-l": {
+  "id": "gs-dagger-l",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 9,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 29
+ },
+ "gs-dagger-h": {
+  "id": "gs-dagger-h",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 10,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 28
+ },
+ "gs-dagger-c": {
+  "id": "gs-dagger-c",
+  "file": "assets/fx/gear-slashes.png",
+  "w": 64,
+  "h": 64,
+  "cols": 3,
+  "row": 11,
+  "frames": 3,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   32,
+   40
+  ],
+  "speed": 1,
+  "act": null,
+  "ext": 33
+ },
+ "charge-release": {
+  "id": "charge-release",
+  "file": "assets/fx/gear-combat.png",
+  "w": 64,
+  "h": 64,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 20,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "parry-flash": {
+  "id": "parry-flash",
+  "file": "assets/fx/gear-combat.png",
+  "w": 64,
+  "h": 64,
+  "cols": 4,
+  "row": 1,
+  "frames": 4,
+  "fps": 20,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "dash-perfect": {
+  "id": "dash-perfect",
+  "file": "assets/fx/gear-combat.png",
+  "w": 64,
+  "h": 64,
+  "cols": 5,
+  "row": 2,
+  "frames": 5,
+  "fps": 20,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "dash-trail": {
+  "id": "dash-trail",
+  "file": "assets/fx/gear-combat.png",
+  "w": 64,
+  "h": 64,
+  "cols": 4,
+  "row": 3,
+  "frames": 4,
+  "fps": 20,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "hit-spark": {
+  "id": "hit-spark",
+  "file": "assets/fx/gear-combat.png",
+  "w": 64,
+  "h": 64,
+  "cols": 4,
+  "row": 4,
+  "frames": 4,
+  "fps": 20,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "impact": {
+  "id": "impact",
+  "file": "assets/fx/gear-combat.png",
+  "w": 64,
+  "h": 64,
+  "cols": 5,
+  "row": 5,
+  "frames": 5,
+  "fps": 20,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "speed": 1,
+  "act": null
+ },
+ "crit-star": {
+  "id": "crit-star",
+  "file": "assets/fx/gear-combat.png",
+  "w": 64,
+  "h": 64,
+  "cols": 4,
+  "row": 6,
+  "frames": 4,
+  "fps": 20,
+  "loop": false,
+  "pivot": [
+   32,
+   32
+  ],
+  "speed": 1,
+  "act": null
+ }
+}

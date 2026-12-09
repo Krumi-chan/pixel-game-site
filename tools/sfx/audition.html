@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Eternal Realms audio audition (not part of the game). Serve the repo root, then open /tools/sfx/audition.html.
+     Plays every sound name and boss theme through the game's own js/audio.js. ?test runs a self-check and prints it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="../../">
+<title>Eternal Realms: audio audition</title>
+<style>
+  body { background: #14111a; color: #e8e0f0; font: 14px/1.4 system-ui, sans-serif; margin: 24px; }
+  h1 { font-size: 18px; } h2 { font-size: 15px; margin: 18px 0 6px; color: #ffb86a; }
+  button { background: #2a2433; color: #e8e0f0; border: 1px solid #4a4058; border-radius: 4px; padding: 5px 9px; margin: 2px; cursor: pointer; }
+  button.new { border-color: #ff8a3a; } button:hover { background: #3a3048; }
+  #log { white-space: pre-wrap; font: 12px ui-monospace, monospace; background: #0c0a10; padding: 10px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<h1>Eternal Realms: audio audition</h1>
+<p>Click anything to start audio. Orange = Dec 2026 rework sounds. Music buttons call <code>music(name)</code> (1.2 s crossfade); "seam" plays the
+  last 3 s of a theme into its start, to listen for a click at the loop point.</p>
+<h2>Sound effects</h2><div id="sfx"></div>
+<h2>Boss themes</h2><div id="mus"></div>
+<div id="log"></div>
+<script src="js/audio.js"></script>
+<script>
+const NEW = ['dash', 'dash-chain', 'dash-perfect', 'swing-sword', 'swing-great', 'swing-spear', 'swing-dagger', 'charge-full',
+  'charge-release', 'parry', 'hit-heavy', 'craft', 'equip', 'loot', 'loot-rare', 'telegraph', 'boss-respawn', 'key-summon', 'key-dart', 'key-die'];
+const THEMES = ['boss-golem', 'boss-dragon', 'boss-stag', 'boss-pharaoh', 'boss-wraith', 'boss-keys', 'boss-generic'];
+const log = (s) => { document.getElementById('log').textContent += s + '\n'; };
+const btn = (where, label, fn, cls) => { const b = document.createElement('button'); b.textContent = label; b.className = cls || '';
+  b.onclick = () => { AUDIO.unlock(); fn(); }; document.getElementById(where).append(b); };
+[...NEW, ...AUDIO.names.filter((n) => !NEW.includes(n))].forEach((n) => btn('sfx', n, () => sfx(n), NEW.includes(n) ? 'new' : ''));
+THEMES.forEach((n) => btn('mus', n, () => music(n), 'new'));
+btn('mus', 'stop (music(null))', () => music(null));
+let seamCtx;
+THEMES.forEach((n) => btn('mus', 'seam ' + n.slice(5), async () => {
+  seamCtx ||= new AudioContext();
+  const buf = await decode(n);
+  const s = seamCtx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(seamCtx.destination);
+  s.start(0, buf.duration - 3); setTimeout(() => s.stop(), 6000);
+}));
+async function decode(n) {
+  const ext = new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
+  const data = await (await fetch(`assets/audio/music/${n}.${ext}`)).arrayBuffer();
+  return (seamCtx ||= new AudioContext()).decodeAudioData(data);
+}
+
+// ?test: load everything through AUDIO, play each name, decode each theme in this browser and measure its loop seam.
+if (location.search.includes('test')) (async () => {
+  const errors = [];
+  window.addEventListener('error', (e) => errors.push(e.message));
+  AUDIO.unlock();
+  for (let i = 0; i < 100 && AUDIO.ready.length < AUDIO.names.length; i++) await new Promise((r) => setTimeout(r, 100));
+  const missing = AUDIO.names.filter((n) => !AUDIO.ready.includes(n));
+  log(`sfx loaded: ${AUDIO.ready.length}/${AUDIO.names.length}` + (missing.length ? `  MISSING: ${missing.join(', ')}` : ''));
+  log(`new names loaded: ${NEW.filter((n) => AUDIO.ready.includes(n)).length}/${NEW.length}`);
+  for (const n of NEW) { sfx(n); await new Promise((r) => setTimeout(r, 20)); }
+  log(`aliases: sfx ${typeof sfx}, music ${typeof music}`);
+  for (const n of THEMES) {
+    try {
+      const b = await decode(n), L = b.getChannelData(0), R = b.getChannelData(1);
+      let typical = 0; const steps = [];
+      for (let i = 1; i < L.length; i += 7) steps.push(Math.max(Math.abs(L[i] - L[i - 1]), Math.abs(R[i] - R[i - 1])));
+      steps.sort((a, c) => a - c); typical = steps[Math.floor(steps.length * 0.999)];
+      const jump = Math.max(Math.abs(L[0] - L[L.length - 1]), Math.abs(R[0] - R[R.length - 1]));
+      log(`${n}: ${b.duration.toFixed(2)} s, ${b.length} samples @ ${b.sampleRate}, seam jump ${jump.toFixed(4)} vs typical step ${typical.toFixed(4)} ${jump <= typical ? 'OK' : 'CHECK'}`);
+    } catch (e) { log(`${n}: DECODE FAILED ${e}`); }
+  }
+  music('boss-golem'); await new Promise((r) => setTimeout(r, 1500)); music('boss-keys'); await new Promise((r) => setTimeout(r, 1500)); music(null);
+  log(`errors: ${errors.length ? errors.join(' | ') : 'none'}`);
+  log('TEST DONE');
+})();
+</script>
+</body>
+</html>

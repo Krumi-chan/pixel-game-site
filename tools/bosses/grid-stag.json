@@ -1,0 +1,16 @@
+{
+ "out": "assets/sprites/bosses/storm-stag",
+ "src": "~/Desktop/er-work/art-raw/bosses",
+ "sheets": [
+  {"file": "stag-body.png", "cell": 128, "base": 116, "rows": [
+   ["idle", 0, [0, 1, 2, 3, 4, 5]], ["move", 1, [0, 1, 2, 3, 4, 5]], ["stagger", 2, [0, 0]],
+   ["death", 3, [0, 1, 2, 3, 4, 5, 6, 7]], ["remains", 3, [7]], ["dormant", 0, [0, 3]], ["awaken", 0, [0, 2, 4]]]},
+  {"file": "stag-attacks.png", "cell": 128, "base": 114, "rows": [
+   ["atk-charge", 0, [0, 1, 2, 3, 4, 5]], ["atk-stomp", 1, [0, 1, 2, 3, 4, 5]], ["atk-bellow", 2, [0, 1, 2, 3, 4, 5]], ["atk-leap", 3, [0, 1, 2, 3, 4, 5]],
+   ["phase", 2, [0, 3]], ["roar", 2, [3]], ["cast", 2, [1, 2]]]},
+  {"file": "stag-enraged.png", "cell": 128, "base": 115, "rows": [
+   ["e-idle", 0, [0, 1, 2, 3, 4, 5]], ["e-move", 1, [0, 1, 2, 3, 4, 5]], ["atk-supercell", 2, [0, 1, 2, 3, 4, 5]], ["atk-ebellow", 2, [0, 1, 2, 3, 4, 5]], ["atk-echarge", 3, [0, 1, 2, 3, 4, 5]]]},
+  {"file": "stag-fx.png", "cell": 128, "base": 108, "rows": [["fx-mark", 0, [0, 1, 1, 2]], ["fx-strike", 0, [3, 4, 5]]]},
+  {"file": "stag-fx.png", "cell": 128, "base": 86, "rows": [["fx-stomp", 1, [0, 1, 2, 3, 4, 5]]]}
+ ]
+}

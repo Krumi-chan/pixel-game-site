@@ -1,0 +1,18 @@
+{
+ "out": "assets/sprites/bosses/sand-pharaoh",
+ "src": "~/Desktop/er-work/art-raw/bosses",
+ "keep": {"atlas": "/private/tmp/claude-501/s/182299941637/scratchpad/old/sand-pharaoh", "sc": 0.35,
+  "seqs": ["cof-a", "cof-b", "cof-c", "cof-burst", "gh-rise", "gh-idle", "gh-move", "gh-hurt", "gh-death", "gh-claw", "gh-lunge", "fx-dust", "fx-binding"]},
+ "sheets": [
+  {"file": "pharaoh-body.png", "cell": 128, "base": 116, "rows": [
+   ["idle", 0, [0, 1, 2, 3, 4, 5]], ["move", 1, [0, 1, 2, 3, 4, 5]], ["stagger", 2, [0, 0]],
+   ["death", 3, [0, 1, 2, 3, 4, 5, 6, 7]], ["remains", 3, [7]], ["dormant", 0, [0, 3]], ["awaken", 0, [0, 2, 4]]]},
+  {"file": "pharaoh-attacks.png", "cell": 128, "base": 116, "rows": [
+   ["atk-command", 0, [0, 1, 2, 3, 4, 5]], ["atk-curse", 1, [0, 1, 2, 3, 4, 5]], ["atk-ecurse", 1, [0, 1, 2, 3, 4, 5]], ["atk-wrap", 2, [0, 1, 2, 3, 4, 5]], ["atk-sun", 3, [0, 1, 2, 3, 4, 5]],
+   ["roar", 0, [2]], ["cast", 1, [1, 2]]]},
+  {"file": "pharaoh-enraged.png", "cell": 128, "base": 116, "rows": [
+   ["e-idle", 0, [0, 1, 2, 3, 4, 5]], ["e-move", 1, [0, 1, 2, 3, 4, 5]], ["atk-awaken", 2, [0, 1, 2, 3, 4, 5]], ["phase", 2, [0, 1]], ["atk-ecommand", 3, [0, 1, 2, 3, 4, 5]]]},
+  {"file": "pharaoh-fx.png", "cell": 128, "base": 64, "rows": [["fx-skull", 0, [0, 1, 2, 3]], ["fx-skullhit", 0, [4, 5]]]},
+  {"file": "pharaoh-fx.png", "cell": 128, "base": 102, "rows": [["fx-pillar", 2, [0, 1, 2, 3, 4, 5]]]}
+ ]
+}

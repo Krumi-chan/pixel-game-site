@@ -1,0 +1,239 @@
+{
+ "out": "assets/sprites/bosses/thornback-boar",
+ "src": "~/Desktop/er-work/art-raw/bosses",
+ "keep": {
+  "atlas": "/private/tmp/claude-501/s/182299941637/scratchpad/old/thornback-boar",
+  "sc": 0.3125,
+  "seqs": [
+   "fx-smear",
+   "fx-dust",
+   "fx-thorn",
+   "fx-leafwave"
+  ]
+ },
+ "sheets": [
+  {
+   "file": "boar-body.png",
+   "cell": 128,
+   "base": 110,
+   "rows": [
+    [
+     "idle",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "move",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "stagger",
+     2,
+     [
+      0,
+      0
+     ]
+    ],
+    [
+     "death",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    ],
+    [
+     "remains",
+     3,
+     [
+      5
+     ]
+    ],
+    [
+     "dormant",
+     0,
+     [
+      0,
+      3
+     ]
+    ],
+    [
+     "awaken",
+     0,
+     [
+      0,
+      2,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "boar-attacks.png",
+   "cell": 128,
+   "base": 108,
+   "rows": [
+    [
+     "atk-charge",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-tusk",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-mines",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-toss",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "phase",
+     0,
+     [
+      0,
+      1
+     ]
+    ],
+    [
+     "roar",
+     1,
+     [
+      3
+     ]
+    ],
+    [
+     "cast",
+     2,
+     [
+      0,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "boar-enraged.png",
+   "cell": 128,
+   "base": 111,
+   "rows": [
+    [
+     "e-idle",
+     0,
+     [
+      0,
+      1,
+      2
+     ]
+    ],
+    [
+     "e-move",
+     0,
+     [
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-rager",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-rage",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "boar-enraged.png",
+   "cell": 128,
+   "base": 107,
+   "rows": [
+    [
+     "atk-echarge",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  }
+ ]
+}
