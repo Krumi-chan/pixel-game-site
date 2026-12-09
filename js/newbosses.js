@@ -49,7 +49,7 @@ function walkAnvil(b, a, dt) {
 }
 function forgeHammer(b, a, dt) {
   const n = b.nb; b.face = -1;
-  if ((a.hm = (a.hm ?? .25) - dt) <= 0) { a.hm = .52; bfx(b, "fx-sparks", n.ax, n.ay - 44, { ms: 50, s: .5 }); snd("boss-slam", { rate: 2.4, vol: .25 }); sparks(n.ax, n.ay - 40, 8, ["#ffd27a", "#ff9a3a", "#ffffff"], 260) }
+  if ((a.hm = (a.hm ?? .25) - dt) <= 0) { a.hm = .52; bfx(b, "fx-sparks", n.ax, n.ay - 44, { ms: 50 }); snd("boss-slam", { rate: 2.4, vol: .25 }); sparks(n.ax, n.ay - 40, 8, ["#ffd27a", "#ff9a3a", "#ffffff"], 260) }
 }
 function drawAnvil(e) {
   const b = e.minion, forging = b && b.act && b.act.k === "forge" && b.act.si === 1, i = e.dead ? 5 : e.flash > 0 ? 2 : e.hp <= 1 ? 4 : e.hp <= 2 ? 3 : forging ? 1 : 0;
@@ -58,9 +58,9 @@ function drawAnvil(e) {
   if (forging && !e.inv) { cx.strokeStyle = `rgba(255,226,122,${.5 + .4 * Math.sin(T * 12)})`; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(e.x, e.y, 42, 24, 0, 0, 6.283); cx.stroke() } // hit me now
 }
 const waveTg = (b, a, lines, more) => { const p = groundFront(b, a), q = aimAt(a, () => angTo(p.x, p.y)); return lines.map(o => ({ shape: "line", x: p.x, y: p.y, ang: q + o, len: 600, w: 40, more })) };
-const forgeWave = (b, a, lines) => { const p = groundFront(b, a), q = aimAt(a, () => angTo(p.x, p.y)); snd("fire-breath", { rate: 1.2 }); for (const o of lines) bline(b, p.x, p.y, q + o, "fx-firewave", { sp: 380, len: 90, life: 1.6, dmg: b.atk * .9, cols: ["#ffb86a", "#ff5a2a"], bfx: { id: b.id, seq: "fx-firewave", s: .45, ms: 80 } }) };
+const forgeWave = (b, a, lines) => { const p = groundFront(b, a), q = aimAt(a, () => angTo(p.x, p.y)); snd("fire-breath", { rate: 1.2 }); for (const o of lines) bline(b, p.x, p.y, q + o, "fx-firewave", { sp: 380, len: 90, life: 1.6, dmg: b.atk * .9, cols: ["#ffb86a", "#ff5a2a"], bfx: { id: b.id, seq: "fx-firewave", s: bScale(b, "fx-firewave"), ms: 80 } }) };
 NB.cfg.forge = {
-  scale: 2, fxs: .75, r: 50, h: 150, /* true-pixel art (tools/bosses/grid-forge.json); old fx kept */ wcol: "rgba(255,160,80,.9)", hw: 34, hh: 14, spd: 74, phases: [.66, .33], pace: 1.15, idle: [1.1, .95, .8], poise: .14,
+  scale: 2, r: 50, h: 150, /* true-pixel art (tools/bosses/grid-forge.json, fx: grid-forge-fx.json) */ wcol: "rgba(255,160,80,.9)", hw: 34, hh: 14, spd: 74, phases: [.66, .33], pace: 1.15, idle: [1.1, .95, .8], poise: .14,
   ms: { dormant: 700, idle: 210, move: 150 }, enrageSeq: "atk-fuse", noEMove: 1, // its enraged move row is a strike, not a walk
   always: (b, dt) => forgeTick(b, dt),
   moveSeq: b => { const w = b.nb && b.nb.wpn; return w === "spear" || w === "sword" || w === "bare" ? "move-" + w : null }, // walk with the weapon in hand (forge-attacks-3.png)
@@ -76,12 +76,12 @@ NB.cfg.forge = {
       forged: b => { const n = b.nb; if (n.broke) return; n.wpn = FW[(FW.indexOf(n.wpn) + 1) % 3]; popText(b.x, b.y - b.h - 30, FWN[n.wpn], "#ffb86a", true); snd("charged-slash", { rate: .8 }); burst(b.x, b.y - b.h * .5, 18, ["#ffd27a", "#ff9a3a", "#ffffff"], 260, .5, 5) } },
     // Hammer: slam (shock ring) and toss (flies out and comes back).
     slam: { seq: "atk-slam", t: [.45, .35, .15, .2, .9], rng: [0, 190], cd: 2.5, w: 3, can: fwOk("hammer"), next: fNext, tell: (b, a) => { const p = groundFront(b, a); tele(b, a, p.x, p.y, 72) },
-      strike: (b, a) => { const p = groundFront(b, a); shake(.45); snd("boss-slam"); areaHit(b, p.x, p.y, 72, 1.2); bfx(b, "fx-sparks", p.x, p.y - 20, { ms: 50, s: .5 }); bwave(b, p.x, p.y, "fx-ring", { sp: 300 }); if (b.phase > 2) bq(b, .25, () => bwave(b, p.x, p.y, "fx-ring", { sp: 240 })) } },
+      strike: (b, a) => { const p = groundFront(b, a); shake(.45); snd("boss-slam"); areaHit(b, p.x, p.y, 72, 1.2); bfx(b, "fx-sparks", p.x, p.y - 20, { ms: 50 }); bwave(b, p.x, p.y, "fx-ring", { sp: 300 }); if (b.phase > 2) bq(b, .25, () => bwave(b, p.x, p.y, "fx-ring", { sp: 240 })) } },
     toss: { seq: "atk-toss", t: [.4, .35, .15, .15, .9], rng: [140, 650], cd: 3.5, w: 2, can: fwOk("hammer"), next: fNext,
       tg: (b, a) => { const s = bFront(b, a.seq, 2, .7), sp = clamp(dist(s.x, s.y, BT.x, BT.y - 24) / .5, 360, 1000); return { shape: "line", x: s.x, y: s.y + 24, ang: aimAt(a, () => leadAng(s.x, s.y, sp, .5)), len: sp * .5 + 40, w: 44 } },
       strike: (b, a) => {
       const s = bFront(b, a.seq, 2, .7), sp = clamp(dist(s.x, s.y, BT.x, BT.y - 24) / .5, 360, 1000); snd("swing-heavy", { rate: .7 });
-      const p = bshot(b, "fx-hammer", s.x, s.y, aimAt(a, () => leadAng(s.x, s.y, sp)), sp, { force: 1, r: 18, dmg: b.atk * 1.1, life: 1.4, bfx: { rot: "spin", s: .5 } });
+      const p = bshot(b, "fx-hammer", s.x, s.y, aimAt(a, () => leadAng(s.x, s.y, sp)), sp, { force: 1, r: 18, dmg: b.atk * 1.1, life: 1.4, bfx: { rot: "spin" } });
       if (p) bq(b, .5, () => { p.tgt = { x: b.x, y: b.y + 24 }; p.home = 9; p.homeT = 9 }) } }, // boomerang: it turns back to the Forgemaster
     // Spear: three thrusts that step forward, and a vault that stabs down where you are going.
     lunge: { seq: "atk-lunge", rng: [0, 260], cd: 3, w: 3, can: fwOk("spear"), next: fNext, hit: { r: 56, dmg: .9 },
@@ -90,7 +90,7 @@ NB.cfg.forge = {
     vault: { seq: "atk-vault", rng: [160, 600], cd: 5, w: 2, can: fwOk("spear"), next: fNext,
       stages: () => [{ f: 0, d: .35, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "vaultAim" }, { f: 2, d: .1, ev: "strike" }, { f: 3, d: .15 }, { f: [4, 5], d: 1.0, rec: 1 }],
       vaultAim: (b, a) => { const q = ahead(.5, rand(.4, 1), 20), ok = walkable(q.x, q.y); a.tx = ok ? q.x : BT.x; a.ty = ok ? q.y : BT.y },
-      strike: (b, a) => { snd("jump", { rate: .6 }); bjump(b, a.tx, a.ty, .6, 160, () => { shake(.5); snd("boss-slam"); areaHit(b, b.x, b.y, 80, 1.3); bwave(b, b.x, b.y, "fx-ring", { sp: 260, life: .8 }); bfx(b, "fx-sparks", b.x, b.y - 20, { ms: 50, s: .5 }) }) } },
+      strike: (b, a) => { snd("jump", { rate: .6 }); bjump(b, a.tx, a.ty, .6, 160, () => { shake(.5); snd("boss-slam"); areaHit(b, b.x, b.y, 80, 1.3); bwave(b, b.x, b.y, "fx-ring", { sp: 260, life: .8 }); bfx(b, "fx-sparks", b.x, b.y - 20, { ms: 50 }) }) } },
     // Greatsword: a wide 200 degree cleave, and a rising slash that sends a fire wave.
     cleave: { seq: "atk-cleave", t: [.45, .35, .12, .15, 1.0], rng: [0, 200], cd: 2.5, w: 3, can: fwOk("sword"), next: fNext, tell: (b, a) => { a.arc = 175 },
       strike: b => { snd("swing-heavy", { rate: .7 }); shake(.35); arcHit(b, 175, Math.PI * .56, 1.3) } },
@@ -234,7 +234,7 @@ function pharOverlay(b) {
   cx.strokeStyle = "rgba(255,236,170,.9)"; cx.lineWidth = 20; cx.stroke(); cx.strokeStyle = "#ffffff"; cx.lineWidth = 6; cx.stroke(); cx.restore();
   if (Math.random() < .5) part({ x: ex + rand(-10, 10), y: ey + rand(-10, 10), vy: -rand(40, 90), life: .4, size: 5, col: pick(["#ffd27a", "#ffffff"]), add: 1 });
 }
-EDEF.pghost = { n: "Coffin Ghost", hp: 200, atk: 18, sp: 120, r: 20, h: 90, gold: 30, ai: "pghost", float: 1, col: "#9aa8c8", col2: "#b070ff", parry: true, think: ghostThink, draw: drawGhost };
+EDEF.pghost = { n: "Coffin Ghost", hp: 200, atk: 18, sp: 120, r: 20, h: 90, gold: 30, ai: "pghost", float: 1, col: "#9aa8c8", col2: "#5ee0d0", parry: true, think: ghostThink, draw: drawGhost };
 function ghostThink(e, dt) {
   const b = e.minion; e.gt += dt; const t = b ? tgtOf(b) : P; // chases whom its Pharaoh is after; its hits only test this game's hero
   if (e.gs === "rise") { e.inv = true; if (e.gt > .9) { e.gs = "chase"; e.gt = 0; e.inv = false } return }
@@ -270,7 +270,7 @@ NB.cfg.pharaoh = {
     if (n.curse > 0) { P.mud = Math.min(P.mud, [1, .85, .7, .45][n.curse]); if (Math.random() < .3) part({ x: P.x + rand(-12, 12), y: P.y - rand(10, 50), vy: -40, life: .5, size: 4, col: "#b070ff", add: 1 }); if ((n.curseT -= dt) <= 0) n.curse = 0 } },
   overlay: pharOverlay,
   onEnrage: b => { const n = pharSt(b); toastMsg("The coffins burst open: ghosts rise!");
-    for (const c of n.cof.slice(1)) { c.gone = true; bfx(b, "cof-burst", c.x, c.y - c.z, { ms: 90, s: .56 }); snd("spore-burst", { rate: .5 });
+    for (const c of n.cof.slice(1)) { c.gone = true; bfx(b, "cof-burst", c.x, c.y - c.z, { ms: 90, s: 1 }); snd("spore-burst", { rate: .5 });
       const q = walkable(c.x, c.y) ? c : spotNear(b.x, b.y, 80, 200); const e = q && bspawn(b, "pghost", q.x, q.y, 2); if (e) Object.assign(e, { mhp: Math.round(b.mhp * .14), hp: Math.round(b.mhp * .14), atk: b.atk * .75, gs: "rise", gt: 0, inv: true }) } },
   atk: {
     // Command: every coffin that is free slams at his target, one after another.

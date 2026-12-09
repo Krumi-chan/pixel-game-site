@@ -1,0 +1,123 @@
+{
+ "out": "assets/sprites/bosses/scarab-king",
+ "src": "~/er-local/art-raw/bosses",
+ "keep": {
+  "atlas": "assets/sprites/bosses/scarab-king",
+  "seqs": "*"
+ },
+ "sheets": [
+  {
+   "file": "scarab-fx.png",
+   "cell": 128,
+   "base": 116,
+   "rows": [
+    [
+     "fx-egg",
+     0,
+     [
+      0,
+      1
+     ],
+     {
+      "sc": 0.35
+     }
+    ],
+    [
+     "egg-tell",
+     0,
+     [
+      2
+     ],
+     {
+      "sc": 0.35
+     }
+    ],
+    [
+     "fx-eggboom",
+     0,
+     [
+      3,
+      4,
+      5
+     ],
+     {
+      "sc": 0.65
+     }
+    ]
+   ]
+  },
+  {
+   "file": "scarab-fx.png",
+   "cell": 128,
+   "base": 83,
+   "rows": [
+    [
+     "fx-gold",
+     1,
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     {
+      "sc": 0.35
+     }
+    ]
+   ]
+  },
+  {
+   "file": "scarab-fx.png",
+   "cell": 128,
+   "base": 80,
+   "rows": [
+    [
+     "fx-dung",
+     2,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "scarab-fx.png",
+   "cell": 128,
+   "base": 107,
+   "rows": [
+    [
+     "fx-dunghit",
+     2,
+     [
+      4,
+      5
+     ],
+     {
+      "sc": 0.7
+     }
+    ]
+   ]
+  },
+  {
+   "file": "scarab-fx.png",
+   "cell": 128,
+   "base": 101,
+   "rows": [
+    [
+     "fx-sandwave",
+     3,
+     [
+      2,
+      3
+     ],
+     {
+      "sc": 0.5
+     }
+    ]
+   ]
+  }
+ ]
+}

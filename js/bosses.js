@@ -27,7 +27,7 @@ const bRes = (id, seq) => { const A = BATL[id]; return !A || A.j.seq[seq] ? seq 
 function bFrame(id, seq, i) { const A = BATL[id], s = A && A.j.seq[bRes(id, seq)]; return s ? s[clamp(i | 0, 0, s.length - 1)] : null }
 const bCount = (id, seq) => { const A = BATL[id], s = A && A.j.seq[bRes(id, seq)]; return s ? s.length : 1 };
 // Draw scale of a sequence: the boss scale times how much bigger or smaller that sheet was painted (sc per sequence, else atkScale for attack rows).
-const seqK = (id, seq) => { const A = BATL[id]; if (!A) return 1; const r = bRes(id, seq); return (A.j.sc && A.j.sc[r]) || (r.startsWith("atk-") ? A.j.atkScale : 1) };
+const seqK = (id, seq) => { const A = BATL[id]; if (!A || typeof seq !== "string") return 1; const r = bRes(id, seq); return (A.j.sc && A.j.sc[r]) || (r.startsWith("atk-") ? A.j.atkScale : 1) };
 const bScale = (b, seq) => b.cfg.scale * seqK(b.id, seq);
 const BTC = document.createElement("canvas"), BTX = BTC.getContext("2d"); BTC.width = BTC.height = 512;
 // Draws one frame with its anchor at (x, y). The art faces right; face < 0 mirrors it. o: alpha, tint + tintA, sq, rot, filter.
@@ -49,7 +49,7 @@ function drawBFrame(id, seq, i, x, y, s, face, o = {}) {
 /* ---------- Visual effects (no gameplay) ---------- */
 const BFX = []; // { id, seq, x, y, t, ms, life, loop, face, s, ground, rot, vx, vy, follow, owner, draw }
 function bfx(b, seq, x, y, o = {}) {
-  const e = Object.assign({ id: b.id, seq, x, y, t: 0, ms: 70, face: b.face, s: b.cfg.fxs || b.cfg.scale, owner: b, vx: 0, vy: 0 }, o);
+  const e = Object.assign({ id: b.id, seq, x, y, t: 0, ms: 70, face: b.face, s: b.cfg.fxs || bScale(b, o.seq || seq), owner: b, vx: 0, vy: 0 }, o);
   if (e.life === undefined) e.life = bCount(b.id, seq) * e.ms / 1000; BFX.push(e); return e;
 }
 function updBFX(dt) { for (let i = BFX.length - 1; i >= 0; i--) { const e = BFX[i]; e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; if (e.follow) e.follow(e); if (e.t >= e.life) BFX.splice(i, 1) } }
@@ -67,7 +67,7 @@ function drawProjBfx(p) {
   const f = p.bfx, n = bCount(f.id, f.seq), i = Math.floor(T * 1000 / (f.ms || 80)) % n;
   if (!p.mine && !p.lob && p.from && p.from.boss) { cx.strokeStyle = p.reflect ? "rgba(255,255,255,.6)" : "rgba(190,90,255,.9)"; cx.lineWidth = p.reflect ? 2 : 3; cx.beginPath(); cx.arc(0, 0, p.r + 5, 0, 6.283); cx.stroke() }
   const rot = f.rot === "dir" ? Math.atan2(p.vy, p.vx) : f.rot === "spin" ? T * 12 : 0;
-  if (drawBFrame(f.id, f.seq, i, 0, 0, f.s, f.rot === "dir" || p.vx >= 0 ? 1 : -1, { tint: p.mine ? "#ffe27a" : null, tintA: .45, rot })) return true;
+  if (drawBFrame(f.id, f.seq, i, 0, 0, f.perR ? f.perR * p.r : f.s, f.rot === "dir" || p.vx >= 0 ? 1 : -1, { tint: p.mine ? "#ffe27a" : null, tintA: .45, rot })) return true;
   cx.fillStyle = p.mine ? "#ffe27a" : p.col || "#ffffff"; cx.beginPath(); cx.arc(0, 0, p.r, 0, 6.283); cx.fill(); // art not drawn yet
   cx.fillStyle = "rgba(255,255,255,.35)"; cx.beginPath(); cx.arc(-p.r * .3, -p.r * .3, p.r * .35, 0, 6.283); cx.fill(); return true;
 }
@@ -117,7 +117,7 @@ const bLoad = b => PROJ.reduce((n, p) => n + (p.from === b && !p.mine), 0) + HAZ
 function bshot(b, seq, x, y, ang, sp, o = {}) {
   if (!o.force && bLoad(b) >= BCAP) return null;
   const p = Object.assign({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, ang, sp, t: 0, tgt: BT, move: bmove, kind: "bfx", r: 10, life: 3, dmg: b.atk, reflect: true, from: b, hits: new Set(), col: b.col2, bfx: { id: b.id, seq, ms: 80, rot: "dir", s: b.cfg.fxs || b.cfg.scale } }, o);
-  if (o.bfx) p.bfx = Object.assign({ id: b.id, seq, ms: 80, s: b.cfg.fxs || b.cfg.scale }, o.bfx);
+  if (o.bfx) p.bfx = Object.assign({ id: b.id, seq, ms: 80, s: b.cfg.fxs || bScale(b, (o.bfx && o.bfx.seq) || seq) }, o.bfx);
   if (p.arm) { p.life += p.arm; if (!o.noTg) telegraph(b, { shape: "line", x, y: y + 24, ang, len: Math.min(420, sp * .9), w: p.r * 2 + 10, t: p.arm, snd: 0, glint: 0, col: p.reflect === false ? "190,90,255" : TG_COL }) } // where it will fly
   glow(x, y, p.arm ? 34 : 22, b.cfg.wcol, Math.max(.15, p.arm || 0)); // every boss shot flashes where it starts
   PROJ.push(p); return p;
@@ -139,7 +139,7 @@ function bmove(p, dt) {
   }
 }
 // Lobbed thing (eggs, quills, clods): flies in an arc, lands on (tx, ty), cannot be parried or hit mid-air.
-function lobTo(b, sx, sy, tx, ty, ld, arc, seq, land, col, r = 34) { if (r) telegraph(b, { x: tx, y: ty, r, t: ld, snd: 0, glint: 0 }); PROJ.push({ lob: 1, sx, sy, tx, ty, lt: 0, ld, arc, x: sx, y: sy, vx: tx - sx, vy: 0, r: 9, kind: "bfx", life: 9, from: b, col: col || b.col2, hits: new Set(), bfx: { id: b.id, seq, ms: 80, rot: "spin", s: .45 }, land }) }
+function lobTo(b, sx, sy, tx, ty, ld, arc, seq, land, col, r = 34) { if (r) telegraph(b, { x: tx, y: ty, r, t: ld, snd: 0, glint: 0 }); PROJ.push({ lob: 1, sx, sy, tx, ty, lt: 0, ld, arc, x: sx, y: sy, vx: tx - sx, vy: 0, r: 9, kind: "bfx", life: 9, from: b, col: col || b.col2, hits: new Set(), bfx: { id: b.id, seq, ms: 80, rot: "spin", s: bScale(b, seq) }, land }) }
 // Where the hero will be in t s (k: how much of that lead to trust), with j px of jitter.
 const ahead = (t, k = 1, j = 0) => ({ x: BT.x + BT.vx * t * k + rand(-j, j), y: BT.y + BT.vy * t * k + rand(-j, j) });
 // Aim from (x, y) at where the hero will be when a shot of speed sp gets there; trusts 40-100 % of the lead, so it is never exact.
@@ -148,7 +148,7 @@ function leadAng(x, y, sp, k) { const q = ahead(dist(x, y, BT.x, BT.y - 24) / sp
 function bwave(b, x, y, seq, o = {}) { const h = Object.assign({ kind: "wave", x, y, r: 12, sp: 300, w: 22, life: 1.3, t: 0, dmg: b.atk * .8, col: b.cfg.wcol, from: b, bfx: { id: b.id, seq }, hit: b.hitAt !== undefined && b.clock - b.hitAt < .05 }, o); HAZ.push(h); return h }
 function bmark(b, x, y, r, life, done, col) { const h = { kind: "mark", shape: "circle", x, y, r, life, t: 0, col: /190,\s*90,\s*255/.test(col) ? "190,90,255" : TG_COL, from: b, done, glint: 1, bfx: { draw: drawTelegraph } }; HAZ.push(h); if (T - (telegraph.last || -9) > .12) { telegraph.last = T; snd("telegraph", { vol: .55 }) } return h } // a telegraph (js/worldboss.js) with an effect when it ends
 function bpool(b, x, y, seq, r, life, dmg, o = {}) { const h = Object.assign({ kind: "pool", x, y, r, life, t: 0, tick: o.delay || 0, dmg, fill: "rgba(0,0,0,0)", cols: o.cols || ["#ffffff"], from: b, bfx: Object.assign({ id: b.id, seq }, o.fx) }, o); HAZ.push(h); return h }
-function bline(b, x, y, ang, seq, o = {}) { const h = Object.assign({ kind: "line", x, y, ang, d: 0, sp: 300, len: 110, life: 2.2, t: 0, dmg: b.atk * .8, cols: ["#f1d3a0", "#d9b07a"], fill: "rgba(0,0,0,0)", from: b, bfx: { id: b.id, seq, s: b.cfg.fxs || b.cfg.scale } }, o); HAZ.push(h); return h }
+function bline(b, x, y, ang, seq, o = {}) { const h = Object.assign({ kind: "line", x, y, ang, d: 0, sp: 300, len: 110, life: 2.2, t: 0, dmg: b.atk * .8, cols: ["#f1d3a0", "#d9b07a"], fill: "rgba(0,0,0,0)", from: b, bfx: { id: b.id, seq, s: b.cfg.fxs || bScale(b, seq) } }, o); HAZ.push(h); return h }
 // A minion that belongs to boss b (cleared with it). Returns the foe, or null when b already has max of that type.
 function bspawn(b, type, x, y, max, seq) {
   if (FOES.filter(e => e.minion === b && e.type === type && !e.dead).length >= max || !walkable(x, y)) return null;
@@ -289,7 +289,7 @@ const BCFG = {
   // stuck. At most two attack at once. A boar below a third of its HP is enraged: every charge it makes is a stampede that
   // the other boars join, and it does nothing but charge.
   boar: {
-    scale: 2, fxs: .625, r: 54, h: 100, enrageSeq: "atk-rager", wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.4, 1.2, 1.0],
+    scale: 2, r: 54, h: 100, enrageSeq: "atk-rager", wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.4, 1.2, 1.0],
     ms: { dormant: 650, idle: 200, move: 110 },
     always: (b, dt) => updMines(b, dt),
     busy: b => !b.enraged && b.mates.filter(m => m.act && m.state === "fight").length >= 2,
@@ -312,7 +312,7 @@ const BCFG = {
   },
   // Signature: SHROOMLING STREAM. A small mushroom pops out every 3 / 2 / 1.5 s (at most 6) to nip and pester you.
   mushroom: {
-    scale: 2, fxs: .625, r: 50, h: 135, enrageSeq: "atk-enrage", wcol: "rgba(255,200,215,.9)", hw: 32, hh: 12, spd: 68, phases: [.66, .33], pace: 1.1, idle: [1.4, 1.2, 1.0],
+    scale: 2, r: 50, h: 135, enrageSeq: "atk-enrage", wcol: "rgba(255,200,215,.9)", hw: 32, hh: 12, spd: 68, phases: [.66, .33], pace: 1.1, idle: [1.4, 1.2, 1.0],
     ms: { dormant: 750, idle: 220, move: 160 },
     always: (b, dt) => shroomStream(b, dt),
     atk: {
@@ -332,7 +332,7 @@ const BCFG = {
   },
   // Signature: ROYAL DUO, part 1. The Queen is the target; she marks you for the King's runs. Two phases.
   scarab: {
-    scale: 2, fxs: .6875, r: 50, h: 120, enrageSeq: "atk-enrage", wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, phases: [.5], pace: 1.05, idle: [1.3, 1.1],
+    scale: 2, r: 50, h: 120, enrageSeq: "atk-enrage", wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, phases: [.5], pace: 1.05, idle: [1.3, 1.1],
     ms: { dormant: 700, idle: 190, move: 120 },
     always: (b, dt) => updEggs(b, dt),
     atk: {
@@ -343,7 +343,7 @@ const BCFG = {
       // Gold boomerangs: fly out to the sides and swing back in.
       boomerang: { seq: "atk-boomerang", eseq: "atk-eboomerang", t: [.35, .35, .12, .12, .8], rng: [100, 750], cd: 3, w: 3, multi: 1,
         tg: (b, a) => { const p = bFront(b, a.seq, 2), q = aimAt(a, () => towardP(b, p.x, p.y)); return [{ shape: "cone", x: p.x, y: p.y + 30, ang: q, half: 1.25, r: 300 }] }, // they swing out wide and back in across the middle
-        strike: (b, a) => { const p = bFront(b, a.seq, 2), q = aimAt(a, () => towardP(b, p.x, p.y)); snd("swing", { rate: 1.3 }); for (let i = 0; i < nPh(b, [2, 3]); i++) { const s = i % 2 ? 1 : -1; bq(b, i * .12, () => bshot(b, "fx-gold", p.x, p.y, q - s * rand(.9, 1.2), 300, { curve: s * rand(1.4, 1.8), curveT: 2.2, life: 3.2, r: 11, bfx: { rot: "spin", s: .45 } })) } } },
+        strike: (b, a) => { const p = bFront(b, a.seq, 2), q = aimAt(a, () => towardP(b, p.x, p.y)); snd("swing", { rate: 1.3 }); for (let i = 0; i < nPh(b, [2, 3]); i++) { const s = i % 2 ? 1 : -1; bq(b, i * .12, () => bshot(b, "fx-gold", p.x, p.y, q - s * rand(.9, 1.2), 300, { curve: s * rand(1.4, 1.8), curveT: 2.2, life: 3.2, r: 11, bfx: { rot: "spin" } })) } } },
       // Flit: a short hop away when you crowd her (then a recovery you can punish).
       flit: { seq: "atk-flit", rng: [0, 140], cd: 3, w: 4, stages: () => leapSt(.45), hold: b => { b.leapT = spotNear(b.x * 2 - BT.x, b.y * 2 - BT.y, 0, 60) || spotNear(b.x, b.y, 150, 230) || { x: b.x, y: b.y } }, strike: b => { snd("jump", { rate: .9 }); bjump(b, b.leapT.x, b.leapT.y, .45, 90, () => burst(b.x, b.y, 10, ["#f1d3a0", "#d9b07a"], 160, .4, 5), true) } }
     }
@@ -351,7 +351,7 @@ const BCFG = {
   // Signature: ROYAL DUO, part 2. While the Queen lives the King never stops: he zooms across the arena and nothing hurts him.
   // When she dies he lands, grieves (phase 2) and fights like any boss, with an idle you can punish.
   scarabking: {
-    scale: 2, fxs: .82, r: 52, h: 130, enrageSeq: "atk-grief", wcol: "rgba(255,215,120,.9)", hw: 40, hh: 14, spd: 95, phases: [], pace: 1.05, idle: [0, 1.1], poise: .12, phaseTxt: { 2: "GRIEF!" },
+    scale: 2, r: 52, h: 130, enrageSeq: "atk-grief", wcol: "rgba(255,215,120,.9)", hw: 40, hh: 14, spd: 95, phases: [], pace: 1.05, idle: [0, 1.1], poise: .12, phaseTxt: { 2: "GRIEF!" },
     ms: { dormant: 700, idle: 190, move: 120 },
     immune: (b, o) => { if (b.grief) return false; if (!o.peek && b.clangT <= 0) { b.clangT = .3; popText(b.x, b.y - b.h - 10, "IMMUNE", "#c8c8ff"); sparks(b.x, b.y - b.h * .5, 8, ["#ffffff", "#ffd27a"], 260); snd("parry", { rate: 2.2, vol: .35 }) } return true },
     always: (b, dt) => { updEggs(b, dt); const r = b.royal; if (r) { r.t += dt; if (r.t < r.lock) { r.x = BT.x; r.y = BT.y } r.h.x = r.x; r.h.y = r.y; if (r.t > 5) { r.h.t = r.h.life; b.royal = null } } },
@@ -360,7 +360,7 @@ const BCFG = {
       zoom: { seq: "atk-zoom", until: 1, spam: 1, rng: [0, 3000], cd: 0, w: 1, stages: () => [{ f: [0, 1], d: .4, tell: 1, face: 1, ev: "aim" }, { f: [2, 3], cyc: .06, d: 1.1, ev: "strike", tick: (b, a, dt) => { const r = runStep(b, a, dt, 720, .9, ["#f1d3a0", "#d9b07a"]); if (r) endAct(b, r === "parry") } }, { f: 1, d: .1 }],
         aim: (b, a) => { const r = b.royal; aimLane(b, a, 760, r && r.t >= r.lock ? r : null); if (r && r.t >= r.lock) { r.h.t = r.h.life; b.royal = null } snd("boss-tell", { rate: 1.5, vol: .5 }) } },
       // Dung ball: rolls after you, growing as it goes. Roll past it.
-      dung: { seq: "atk-dung", eseq: "atk-edung", ph: 2, rng: [0, 800], cd: 6, w: 2, stages: () => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "hold" }, { f: [2, 3], d: .3, ev: "strike" }, { f: [4, 5], d: .8, rec: 1, ev: "recover" }], tg: b => ({ shape: "line", x: b.x + b.face * 50, y: b.y, ang: towardP(b, b.x, b.y - 20), len: 360, w: 60 }), strike: b => { snd("sand-rumble", { rate: 1.3 }); bshot(b, "fx-dung", b.x + b.face * 50, b.y - 20, towardP(b, b.x, b.y - 20), 140, { force: 1, r: 14, grow: 42, reflect: false, life: 6, home: 1.3, homeT: 6, acc: 15, vmax: 230, dmg: b.atk * 1.3, ghost: 1, col: "#6a4a2a", bfx: { rot: "spin", s: .5 } }) } },
+      dung: { seq: "atk-dung", eseq: "atk-edung", ph: 2, rng: [0, 800], cd: 6, w: 2, stages: () => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "hold" }, { f: [2, 3], d: .3, ev: "strike" }, { f: [4, 5], d: .8, rec: 1, ev: "recover" }], tg: b => ({ shape: "line", x: b.x + b.face * 50, y: b.y, ang: towardP(b, b.x, b.y - 20), len: 360, w: 60 }), strike: b => { snd("sand-rumble", { rate: 1.3 }); bshot(b, "fx-dung", b.x + b.face * 50, b.y - 20, towardP(b, b.x, b.y - 20), 140, { force: 1, r: 14, grow: 42, reflect: false, life: 6, home: 1.3, homeT: 6, acc: 15, vmax: 230, dmg: b.atk * 1.3, ghost: 1, col: "#6a4a2a", bfx: { perR: .033 }, onGone: q => bfx(b, "fx-dunghit", q.x, q.y + 10, { ms: 80 }) }) } },
       // Horn quake: slams his horn and three sand spikes run at you.
       horn: { seq: "atk-horn", eseq: "atk-ehorn", ph: 2, t: [.4, .35, .15, .15, .9], rng: [0, 650], cd: 3, w: 3, multi: 1, tg: (b, a) => { const q = aimAt(a, () => angTo(b.x, b.y)); return [-.4, 0, .4].map(o => ({ shape: "line", x: b.x, y: b.y, ang: q + o, len: 560, w: 40, more: .1 })) },
         strike: (b, a) => { shake(.5); snd("boss-slam"); const q = aimAt(a, () => angTo(b.x, b.y)); for (const o of [-.4, 0, .4]) bline(b, b.x, b.y, q + o, "fx-sandwave", { sp: 330, life: 1.8 }) } },
@@ -374,7 +374,7 @@ const BCFG = {
   // HP, so two hits kill. After each attack it stays up for about 1.1 s, time for two swings. Enraged: a sandstorm slows
   // the hero and quicksand comes far faster. Dodge windows here are real seconds, whatever the pace (d * a.spd).
   sandworm: {
-    scale: 2, fxs: .75, enrageSeq: "atk-enrage", r: 50, h: 160, wcol: "rgba(240,210,150,.9)", hw: 34, hh: 14, spd: 72, phases: [.66, .33], noHop: 1, pace: 1.2, idle: [1.1, 1.0, .9],
+    scale: 2, enrageSeq: "atk-enrage", r: 50, h: 160, wcol: "rgba(240,210,150,.9)", hw: 34, hh: 14, spd: 72, phases: [.66, .33], noHop: 1, pace: 1.2, idle: [1.1, 1.0, .9],
     ms: { dormant: 800, idle: 200, move: 150 },
     always: (b, dt) => updSand(b, dt),
     storm: 1, onEnrage: () => toastMsg("A sandstorm rises!"),
@@ -518,7 +518,7 @@ function propsBlock(b) {
 function boarRun(b, a, dt) {
   const r = runStep(b, a, dt, 560, 1.2, ["#b8d79a", "#d8c8a0"]); if (r === "parry") return endAct(b, true);
   if (b.phase > 2 && (a.trail = (a.trail || 0) - dt) <= 0) { a.trail = .09; bpool(b, b.x, b.y, null, 22, 3, b.atk * .3, { fill: "rgba(90,140,50,.45)", cols: ["#8ac86a", "#5a8a3a"], bfx: null }) } // thorn trail
-  for (let i = b.mines.length - 1; i >= 0; i--) { const m = b.mines[i]; if (dist(b.x, b.y, m.x, m.y) < 60) { b.mines.splice(i, 1); bshot(b, "fx-thorn", m.x, m.y - 10, towardP(b, m.x, m.y - 10), 330, { r: 9, bfx: { rot: "spin", s: .4 } }) } } // launched quills
+  for (let i = b.mines.length - 1; i >= 0; i--) { const m = b.mines[i]; if (dist(b.x, b.y, m.x, m.y) < 60) { b.mines.splice(i, 1); bshot(b, "fx-thorn", m.x, m.y - 10, towardP(b, m.x, m.y - 10), 330, { r: 9, bfx: { rot: "spin" } }) } } // launched quills
   if (r === "wall") { shake(.3); burst(b.x + b.face * b.r, b.y - 20, 10, ["#ffffff", b.col2], 200, .4, 5); jumpStage(b, a, 4) } // a wall only skids it into its recovery
 }
 // Stampede: every other boar that is free starts a charge too.
@@ -532,14 +532,14 @@ function updMines(b, dt) {
 }
 function clodHop(b, x, y, n) {
   const q = ahead(.7, rand(.5, 1), 20), d = Math.min(260, dist(x, y, q.x, q.y)), g = Math.atan2(q.y - y, q.x - x); let tx = x + Math.cos(g) * d, ty = y + 40 + Math.sin(g) * d; if (!walkable(tx, ty)) { tx = BT.x; ty = BT.y }
-  lobTo(b, x, y, tx, ty, .7, 110, "fx-clod", l => { areaHit(b, l.tx, l.ty, 46, 1); shake(.25); snd("boss-slam", { rate: 1.5, vol: .5 }); burst(l.tx, l.ty - 8, 12, ["#7a5a3a", "#a8784a", "#b8d79a"], 200, .45, 5); if (n > 1) clodHop(b, l.tx, l.ty - 40, n - 1) }, "#7a5a3a", 46);
+  lobTo(b, x, y, tx, ty, .7, 110, "fx-clod", l => { areaHit(b, l.tx, l.ty, 46, 1); bfx(b, "fx-clodhit", l.tx, l.ty, { ms: 70 }); shake(.25); snd("boss-slam", { rate: 1.5, vol: .5 }); burst(l.tx, l.ty - 8, 12, ["#7a5a3a", "#a8784a", "#b8d79a"], 200, .45, 5); if (n > 1) clodHop(b, l.tx, l.ty - 40, n - 1) }, "#7a5a3a", 46);
 }
 
 /* ---------- Mushroom King ---------- */
 EDEF.shroomling = { n: "Shroomling", hp: 18, atk: 6, sp: 110, r: 11, h: 26, gold: 1, ai: "melee", col: "#d85a6a", col2: "#f2e6d0", parry: true };
 function shroomStream(b, dt) {
   if (b.mode === "phase") return;
-  if ((b.spawnT = (b.spawnT ?? 1.5) - dt) <= 0) { b.spawnT = nPh(b, [3, 2, 1.5]); const q = spotNear(b.x, b.y, 70, 120); if (q) { const e = bspawn(b, "shroomling", q.x, q.y, 6, "fx-sprout"); if (e) { e.cd = .8; e.onDie = x => { if (!x.quiet && b.phase > 1 && b.state === "fight") bpool(b, x.x, x.y, "fx-spore-cloud", 40, 2.5, b.atk * .25, { delay: .3, fx: { ms: 140, hold: [2, 3], end: 1, k: .9 } }) } } } }
+  if ((b.spawnT = (b.spawnT ?? 1.5) - dt) <= 0) { b.spawnT = nPh(b, [3, 2, 1.5]); const q = spotNear(b.x, b.y, 70, 120); if (q) { const e = bspawn(b, "shroomling", q.x, q.y, 6, "fx-sprout"); if (e) { e.cd = .8; e.onDie = x => { if (!x.quiet && b.phase > 1 && b.state === "fight") bpool(b, x.x, x.y, "fx-spore-cloud", 40, 2.5, b.atk * .25, { delay: .3, fx: { ms: 140, hold: [3, 4], end: 1, k: .9 } }) } } } }
   for (const e of myFoes(b, "shroomling")) if (e.rally) { const r = e.rally; r.t += dt; const k = Math.min(1, r.t / .7); e.x = lerp(r.sx, r.tx, k); e.y = lerp(r.sy, r.ty, k); e.z = Math.sin(Math.PI * k) * 70; e.vz = 0; if (k >= 1) { e.z = 0; e.rally = null; areaHit(b, r.tx, r.ty, 32, .5); burst(r.tx, r.ty, 6, ["#d85a6a", "#ffffff"], 120, .3, 4) } }
 }
 const nearShroom = (b, r) => myFoes(b, "shroomling").filter(e => dist(e.x, e.y, b.x, b.y) < r).sort((p, q) => dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y))[0];
@@ -555,22 +555,25 @@ function rallyShrooms(b) { snd("boss-roar", { rate: 1.8, vol: .5 }); for (const 
 /* ---------- Scarab Queen and King ---------- */
 EDEF.egg = { n: "Egg", hp: 1, atk: 0, sp: 0, r: 13, h: 24, gold: 0, ai: "egg", col: "#f2e6c8", col2: "#d8b878", parry: false, think: () => { }, draw: drawEgg };
 function layEgg(b, x, y, fuse) {
-  const e = bspawn(b, "egg", x, y, 1, 8); if (!e) return; e.fuse = fuse;
+  const e = bspawn(b, "egg", x, y, 1); if (!e) return; e.fuse = fuse;
   e.onDie = x => { if (x.quiet) return; const q = [b, b.partner].find(t => t && t.state === "fight" && !t.dead) || b; const g = Math.atan2(q.y - q.h / 2 - x.y, q.x - x.x); // hit back: it flies at the Queen (or the King)
-    shoot({ x: x.x, y: x.y - 14, vx: Math.cos(g) * 460, vy: Math.sin(g) * 460, kind: "bfx", bfx: { id: b.id, seq: "fx-egg", ms: 80, s: .5 }, mine: true, refl: 1, mult: 2.5, r: 12, life: 2, col: "#f2e6c8" }); snd("swing", { rate: 1.4 }) };
+    shoot({ x: x.x, y: x.y - 14, vx: Math.cos(g) * 460, vy: Math.sin(g) * 460, kind: "bfx", bfx: { id: b.id, seq: "fx-egg", ms: 80, s: bScale(b, "fx-egg") }, mine: true, refl: 1, mult: 2.5, r: 12, life: 2, col: "#f2e6c8" }); snd("swing", { rate: 1.4 }) };
 }
 function updEggs(b, dt) {
   for (const e of FOES) { if (e.type !== "egg" || e.dead || e.minion !== b) continue;
     if ((e.fuse -= dt) > 0) continue; e.dead = true; e.deadT = 0; e.quiet = 1;
     if (e.hatch || Math.random() < .5) { const s = bspawn(b, "scorpion", e.x, e.y, 4); burst(e.x, e.y - 12, 14, ["#f2e6c8", "#d8b878", "#ffffff"], 200, .4, 5); if (s) s.cd = .6 }
-    else { areaHit(b, e.x, e.y, 60, 1); explode(e.x, e.y, 60, 0, ["#ffd27a", "#f2e6c8", "#ffffff"], false); snd("fireball-explode", { rate: 1.3, vol: .6 }) } }
+    else { areaHit(b, e.x, e.y, 60, 1); bfx(b, "fx-eggboom", e.x, e.y, { ms: 80 }); explode(e.x, e.y, 60, 0, ["#ffd27a", "#f2e6c8", "#ffffff"], false); snd("fireball-explode", { rate: 1.3, vol: .6 }) } }
 }
 function drawEgg(e) {
   const k = e.dead ? Math.max(0, e.deadT / .45) : 1; if (k <= 0) return; shadow(e.x, e.y, 13, .25 * k);
   const w = e.flash > 0 || (e.fuse < .5 && Math.floor(T * 14) % 2);
   cx.save(); cx.globalAlpha = k; cx.translate(Math.round(e.x), Math.round(e.y - e.z)); cx.rotate(Math.sin(T * (e.fuse < .7 ? 30 : 8)) * .08);
-  cx.fillStyle = w ? "#ffffff" : "#f2e6c8"; cx.beginPath(); cx.ellipse(0, -14, 11, 14, 0, 0, 6.283); cx.fill(); cx.strokeStyle = "#5a4a2a"; cx.lineWidth = 2; cx.stroke();
-  cx.fillStyle = w ? "#ffffff" : "#d8b878"; cx.fillRect(-6, -19, 4, 4); cx.fillRect(3, -11, 3, 3); cx.restore();
+  const q = e.minion, sq = e.fuse < .5 ? "egg-tell" : "fx-egg"; // art: still egg, wobble in its last second, glowing tell
+  if (!(q && drawBFrame(q.id, sq, sq === "fx-egg" && e.fuse < 1 ? 1 : 0, 0, 0, bScale(q, sq), 1, { tint: w ? "#ffffff" : null, tintA: .6 }))) {
+    cx.fillStyle = w ? "#ffffff" : "#f2e6c8"; cx.beginPath(); cx.ellipse(0, -14, 11, 14, 0, 0, 6.283); cx.fill(); cx.strokeStyle = "#5a4a2a"; cx.lineWidth = 2; cx.stroke();
+    cx.fillStyle = w ? "#ffffff" : "#d8b878"; cx.fillRect(-6, -19, 4, 4); cx.fillRect(3, -11, 3, 3) }
+  cx.restore();
 }
 function royalMark(b) {
   const k = b.partner; snd("boss-tell", { rate: .8, vol: .6 }); popText(BT.x, BT.y - 90, "MARKED!", "#ffd27a", true);
@@ -720,11 +723,12 @@ function yetiArena(b, dt) {
 function drawBossGround() {
   for (const b of BOSSES) { if (b.state !== "fight") continue;
     if (b.cfg.ground) b.cfg.ground(b);
-    if (b.mines) for (const m of b.mines) { const on = m.t > .5; cx.fillStyle = on ? "#5a8a3a" : "rgba(90,138,58,.5)"; for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(m.x + i * 7 - 3, m.y); cx.lineTo(m.x + i * 7 + 3, m.y); cx.lineTo(m.x + i * 7, m.y - 12 - (i ? 0 : 5)); cx.fill() } }
+    if (b.mines) for (const m of b.mines) { const on = m.t > .5; if (drawBFrame(b.id, "fx-mine", on && Math.floor(T * 3) % 2 ? 1 : 0, m.x, m.y, bScale(b, "fx-mine"), 1, { alpha: on ? 1 : .5 })) continue; cx.fillStyle = on ? "#5a8a3a" : "rgba(90,138,58,.5)"; for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(m.x + i * 7 - 3, m.y); cx.lineTo(m.x + i * 7 + 3, m.y); cx.lineTo(m.x + i * 7, m.y - 12 - (i ? 0 : 5)); cx.fill() } }
     if (b.holes) for (const h of b.holes) { const a = Math.min(1, h.t * 4, (4 - h.t) * 2); cx.globalAlpha = a; cx.fillStyle = "#1e4678"; cx.beginPath(); cx.ellipse(h.x, h.y, h.r, h.r * .6, 0, 0, 6.283); cx.fill(); cx.strokeStyle = "#dff4ff"; cx.lineWidth = 3; cx.stroke(); cx.strokeStyle = "rgba(160,210,255,.5)"; cx.beginPath(); cx.ellipse(h.x, h.y, h.r * (.4 + .3 * Math.sin(T * 3)), h.r * .3, 0, 0, 6.283); cx.stroke(); cx.globalAlpha = 1 }
     if (b.pits) for (const p of b.pits) { const ry = .6, fade = Math.min(1, (p.warn + p.life - p.t) * 2); cx.save(); cx.translate(p.x, p.y); cx.globalAlpha = fade;
       if (p.t < p.warn) { const k = p.t / p.warn; cx.strokeStyle = `rgba(200,150,80,${.3 + .5 * k})`; cx.lineWidth = 3; cx.setLineDash([10, 8]); cx.beginPath(); cx.ellipse(0, 0, p.r, p.r * ry, 0, 0, 6.283); cx.stroke(); cx.setLineDash([]); // sand swirl: the warning
         for (let i = 0; i < 3; i++) { const q = T * 5 + i * 2.094; cx.beginPath(); for (let j = 0; j <= 10; j++) { const u = j / 10, r = p.r * k * (1 - u * .8), w = q + u * 3; cx.lineTo(Math.cos(w) * r, Math.sin(w) * r * ry) } cx.stroke() } }
+      else if (bCount(b.id, "fx-pit")) { const i = p.warn + p.life - p.t < .5 ? 5 : 2 + Math.floor(T * 8) % 3; cx.fillStyle = "rgba(90,56,26,.6)"; cx.beginPath(); cx.ellipse(0, 0, p.r * .9, p.r * ry * .9, 0, 0, 6.283); cx.fill(); drawBFrame(b.id, "fx-pit", i, 0, 0, 2 * p.r / bFrame(b.id, "fx-pit", 3)[2], 1) } // quicksand art over a dark bed (sand art alone vanishes on sand): sinks in a loop, closes at the end
       else { cx.fillStyle = "rgba(110,72,36,.78)"; cx.beginPath(); cx.ellipse(0, 0, p.r, p.r * ry, 0, 0, 6.283); cx.fill(); cx.strokeStyle = "rgba(240,200,140,.8)"; cx.lineWidth = 2; cx.stroke(); // quicksand: rings sink to the middle
         for (let i = 0; i < 3; i++) { const r = p.r * (1 - ((T * .7 + i / 3) % 1)); cx.strokeStyle = `rgba(60,36,16,${.7 * r / p.r})`; cx.beginPath(); cx.ellipse(0, 0, r, r * ry, 0, 0, 6.283); cx.stroke() } }
       cx.restore() }

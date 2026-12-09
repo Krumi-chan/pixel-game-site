@@ -1,0 +1,60 @@
+{
+ "out": "assets/sprites/bosses/dune-sandworm",
+ "src": "~/er-local/art-raw/bosses",
+ "keep": {
+  "atlas": "assets/sprites/bosses/dune-sandworm",
+  "seqs": "*"
+ },
+ "sheets": [
+  {
+   "file": "sandworm-fx.png",
+   "cell": 128,
+   "base": 113,
+   "rows": [
+    [
+     "fx-mound",
+     2,
+     [
+      0,
+      1,
+      2
+     ],
+     {
+      "sc": 0.5
+     }
+    ],
+    [
+     "fx-erupt",
+     2,
+     [
+      3,
+      4,
+      5
+     ],
+     {
+      "sc": 0.75
+     }
+    ]
+   ]
+  },
+  {
+   "file": "sandworm-fx.png",
+   "cell": 128,
+   "base": 92,
+   "rows": [
+    [
+     "fx-pit",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  }
+ ]
+}
