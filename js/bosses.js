@@ -14,7 +14,8 @@
 // scarabking: his own atlas (scarab-king, tools/bosses/grid-scarabking.json).
 const BFILE = { golem: "cinder-golem", dragon: "inferno-dragon", boar: "thornback-boar", mushroom: "mushroom-king", scarab: "scarab-queen", scarabking: "scarab-king", sandworm: "dune-sandworm", wraith: "frost-wraith", yeti: "frost-yeti", boar2: "thornback-boar", boar3: "thornback-boar", wraithclone: "frost-wraith", ...NB.file };
 const BATL = {}; // id -> { j: frame data, im: atlas image }
-for (const [id, f] of Object.entries(BFILE)) fetch(`assets/sprites/bosses/${f}.json`).then(r => r.json()).then(j => { const im = new Image(); im.onload = () => BATL[id] = { j, im }; im.src = j.file }).catch(() => { });
+const bLoad1 = (id, f, retry) => fetch(`assets/sprites/bosses/${f}.json`).then(r => r.json()).then(j => { const im = new Image(); im.onload = () => BATL[id] = { j, im }; im.onerror = () => retry && setTimeout(() => bLoad1(id, f, 0), 2000); im.src = j.file }).catch(() => retry && setTimeout(() => bLoad1(id, f, 0), 2000));
+for (const [id, f] of Object.entries(BFILE)) bLoad1(id, f, 1); // a failed load (flaky network) is retried once
 // Stand-in rows for moves whose art is not drawn yet (see the GPT art brief in the vault).
 const BALIAS = {
   golem: { "atk-fist": "atk-punch", "atk-vent": "atk-slam", "atk-roll": "stagger" },
@@ -170,7 +171,7 @@ const std = (t1, t2, s, f, r) => [{ f: 0, d: t1, tell: 1, face: 1, ev: "tell" },
 // Body "cast" row (c5 charge, c6 release) for spells that have no attack row of their own.
 const castSt = (t, s, r) => [{ f: 0, d: t * .5, tell: 1, face: 1, ev: "tell" }, { f: 0, d: t * .5, tell: 1, face: 1, ev: "hold" }, { f: 1, d: s, ev: "strike" }, { f: [1, 0], d: r, rec: 1, ev: "recover" }];
 const leapSt = air => [{ f: 0, d: .35, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .4, tell: 1, face: 1, ev: "hold" }, { f: 2, d: air, ev: "strike" }, { f: 3, d: .2 }, { f: [4, 5], d: 1.0, rec: 1 }];
-const bounceSt = n => { const s = [{ f: 0, d: .3, tell: 1, face: 1 }, { f: 1, d: .3, tell: 1, face: 1 }]; for (let i = 0; i < n; i++) s.push({ f: 2, d: .55, ev: "hop" }, { f: 3, d: .14 }); s.push({ f: [4, 5], d: .9, rec: 1 }); return s };
+const bounceSt = (n, k = 1) => { const s = [{ f: 0, d: .3, tell: 1, face: 1 }, { f: 1, d: .3, tell: 1, face: 1 }]; for (let i = 0; i < n; i++) s.push({ f: 2, d: .55 * k, ev: "hop" }, { f: 3, d: .14 }); s.push({ f: [4, 5], d: .9, rec: 1 }); return s };
 // Run in a line (charge, slide, zoom): tell 1, aim + lane (red strip), run, recovery.
 const runSt = (aimD, runD, rec) => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: aimD, tell: 1, face: 1, ev: "aim" }, { f: [2, 3], cyc: .08, d: runD, ev: "strike", tick: (b, a, dt) => a.def.run(b, a, dt) }, { f: [4, 5], d: rec, rec: 1, ev: "recover" }];
 const fxFront = (b, a, seq, o) => { const p = bFront(b, a.seq, 2, .85); bfx(b, seq, p.x, p.y, Object.assign({ ms: 55 }, o)) };
@@ -221,7 +222,7 @@ const BCFG = {
   // Tuned hard: fast pace, short rests, hard to stagger; in phase 2 its fist can chain straight into a steam vent.
   // Enraged: MOLTEN CORE. The armour melts off for good (full damage), it leaves a trail of lava, and every fist sends a shockwave.
   golem: {
-    scale: 2, r: 56, h: 118, wcol: "rgba(255,170,90,.9)", hw: 30, hh: 12, spd: 62, phases: [.5], pace: 1.25, idle: [1.0, .8], poise: .2,
+    scale: 2, r: 56, h: 118, wcol: "rgba(255,170,90,.9)", hw: 30, hh: 12, spd: 62, phases: [.5], pace: 1.25, idle: [.85, .7], poise: .2,
     ms: { dormant: 700, idle: 230, move: 170 }, enrageSeq: "atk-core", // MOLTEN CORE transform (golem-enraged.png)
     dmgMul: (b, o) => { if (b.enraged) return 1; if (o.refl) { const was = b.crackT > 0; crackArmour(b); if (!was) return .5 } if (b.crackT > 0) return 2; /* a returned ember cracks the shell (armour still soaks that hit), then 3 s of double damage */ if (!o.peek && b.clangT <= 0) { b.clangT = .3; sparks(b.x, b.y - b.h * .5, 6, ["#c8b8c8", "#ffffff"], 220); snd("parry", { rate: 2.2, vol: .3 }) } return .5 },
     onParried: b => { if (!b.enraged) crackArmour(b) },
@@ -246,7 +247,7 @@ const BCFG = {
         const s = bFront(b, a.seq, 2, .6), base = aimAt(a, () => leadAng(s.x, s.y, 220)); snd("fireball-cast", { rate: .7 });
         const n = nPh(b, [3, 5]); for (let i = 0; i < n; i++) bq(b, i * .18, () => bshot(b, "fx-ember", s.x, s.y, base + (i - (n - 1) / 2) * .3, 220, { r: 12, dmgMult: 1.6, life: 3.5, bfx: { rot: "dir", s: 2 } })) } },
       // Steam vent: a hiss, then steam blasts out all round it. Punishes standing in its face.
-      vent: { seq: "atk-vent", t: [.45, .45, .2, .2, .8], rng: [0, 170], cd: 4, w: 2, tell: b => { tele(b, b.act, b.x, b.y, 120); snd("fire-breath", { rate: .5, vol: .5 }) }, hold: b => { for (let i = 0; i < 10; i++) smoke(b.x + rand(-b.r, b.r), b.y - rand(30, 90), "#e8dcd0", .5) },
+      vent: { seq: "atk-vent", t: [.45, .45, .2, .2, .8], rng: [0, 170], cd: 4, w: 2, tell: b => { tele(b, b.act, b.x, b.y, 120); snd("fire-breath", { rate: .5, vol: .5 }) }, hold: b => { for (const o of [-1, 1]) bfx(b, "fx-steam", b.x + o * b.r * .6, b.y - 30, { ms: 90, s: 1.1 }) },
         strike: b => { shake(.5); snd("fireball-explode", { rate: .7, vol: .8 }); areaHit(b, b.x, b.y, 120, 1.1); ring(b.x, b.y - 30, 20, 150, "#fff2e0", .45, 8); bfx(b, "fx-steam", b.x, b.y - 40, { ms: 70, s: 2.2 });
           for (let i = 0; i < 26; i++) { const q = i / 26 * 6.283; part({ x: b.x + Math.cos(q) * 30, y: b.y - 30 + Math.sin(q) * 18, vx: Math.cos(q) * 320, vy: Math.sin(q) * 200 - 40, life: .55, size: 9, col: pick(["#ffffff", "#e8dcd0", "#ffd2a0"]), a: .8 }) }
           if (b.phase > 1) bwave(b, b.x, b.y, "fx-shockwave", { sp: 280 }) } },
@@ -305,8 +306,8 @@ const BCFG = {
       // Root toss: a clod of earth that bounces toward you three times.
       toss: { seq: "atk-toss", t: [.4, .35, .15, .15, .8], rng: [150, 650], cd: 4, w: 2, can: calm, strike: (b, a) => { snd("boss-slam", { rate: 1.2, vol: .6 }); const p = bFront(b, a.seq, 2, .6); clodHop(b, p.x, p.y, 3) } },
       // Rage stomp (phase 3): three stamps walking forward, each one a quake.
-      rage: { seq: "atk-rage", ph: 3, rng: [0, 420], cd: 6, w: 2, can: calm, stages: () => { const s = [{ f: 0, d: .45, tell: 1, face: 1, ev: "tell" }]; for (let i = 0; i < 3; i++) s.push({ f: 1, d: .25, tell: 1, face: 1, ev: "stompAim" }, { f: 2 + i % 2, d: .2, ev: "stomp" }); s.push({ f: [4, 5], d: 1.1, rec: 1 }); return s },
-        stompAim: (b, a) => { const q = angTo(b.x, b.y); a.sx = b.x + Math.cos(q) * 55; a.sy = b.y + Math.sin(q) * 55; bmark(b, a.sx, a.sy, 78, .25 / a.spd * a.tellK) },
+      rage: { seq: "atk-rage", ph: 3, rng: [0, 420], cd: 6, w: 2, can: calm, stages: (b, a) => { const s = [{ f: 0, d: .45, tell: 1, face: 1, ev: "tell" }]; for (let i = 0; i < 3; i++) s.push({ f: 1, d: Math.max(.25, .4 * a.spd), tell: 1, face: 1, ev: "stompAim" }, /* each stomp mark shows at least 0.4 s */ { f: 2 + i % 2, d: .2, ev: "stomp" }); s.push({ f: [4, 5], d: 1.1, rec: 1 }); return s },
+        stompAim: (b, a) => { const q = angTo(b.x, b.y); a.sx = b.x + Math.cos(q) * 55; a.sy = b.y + Math.sin(q) * 55; bmark(b, a.sx, a.sy, 78, a.stages[a.si].d / a.spd * a.tellK) },
         stomp: (b, a) => { moveEnt(b, a.sx - b.x, a.sy - b.y); shake(.45); snd("boss-slam", { rate: 1.1 }); areaHit(b, b.x, b.y, 78, 1); bwave(b, b.x, b.y, "fx-leafwave", { sp: 260, life: .9 }) } }
     }
   },
@@ -321,7 +322,7 @@ const BCFG = {
         tell: (b, a) => { a.food = nearShroom(b, 340); if (a.food) { a.food.stagger = 2; a.fx0 = a.food.x; a.fy0 = a.food.y } },
         tick: (b, a) => { const e = a.food; if (!e || e.dead || a.si > 1) return; const k = clamp(a.st / (a.stages[a.si].d / a.spd * a.tellK), 0, 1) * .5 + (a.si === 1 ? .5 : 0); e.x = lerp(a.fx0, b.x + b.face * 30, k); e.y = lerp(a.fy0, b.y, k); if (Math.random() < .5) part({ x: e.x, y: e.y - 14, life: .3, size: 4, col: "#ffd0e0", add: 1 }) },
         strike: (b, a) => { const e = a.food; if (!e || e.dead) return; e.dead = true; e.deadT = 0; e.quiet = 1; const h = Math.round(b.mhp * .03); b.hp = Math.min(b.mhp, b.hp + h); b.lastHp = b.hp; if (window.NET) NET.heal(b, h); popText(b.x, b.y - b.h - 20, "+" + h, "#7dffb0", true); snd("spore-burst", { rate: .7 }); burst(b.x + b.face * 30, b.y - 60, 14, ["#ffd0e0", "#d85a6a", "#ffffff"], 200, .5, 5) } },
-      hop: { seq: "atk-hop", eseq: "atk-ehop", stages: b => bounceSt(nPh(b, [2, 3, 3])), rng: [0, 520], cd: 4, w: 3 },
+      hop: { seq: "atk-hop", eseq: "atk-ehop", stages: (b, a) => bounceSt(nPh(b, [2, 3, 3]), a.hopK = Math.max(1, .8 * a.spd)), /* each landing mark shows at least 0.4 s, also enraged */ rng: [0, 520], cd: 4, w: 3 },
       // Cap spin (phase 2): spins like a top around the arena, bouncing off walls, then is dizzy.
       spin: { seq: "atk-spin", eseq: "atk-espin", ph: 2, rng: [0, 700], cd: 7, w: 2, stages: () => [{ f: [0, 1], d: .5, tell: 1, face: 1, ev: "tell" }, { f: [2, 3], cyc: .06, d: 2.5, ev: "spinGo", tick: capSpin }, { f: [4, 5], cyc: .25, d: 1.5, rec: 1, ev: "dizzy" }],
         tg: (b, a) => ({ shape: "line", x: b.x, y: b.y, ang: aimAt(a, () => angTo(b.x, b.y)), len: 520, w: b.r * 1.6 }),
@@ -450,17 +451,20 @@ function golemMeteor(b, x, y) {
   bmark(b, x, y, 56, .9, () => { shake(.3); snd("fireball-explode", { rate: .8, vol: .6 }); areaHit(b, x, y, 56, .9); explode(x, y, 56, 0, ["#ffd27a", "#ff7a3a", "#6d5466"], false); bpool(b, x, y, null, 40, 3, b.atk * .3, { fill: "rgba(255,110,40,.5)", cols: ["#ffb86a", "#ff5a2a"], bfx: null, lava: 1 }) }, "rgba(255,70,70,.5)");
 }
 function crackArmour(b) { if (b.crackT <= 0) { popText(b.x, b.y - b.h - 20, "ARMOUR CRACKED!", "#ffb86a", true); shake(.4); snd("boss-slam", { rate: 1.4 }); burst(b.x, b.y - b.h * .5, 24, ["#6d5466", "#9c7a8c", "#ffb86a"], 320, .6, 7) } b.crackT = 3 }
+// A bounce stops the run for a beat and shows the new lane, so a ricochet is telegraphed like the first run.
+function bounceTg(b, a, len) { a.wait = .35; b.face = Math.cos(a.ang) < 0 ? -1 : 1; telegraph(b, { shape: "line", x: b.x, y: b.y - 10, ang: a.ang, len, w: b.r * 1.4, t: .35, snd: 0 }) }
 function rollTick(b, a, dt) {
+  if ((a.wait = (a.wait || 0) - dt) > 0) return;
   b.rot += b.face * 14 * dt; const sp = 470, vx = Math.cos(a.ang) * sp * dt, vy = Math.sin(a.ang) * sp * dt;
   const hx = moveEnt(b, vx, 0), hy = moveEnt(b, 0, vy);
   if ((a.dust = (a.dust || 0) - dt) <= 0) { a.dust = .08; part({ x: b.x, y: b.y - 4, vx: rand(-40, 40), vy: -rand(20, 60), life: .4, size: 7, col: pick(["#9c7a8c", "#6d5466", "#ffb86a"]) }) }
   if (!a.hit && dist(b.x, b.y, P.x, P.y) < b.r + 16) { const r = hurtPlayer(b.atk * 1.2, b); if (r) a.hit = 1; if (r === "parry") return } // the parry already staggered it
-  if (hx || hy) { a.bounces = (a.bounces || 0) + 1; shake(.4); snd("boss-slam", { rate: 1.3, vol: .6 }); burst(b.x, b.y - 30, 12, ["#ffffff", "#ffb86a"], 220, .4, 5); if (a.bounces > 2) return jumpStage(b, a, 3); if (hx) a.ang = Math.PI - a.ang; if (hy) a.ang = -a.ang; a.hit = 0 }
+  if (hx || hy) { a.bounces = (a.bounces || 0) + 1; shake(.4); snd("boss-slam", { rate: 1.3, vol: .6 }); burst(b.x, b.y - 30, 12, ["#ffffff", "#ffb86a"], 220, .4, 5); if (a.bounces > 2) return jumpStage(b, a, 3); if (hx) a.ang = Math.PI - a.ang; if (hy) a.ang = -a.ang; a.hit = 0; bounceTg(b, a, 500) }
 }
 
 /* ---------- Dragon ---------- */
 const BEV = {}; // shared special events (filled per boss below); a def's own handler wins
-BEV.hop = (b, a) => { const q = ahead(.4, rand(0, 1), 25), tx = q.x, ty = q.y; snd("jump", { rate: .7 }); bjump(b, tx, ty, .5 / a.spd, 110, () => { shake(.45); snd("boss-slam", { rate: 1.3 }); bfx(b, "fx-stars", b.x, b.y - 20, { ms: 45 }); areaHit(b, b.x, b.y, 76, 1); bwave(b, b.x, b.y, "fx-shockwave", { sp: 260 }) }) };
+BEV.hop = (b, a) => { const q = ahead(.4, rand(0, 1), 25), tx = q.x, ty = q.y; snd("jump", { rate: .7 }); bjump(b, tx, ty, .5 * (a.hopK || 1) / a.spd, 110, () => { shake(.45); snd("boss-slam", { rate: 1.3 }); bfx(b, "fx-stars", b.x, b.y - 20, { ms: 45 }); areaHit(b, b.x, b.y, b.r * 1.4, 1); /* = the landing mark (bjump) */ bwave(b, b.x, b.y, "fx-shockwave", { sp: 260 }) }) };
 BEV.grabUp = (b, a) => { snd("jump", { rate: .5 }); a.sx = b.x; a.sy = b.y; a.tx = BT.x; a.ty = BT.y; a.air = 0; a.mark = bmark(b, BT.x, BT.y, 64, 1.2 / a.spd, null, "rgba(255,90,40,.5)"); burst(b.x, b.y, 16, ["#ffb86a", "#6d5466"], 220, .5, 6) };
 function grabAir(b, a, dt) { // the shadow (mark) chases the hero until 0.6 s before landing, then locks
   const D = 1.2 / a.spd; a.air += dt; const k = Math.min(1, a.air / D);
@@ -623,7 +627,7 @@ function stuckHero(b) {
   b.gulpX = x; b.gulpY = y;
 }
 BEV.gulpBite = b => {
-  b.x = b.gulpX ?? BT.x; b.y = b.gulpY ?? BT.y; // gulpX: where this game's own hero got stuck; otherwise the owner's target (multiplayer) b.gulpX = b.gulpY = undefined; shake(.7); snd("boss-slam"); bfx(b, "fx-erupt", b.x, b.y - 20, { ms: 70 });
+  b.x = b.gulpX ?? BT.x; b.y = b.gulpY ?? BT.y; /* gulpX: where this game's own hero got stuck; otherwise the owner's target (multiplayer) */ b.gulpX = b.gulpY = undefined; shake(.7); snd("boss-slam"); bfx(b, "fx-erupt", b.x, b.y - 20, { ms: 70 });
   if (P.pinS && P.pinS.b === b) { freeHero(); P.iframes = 0; hurtPlayer(halfHp(), { x: b.x, y: b.y, noJump: 1 }, "unparryable"); popText(P.x, P.y - 110, "GULP!", "#ff7a5a", true); if (!P.dead) tossHero(rand(0, 6.283), 120, 280) }
 };
 
@@ -697,10 +701,11 @@ function icicleAt(b, x, y) {
     if (b.props.filter(o => !o.gone).length < 6 && dist(x, y, P.x, P.y) > 44 && walkable(x, y)) b.props.push({ x, y, r: 22, kind: "pillar", seed: rand(0, 6) }) }, "rgba(200,230,255,.55)");
 }
 function yetiSlide(b, a, dt) {
+  if ((a.wait = (a.wait || 0) - dt) > 0) return;
   const r = runStep(b, a, dt, 600, 1.2, ["#ffffff", "#dff4ff"]); if (r === "parry") return endAct(b, true);
   for (const o of b.props) if (!o.gone && dist(b.x, b.y, o.x, o.y) < b.r * .7 + o.r) { // bounce off the pillar and smash it
     o.gone = 1; snd("ice-shatter"); shake(.4); burst(o.x, o.y - 30, 20, ["#ffffff", "#bfe6ff", "#8fd0ff"], 260, .5, 6);
-    const n = Math.atan2(b.y - o.y, b.x - o.x); a.ang = 2 * n - a.ang + Math.PI; a.hit = 0; if (++a.bounces > 2) return jumpStage(b, a, 3);
+    const n = Math.atan2(b.y - o.y, b.x - o.x); a.ang = 2 * n - a.ang + Math.PI; a.hit = 0; if (++a.bounces > 2) return jumpStage(b, a, 3); bounceTg(b, a, 600);
   }
   if (r === "wall") { shake(.4); snd("boss-slam", { rate: 1.2 }); jumpStage(b, a, 3) }
 }
@@ -815,6 +820,7 @@ function startAct(b, k) {
   a.stages = d.stages ? d.stages(b, a) : std(...d.t);
   const tell = a.stages.filter(s => s.tell).reduce((s, q) => s + q.d, 0) / spd; a.tellK = d.quick || !tell ? 1 : Math.max(1, .4 / tell); // every tell lasts at least 0.4 s, except quick moves
   a.tellTot = tell * a.tellK; a.tellEl = 0; a.lastTell = a.stages.findIndex((s, i) => tellEnd(a, i)); // the end of the first warning: the move's own telegraphs start there
+  if (d.tg && a.lastTell >= 0) { const st = a.stages[a.lastTell], m = .35 * spd / a.tellK; if (st.d < m) { a.tellTot += (m - st.d) / spd * a.tellK; st.d = m } } // those shapes stay up at least 0.35 s, even at enraged pace
   b.act = a; b.mode = "atk"; b.hist.unshift(k); b.hist.length = 2; b.face = BT.x < b.x ? -1 : 1; enterStage(b, a);
   if (window.NET) NET.act(b, k); // multiplayer: the owner tells the other players' games
 }

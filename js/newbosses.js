@@ -240,12 +240,12 @@ function ghostThink(e, dt) {
   if (e.gs === "rise") { e.inv = true; if (e.gt > .9) { e.gs = "chase"; e.gt = 0; e.inv = false } return }
   const d = dist(e.x, e.y, t.x, t.y); e.face = t.x < e.x ? -1 : 1;
   if (e.gs === "chase") { e.moving = d > 70; if (e.moving) steer(e, t.x, t.y, e.d.sp, dt);
-    if ((e.cd -= dt) <= 0) { if (d < 95) { e.gs = "claw"; e.gt = 0 } else if (d > 160 && d < 380) { e.gs = "lunge"; e.gt = 0; e.la = Math.atan2(t.y - e.y, t.x - e.x) } } return }
+    if ((e.cd -= dt) <= 0) { if (d < 95) { e.gs = "claw"; e.gt = 0; if (b) telegraph(b, { x: e.x + e.face * 30, y: e.y, r: 70, t: .45, snd: 0, glint: 0 }) } else if (d > 160 && d < 380) { e.gs = "lunge"; e.gt = 0; e.la = Math.atan2(t.y - e.y, t.x - e.x); if (b) telegraph(b, { shape: "line", x: e.x, y: e.y, ang: e.la, len: 560 * .35 + e.r, w: (e.r + 18) * 2, t: .4, snd: 0, glint: 0 }) } } return }
   if (e.gs === "claw") { // 0.45 s tell, double swipe, recovery
-    if (e.gt > .45 && !e.hitDone) { e.hitDone = 1; snd("swing", { rate: 1.1, vol: .6 }); slashFx(e.x + e.face * 30, e.y - 50, e.face > 0 ? 0 : Math.PI, 60, 2, "rgba(190,150,255,.9)", .2, 8); if (!P.dead && dist(e.x + e.face * 30, e.y, P.x, P.y) < 70) hurtPlayer(e.atk, e) }
+    if (e.gt > .45 && !e.hitDone) { e.hitDone = 1; snd("swing", { rate: 1.1, vol: .6 }); slashFx(e.x + e.face * 30, e.y - 50, e.face > 0 ? 0 : Math.PI, 60, 2, "rgba(110,230,215,.9)", .2, 8); if (!P.dead && edist(e.x + e.face * 30, e.y, P.x, P.y) < 70) hurtPlayer(e.atk, e) } // the hit is the telegraphed ellipse
     if (e.gt > 1.05) { e.gs = "chase"; e.gt = 0; e.hitDone = 0; e.cd = rand(.8, 1.4) } return }
   if (e.gs === "lunge") { // 0.4 s hunch, 0.35 s flight, float back
-    if (e.gt > .4 && e.gt < .75) { moveEnt(e, Math.cos(e.la) * 560 * dt, Math.sin(e.la) * 560 * dt); if (Math.random() < .6) part({ x: e.x, y: e.y - 50, vx: rand(-20, 20), vy: rand(-20, 20), life: .4, size: 6, col: pick(["#b070ff", "#9aa8c8"]), add: 1 });
+    if (e.gt > .4 && e.gt < .75) { moveEnt(e, Math.cos(e.la) * 560 * dt, Math.sin(e.la) * 560 * dt); if (Math.random() < .6) part({ x: e.x, y: e.y - 50, vx: rand(-20, 20), vy: rand(-20, 20), life: .4, size: 6, col: pick(["#5ee0d0", "#9aa8c8"]), add: 1 });
       if (!e.hitDone && !P.dead && dist(e.x, e.y, P.x, P.y) < e.r + 18) { e.hitDone = 1; hurtPlayer(e.atk * 1.2, e) } }
     if (e.gt > 1.3) { e.gs = "chase"; e.gt = 0; e.hitDone = 0; e.cd = rand(1, 1.6) } }
 }
@@ -387,7 +387,7 @@ function keyRun(b, a, dt) { const r = runStep(b, a, dt, 900, 1.2, ["#bfe8ff", "#
 function keyPull(b, a, dt) { // the key turns in the lock: everything nearby is dragged toward it
   if (P.dead || P.pin || P.z > 20) return; const d = dist(b.x, b.y, P.x, P.y);
   if (d < 280 && d > 40) { const g = Math.atan2(b.y - P.y, b.x - P.x); moveEnt(P, Math.cos(g) * 150 * dt, Math.sin(g) * 150 * dt) }
-  if (d < 62 && (a.ph = (a.ph || 0) - dt) <= 0) { a.ph = .5; hurtPlayer(b.atk * .45, { x: b.x, y: b.y, noJump: 1 }, "area") }
+  if (d < 62 && !a.pullHit && (a.ph = (a.ph ?? .3) - dt) <= 0) { a.pullHit = 1; hurtPlayer(b.atk * .45, { x: b.x, y: b.y, noJump: 1 }, "area") } // one hit per stab, when the 0.3 s ring in turn() fills
 }
 function keySkip(b) { // tape glitch: static, gone, back somewhere else near its target
   snd("boss-teleport", { rate: 1.7 }); bfx(b, "fx-static", b.x, b.y - 70, { ms: 50, s: 2 });

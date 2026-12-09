@@ -37,7 +37,7 @@ function spawner(dt) {
   FOES = FOES.filter(e => !(dist(e.x, e.y, P.x, P.y) > 1700 && e.st !== "dead"));
   const r = regAt(P.x, P.y); if (!SPOTS[r] || P.dead) return;
   const near = FOES.filter(e => !e.dead && dist(e.x, e.y, P.x, P.y) < 1200).length;
-  if (near >= 8 || BOSSES.some(b => b.state === "fight")) return;
+  if (near >= 8 || BOSSES.some(b => b.state === "fight" && dist(P.x, P.y, b.hx, b.hy) < 1200)) return; // only near a fight's arena
   for (let k = 0; k < 12; k++) {
     const [tx, ty] = pick(SPOTS[r]), x = tx * 32 + 16, y = ty * 32 + 24, d = dist(x, y, P.x, P.y);
     if (d < 520 || d > 1000) continue;
@@ -192,7 +192,7 @@ function finishQuest() {
 // Homes are in source pixels of the 1254 px map (x KS for world px).
 // scol: claw slash colour, wcol/bcols: shockwave colours, pcol/spitSnd: spread shots, pool: lobbed puddles, minion: summons, dust: charge dust, spd: walk speed.
 const BOSSES = [
-  { id: "golem", n: "Cinder Golem", sub: "Warden of the Ash Gate", hx: 856 * KS, hy: 554 * KS, mhp: 1000, atk: 19, r: 46, h: 140, tier: 1, col: "#8a6a7a", col2: "#ffb86a", gold: 250, spd: .75, roar: .55, scol: "rgba(255,170,100,.9)", wcol: "rgba(255,170,90,.9)", bcols: ["#9c7a8c", "#ffb86a"], pool: { fill: "#c8502a", cols: ["#ffb86a", "#ff7a3a"], snd: "fireball-cast" } },
+  { id: "golem", n: "Cinder Golem", sub: "Warden of the Ash Gate", hx: 856 * KS, hy: 554 * KS, mhp: 1350, atk: 23, r: 46, h: 140, tier: 1, col: "#8a6a7a", col2: "#ffb86a", gold: 250, spd: .75, roar: .55, scol: "rgba(255,170,100,.9)", wcol: "rgba(255,170,90,.9)", bcols: ["#9c7a8c", "#ffb86a"], pool: { fill: "#c8502a", cols: ["#ffb86a", "#ff7a3a"], snd: "fireball-cast" } },
   { id: "forge", n: "Forgemaster", sub: "Smith of the Burning Terrace", hx: 1158 * KS, hy: 835 * KS, mhp: 1400, atk: 23, r: 50, h: 150, tier: 3, col: "#6a5a5a", col2: "#ff9a3a", gold: 1000, roar: .8, scol: "rgba(255,170,100,.9)" }, // js/newbosses.js
   { id: "dragon", n: "Inferno Dragon", sub: "Tyrant of Ashfall", hx: 1136 * KS, hy: 421 * KS, mhp: 2100, atk: 30, r: 58, h: 150, tier: 4, col: "#e0603a", col2: "#ffd27a", gold: 1600, roar: .7 },
   ...[[0, 0], [-150, 70], [150, 70]].map(([dx, dy], i) => ({ id: i ? "boar" + (i + 1) : "boar", n: "Thornback Boar", tn: "Thornback Boars", sub: "Terror of the Meadows", hx: 355 * KS + dx, hy: 543 * KS + dy, mhp: 300, atk: 15, r: 52, h: 100, tier: 1, col: "#a8784a", col2: "#8ac86a", gold: 90, spd: 1.3, roar: 1.1, sidekick: i ? 1 : 0, scol: "rgba(230,245,190,.9)", wcol: "rgba(190,230,140,.9)", bcols: ["#a8c878", "#d8c8a0"], pcol: "#9ad07a", spitSnd: "swing", dust: ["#b8d79a", "#d8c8a0"] })), // a pack of three (js/bosses.js)
