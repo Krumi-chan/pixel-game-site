@@ -1,6 +1,6 @@
 {
  "out": "assets/sprites/bosses/sand-pharaoh",
- "src": "~/Desktop/er-work/art-raw/bosses",
+ "src": "~/er-local/art-raw/bosses",
  "keep": {"atlas": "/private/tmp/claude-501/s/182299941637/scratchpad/old/sand-pharaoh", "sc": 0.35,
   "seqs": ["cof-a", "cof-b", "cof-c", "cof-burst", "gh-rise", "gh-idle", "gh-move", "gh-hurt", "gh-death", "gh-claw", "gh-lunge", "fx-dust", "fx-binding"]},
  "sheets": [

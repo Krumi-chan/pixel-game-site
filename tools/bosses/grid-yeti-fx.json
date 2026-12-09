@@ -1,0 +1,10 @@
+{
+ "out": "assets/sprites/bosses/frost-yeti",
+ "src": "~/er-local/art-raw/bosses",
+ "keep": {"atlas": "assets/sprites/bosses/frost-yeti", "seqs": "*"},
+ "sheets": [
+  {"file": "yeti-fx.png", "cell": 128, "base": 80, "rows": [["fx-boulder", 0, [0, 1, 2, 3]], ["fx-boulder-shatter", 0, [4, 5]]]},
+  {"file": "yeti-fx.png", "cell": 128, "base": 90, "rows": [["fx-snow", 1, [0, 1, 2, 3, 4, 5]]]},
+  {"file": "yeti-fx.png", "cell": 128, "base": 101, "rows": [["fx-spikes", 3, [2, 3, 4, 5]]]}
+ ]
+}

@@ -11,7 +11,8 @@ Config (JSON):
   out:   "assets/sprites/bosses/keys-2011"          (writes .png and .json)
   src:   folder of the sheets
   keep:  {"atlas": "assets/sprites/bosses/keys-2011", "seqs": ["kb-hover", ...], "sc": 0.4375}
-         sequences copied from the current atlas, drawn at sc x the boss scale (old art was painted at another size)
+         sequences copied from the current atlas, drawn at sc x the boss scale (old art was painted at another size);
+         "seqs": "*" copies every sequence the new sheets do not cover, and without "sc" each keeps its own sc
   sheets: [{"file": "keys-body.png", "cell": 128, "base": 112, "rows": [["idle", 0, [0,1,2,3,4,5]], ...]}]
          a row entry is [sequence, row, [columns]] or [sequence, row, [columns], {"hue": -30}] (hue shift in degrees, for
          a recoloured copy such as the red enraged minions); "base": the feet line in the cell (number), or "f0" to use the
@@ -55,10 +56,11 @@ def main(cfg_path):
     keep = cfg.get("keep")
     if keep:
         kj = json.load(open(os.path.join(root, keep["atlas"] + ".json"))); kim = Image.open(os.path.join(root, keep["atlas"] + ".png")).convert("RGBA")
-        for seq in keep["seqs"]:
+        for seq in (kj["seq"] if keep["seqs"] == "*" else keep["seqs"]):
             if seq in frames or seq not in kj["seq"]: continue
             frames[seq] = [(kim.crop((x, y, x + w, y + h)), ox, oy, fx, fy) for x, y, w, h, ox, oy, fx, fy in kj["seq"][seq]]
-            sc[seq] = keep.get("sc", 1)
+            k = keep.get("sc", (kj.get("sc") or {}).get(seq, 1))
+            if k != 1: sc[seq] = k
     # Shelf packing, widest atlas 2048.
     items = [(s, i, f) for s, L in frames.items() for i, f in enumerate(L) if f]
     order = sorted(items, key=lambda t: -t[2][0].size[1]); W = 2048; x = y = shelf = 0; pos = {}

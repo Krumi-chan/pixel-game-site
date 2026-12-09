@@ -1,6 +1,6 @@
 {
  "out": "assets/sprites/bosses/scarab-queen",
- "src": "~/Desktop/er-work/art-raw/bosses",
+ "src": "~/er-local/art-raw/bosses",
  "keep": {
   "atlas": "/private/tmp/claude-501/s/182299941637/scratchpad/old/scarab-queen",
   "sc": 0.34375,

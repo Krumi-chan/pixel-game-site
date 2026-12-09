@@ -1,6 +1,6 @@
 {
  "out": "assets/sprites/bosses/storm-stag",
- "src": "~/Desktop/er-work/art-raw/bosses",
+ "src": "~/er-local/art-raw/bosses",
  "sheets": [
   {"file": "stag-body.png", "cell": 128, "base": 116, "rows": [
    ["idle", 0, [0, 1, 2, 3, 4, 5]], ["move", 1, [0, 1, 2, 3, 4, 5]], ["stagger", 2, [0, 0]],

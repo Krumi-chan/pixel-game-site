@@ -1,6 +1,6 @@
 {
  "out": "assets/sprites/bosses/dune-sandworm",
- "src": "~/Desktop/er-work/art-raw/bosses",
+ "src": "~/er-local/art-raw/bosses",
  "keep": {
   "atlas": "/private/tmp/claude-501/s/182299941637/scratchpad/old/dune-sandworm",
   "sc": 0.375,

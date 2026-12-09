@@ -415,17 +415,17 @@ const BCFG = {
   // Signature: SHIFTING ARENA. Phase 1: icicles leave ice pillars that block you and shots. Phase 2: the floor cracks into
   // freezing water. Phase 3: snow walls close in and the whole floor turns slippery.
   yeti: {
-    scale: 2, fxs: .8125, r: 56, h: 170, enrageSeq: "atk-enrage", wcol: "rgba(215,235,255,.95)", hw: 40, hh: 14, spd: 80, phases: [.66, .33], pace: 1.25, idle: [1.5, 1.3, 1.1],
+    scale: 2, r: 56, h: 170, enrageSeq: "atk-enrage", wcol: "rgba(215,235,255,.95)", hw: 40, hh: 14, spd: 80, phases: [.66, .33], pace: 1.25, idle: [1.5, 1.3, 1.1],
     ms: { dormant: 750, idle: 220, move: 150 },
     always: (b, dt) => yetiArena(b, dt),
     onPhase: (b, n) => { if (n === 2) toastMsg("The ice cracks under the Yeti's weight!"); if (n === 3) { b.wall = { r: 560, tk: 0 }; toastMsg("A whiteout closes in. The floor turns to ice!") } },
     atk: {
-      icicle: { seq: "atk-icicle", t: [.45, .4, .2, .2, .9], rng: [0, 800], cd: 5, w: 3, next: b => b.phase === 3 ? "slide" : null, strike: b => { snd("boss-roar", { rate: 1.1, vol: .5 }); shake(.4); let w = 0; for (let i = 0; i < nPh(b, [4, 5, 6]); i++) bq(b, w += rand(.12, .28), () => { const q = i % 2 ? { x: BT.x + rand(-180, 180), y: BT.y + rand(-130, 130) } : ahead(.8, .8, 25); icicleAt(b, q.x, q.y) }) } },
+      icicle: { seq: "atk-icicle", t: [.45, .4, .2, .2, .9], rng: [0, 800], cd: 5, w: 3, next: b => b.phase === 3 ? "slide" : null, strike: b => { snd("boss-roar", { rate: 1.1, vol: .5 }); shake(.4); bfx(b, "fx-snow", b.x, b.y, { ms: 60, s: 1.6 }); let w = 0; for (let i = 0; i < nPh(b, [4, 5, 6]); i++) bq(b, w += rand(.12, .28), () => { const q = i % 2 ? { x: BT.x + rand(-180, 180), y: BT.y + rand(-130, 130) } : ahead(.8, .8, 25); icicleAt(b, q.x, q.y) }) } },
       // Pillar slide: a belly-slide that bounces off pillars (and breaks them). Roll sideways.
       slide: { seq: "atk-slide", rng: [120, 700], cd: 4, w: 3, next: b => b.phase === 3 && b.hist[1] === "icicle" ? "crack" : null, stages: () => runSt(.3, 1.3, 1.0), aim: (b, a) => { aimLane(b, a, 600); a.bounces = 0 }, run: yetiSlide, strike: () => snd("boss-roar", { rate: 1.3, vol: .6 }) },
       // Boulder: parry it back and it hurts him.
       boulder: { seq: "atk-boulder", eseq: "atk-eboulder", t: [.3, .4, .12, .12, .8], rng: [140, 650], cd: 3, w: 2, multi: 1, tg: (b, a) => { const p = bFront(b, a.seq, 2, .7); return { shape: "line", x: p.x, y: p.y + 24, ang: aimAt(a, () => leadAng(p.x, p.y, 280, .5)), len: 560, w: 52 } },
-        strike: (b, a) => { const p = bFront(b, a.seq, 2, .7); snd("swing-heavy", { rate: .5 }); for (let k = 0; k < nPh(b, [1, 2, 2]); k++) bq(b, k * rand(.3, .45), () => bshot(b, "fx-boulder", p.x, p.y, k ? leadAng(p.x, p.y, 280) : aimAt(a, () => leadAng(p.x, p.y, 280)), 280, { r: 22, dmg: b.atk * 1.3, dmgMult: 1.4, life: 3.5, bounce: 1, bfx: { rot: "spin", s: .5 }, onGone: q => bfx(b, "fx-boulder-shatter", q.x, q.y, { ms: 70, s: .5 }) })) } },
+        strike: (b, a) => { const p = bFront(b, a.seq, 2, .7); snd("swing-heavy", { rate: .5 }); for (let k = 0; k < nPh(b, [1, 2, 2]); k++) bq(b, k * rand(.3, .45), () => bshot(b, "fx-boulder", p.x, p.y, k ? leadAng(p.x, p.y, 280) : aimAt(a, () => leadAng(p.x, p.y, 280)), 280, { r: 22, dmg: b.atk * 1.3, dmgMult: 1.4, life: 3.5, bounce: 1, bfx: { rot: "spin", s: 1 }, onGone: q => bfx(b, "fx-boulder-shatter", q.x, q.y, { ms: 70, s: 1.3 }) })) } },
       // Floor crack (phase 2): a ground pound cracks the ice under red marks into freezing water. In phase 3 it ends the combo with a long pant.
       crack: { seq: "atk-crack", eseq: "atk-ecrack", ph: 2, stages: b => std(.4, .4, .12, .2, b.phase === 3 ? 1.5 : 1.0), rng: [0, 800], cd: 5, w: 2, strike: b => crackFloor(b) }
     }
@@ -690,7 +690,7 @@ function summonClone(b) {
 /* ---------- Frost Yeti ---------- */
 function icicleAt(b, x, y) {
   const tell = .8; BFX.push({ x, y: y - 400, t: 0, life: tell, vx: 0, vy: 400 / tell, owner: b, draw: e => { cx.fillStyle = "#dff4ff"; cx.beginPath(); cx.moveTo(e.x - 9, e.y - 46); cx.lineTo(e.x + 9, e.y - 46); cx.lineTo(e.x, e.y); cx.fill(); cx.fillStyle = "#ffffff"; cx.fillRect(e.x - 3, e.y - 42, 3, 22) } });
-  bmark(b, x, y, 46, tell, () => { snd("ice-shatter", { rate: 1.2, vol: .7 }); shake(.25); areaHit(b, x, y, 46, 1); burst(x, y - 20, 14, ["#ffffff", "#bfe6ff", "#8fd0ff"], 220, .4, 5);
+  bmark(b, x, y, 46, tell, () => { snd("ice-shatter", { rate: 1.2, vol: .7 }); shake(.25); areaHit(b, x, y, 46, 1); bfx(b, "fx-spikes", x, y, { ms: 80, s: 1 }); burst(x, y - 20, 14, ["#ffffff", "#bfe6ff", "#8fd0ff"], 220, .4, 5);
     if (b.props.filter(o => !o.gone).length < 6 && dist(x, y, P.x, P.y) > 44 && walkable(x, y)) b.props.push({ x, y, r: 22, kind: "pillar", seed: rand(0, 6) }) }, "rgba(200,230,255,.55)");
 }
 function yetiSlide(b, a, dt) {
@@ -704,7 +704,7 @@ function yetiSlide(b, a, dt) {
 function crackFloor(b) {
   shake(.7); snd("boss-slam"); snd("ice-shatter", { rate: .7 });
   for (let i = 0; i < nPh(b, [0, 5, 7]); i++) { const q = i ? { x: BT.x + rand(-200, 200), y: BT.y + rand(-140, 140) } : ahead(.8, .8, 20), x = q.x, y = q.y; if (!walkable(x, y)) continue;
-    bmark(b, x, y, 50, .8, () => { areaHit(b, x, y, 50, .8); b.holes.push({ x, y, r: 50, t: 0 }); burst(x, y - 6, 12, ["#ffffff", "#bfe6ff", "#3a6aa8"], 200, .4, 5) }, "rgba(255,90,90,.45)") }
+    bmark(b, x, y, 50, .8, () => { areaHit(b, x, y, 50, .8); bfx(b, "fx-spikes", x, y, { ms: 80, s: 1.1 }); b.holes.push({ x, y, r: 50, t: 0 }); burst(x, y - 6, 12, ["#ffffff", "#bfe6ff", "#3a6aa8"], 200, .4, 5) }, "rgba(255,90,90,.45)") }
 }
 function yetiArena(b, dt) {
   if (!b.props) { b.props = []; b.holes = []; b.wall = null }

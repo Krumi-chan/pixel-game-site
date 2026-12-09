@@ -1,6 +1,6 @@
 {
  "out": "assets/sprites/bosses/cinder-golem",
- "src": "~/Desktop/er-work/art-raw/bosses",
+ "src": "~/er-local/art-raw/bosses",
  "sheets": [
   {
    "file": "golem-body.png",

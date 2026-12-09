@@ -1,6 +1,6 @@
 {
  "out": "assets/sprites/bosses/frost-wraith",
- "src": "~/Desktop/er-work/art-raw/bosses",
+ "src": "~/er-local/art-raw/bosses",
  "sheets": [
   {
    "file": "wraith-body.png",
