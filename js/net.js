@@ -90,7 +90,7 @@ const NET = {
     if (!ok(m.x) || !ok(m.y)) return;
     if (!p.has || dist(p.x, p.y, m.x, m.y) > 400) { p.x = m.x; p.y = m.y } // first sight or a teleport: no slide
     const e = m.e || 0; if (e !== p.e) p.ek = T; // when it joined that fight: 2 s before the boss may target it
-    if (m.eq && typeof m.eq === "object") { const q = {}; for (const k of ["weapon", ...GEAR.SLOTS]) if (typeof m.eq[k] === "string" && (GEAR.weapons[m.eq[k]] || GEAR.armor[m.eq[k]])) q[k] = m.eq[k]; p.eq = q } // their gear (sent when it changes and with the 2 s beat)
+    if (m.eq && typeof m.eq === "object") { const q = {}; for (const k of ["weapon", ...GEAR.SLOTS]) if (typeof m.eq[k] === "string" && (GEAR.weapons[m.eq[k]] || GEAR.armor[m.eq[k]])) q[k] = m.eq[k]; if (typeof m.eq.dye === "string" && GEAR.DYES.some(d => d.id === m.eq.dye)) q.dye = m.eq.dye; p.eq = q } // their gear (sent when it changes and with the 2 s beat)
     Object.assign(p, { tx: m.x, ty: m.y, z: ok(m.z) ? m.z : 0, vx: ok(m.vx) ? m.vx : 0, vy: ok(m.vy) ? m.vy : 0, aim: ok(m.aim) ? m.aim : 0, dead: !!m.d, a: String(m.a || "idle-down"), fl: !!m.fl, w: !!m.w, e, ci: 0, /* for now everyone is a Swordsman */ hn: String(m.n || "").slice(0, 14), has: true });
     if (Array.isArray(m.fx) && typeof peerFx === "function") for (const f of m.fx.slice(0, 8)) peerFx(p, f); // their swings and skills (js/game.js, COMBAT)
   },
