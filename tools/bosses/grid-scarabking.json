@@ -1,0 +1,246 @@
+{
+ "out": "assets/sprites/bosses/scarab-king",
+ "src": "~/er-local/art-raw/bosses",
+ "keep": {
+  "atlas": "/private/tmp/claude-501/s/182299941637/scratchpad/old/scarab-queen",
+  "sc": 0.41,
+  "seqs": [
+   "fx-smear",
+   "fx-gold",
+   "fx-sandwave",
+   "fx-scorpion"
+  ]
+ },
+ "sheets": [
+  {
+   "file": "scarabking-body.png",
+   "cell": 128,
+   "base": 117,
+   "rows": [
+    [
+     "idle",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "stagger",
+     2,
+     [
+      0,
+      0
+     ]
+    ],
+    [
+     "dormant",
+     0,
+     [
+      0,
+      3
+     ]
+    ],
+    [
+     "awaken",
+     0,
+     [
+      0,
+      2,
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "scarabking-body.png",
+   "cell": 128,
+   "base": 113,
+   "rows": [
+    [
+     "move",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "death",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    ],
+    [
+     "remains",
+     3,
+     [
+      7
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "scarabking-attacks.png",
+   "cell": 128,
+   "base": 116,
+   "rows": [
+    [
+     "atk-zoom",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-dung",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-horn",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-hatch",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "cast",
+     3,
+     [
+      1,
+      2
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "scarabking-enraged.png",
+   "cell": 128,
+   "base": 110,
+   "rows": [
+    [
+     "e-idle",
+     0,
+     [
+      0,
+      1,
+      2
+     ]
+    ],
+    [
+     "e-move",
+     0,
+     [
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-grief",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "phase",
+     1,
+     [
+      0,
+      1
+     ]
+    ],
+    [
+     "roar",
+     1,
+     [
+      3
+     ]
+    ],
+    [
+     "atk-edung",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "scarabking-enraged.png",
+   "cell": 128,
+   "base": 107,
+   "rows": [
+    [
+     "atk-ehorn",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  }
+ ]
+}

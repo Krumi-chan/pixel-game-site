@@ -41,6 +41,8 @@ def mono(path):
 
 
 def main():
+    # --only a,b re-encodes just those game names (so unchanged sounds keep their files byte for byte).
+    only = set(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else None
     shutil.rmtree(OUT, ignore_errors=True)
     run(sys.executable, 'combat.py')
     run(sys.executable, SKILL / 'scripts/sfx.py', 'render', 'combat.json', '--output', OUT / 'render')
@@ -60,11 +62,13 @@ def main():
         groups[name].append((f, gain))
 
     for old in DEST.glob('*'):
-        if old.suffix in ('.mp3', '.ogg', '.wav'):
+        if old.suffix in ('.mp3', '.ogg', '.wav') and (only is None or re.sub(r'-\d+$', '', old.stem) in only):
             old.unlink()
     counts = {}
     for name, files in sorted(groups.items()):
         counts[name] = len(files)
+        if only is not None and name not in only:
+            continue
         for i, (f, gain) in enumerate(files, 1):
             stem = name if len(files) == 1 else f'{name}-{i}'
             af = f'volume={gain:.2f}dB,aresample=44100'

@@ -1,0 +1,84 @@
+{
+ "out": "assets/sprites/bosses/forgemaster",
+ "src": "~/er-local/art-raw/bosses",
+ "keep": {
+  "atlas": "assets/sprites/bosses/forgemaster",
+  "seqs": "*"
+ },
+ "sheets": [
+  {
+   "file": "forge-fx.png",
+   "cell": 128,
+   "base": 110,
+   "rows": [
+    [
+     "fx-sparks",
+     0,
+     [
+      0,
+      1,
+      2
+     ],
+     {
+      "sc": 0.4
+     }
+    ]
+   ]
+  },
+  {
+   "file": "forge-fx.png",
+   "cell": 128,
+   "base": 100,
+   "rows": [
+    [
+     "fx-ring",
+     0,
+     [
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "forge-fx.png",
+   "cell": 128,
+   "base": 85,
+   "rows": [
+    [
+     "fx-hammer",
+     1,
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     {
+      "sc": 0.3
+     }
+    ]
+   ]
+  },
+  {
+   "file": "forge-fx.png",
+   "cell": 128,
+   "base": 108,
+   "rows": [
+    [
+     "fx-firewave",
+     2,
+     [
+      1,
+      2,
+      3
+     ],
+     {
+      "sc": 0.5
+     }
+    ]
+   ]
+  }
+ ]
+}

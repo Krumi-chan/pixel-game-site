@@ -10,40 +10,68 @@ const CLS = [
   { n: "Paladin", w: "mace", ac: "#ffd45c", s: [135, 70, 12, 14, 9], wn: "Blessed Mace", k: "Holy Light", u: "Divine Judgment", d: "Tough and steady. Heals with light, smites everything nearby.", p: "Holy Guard", pd: "Hold Parry to raise a shield that blocks 70% of frontal damage. Perfect parries heal 8%." },
   { n: "Dragon Knight", w: "spear", ac: "#ff9a4a", s: [125, 60, 15, 11, 10], wn: "Drake Lance", k: "Dragon Breath", u: "Wyrm Descent", d: "Long lance reach, fire breath and a leaping meteor strike.", p: "Dragon Leap", pd: "Jumps go higher and every landing bursts into a ring of fire." }
 ];
-// Weapons: rng reach, arc width, combo multipliers m, rate between ranged shots.
-// Melee (no spam): wind is the wind-up before the hit lands, rec the recovery after each combo hit (no new swing),
-// win the combo window at the end of recovery. A press in the window chains the next hit; an earlier press is
-// dropped, adds a short lockout and breaks the combo, so mashing deals less than timed presses.
+// Weapon movesets by type; the type comes from the equipped weapon (js/gear.js). No spam: every hit has a wind-up
+// (wind), then a recovery (rec) with no new swing; a press in the last win seconds of recovery chains the next hit,
+// an earlier press is dropped with a short lockout and breaks the combo, so mashing deals less than timed presses.
+// Per hit: m damage x, step forward px, rng reach px, arc width (rad), kb knockback, stop hit-stop s, side swing
+// direction, thrust (a straight line instead of an arc), stag (normal foes reel, bosses lose extra poise), act hit time.
+// cm is the charged slash's damage x before CHG.mult; chg scales the last hit's shape for it (arc > 6.3 = all round).
 const WPN = {
-  sword: { rng: 64, arc: 2.3, m: [1.25, 1.4, 2.4], wind: .08, rec: [.35, .35, .6], win: .15 },
-  dagger: { rng: 50, arc: 1.9, m: [.95, 1, 1.9], wind: .05, rec: [.22, .22, .42], win: .13, crit: .3 },
-  axe: { rng: 70, arc: 2.7, m: [1.75, 1.75, 3.1], wind: .14, rec: [.5, .5, .8], win: .17 },
-  mace: { rng: 60, arc: 2.3, m: [1.5, 1.5, 2.6], wind: .11, rec: [.42, .42, .7], win: .16 },
-  spear: { rng: 88, arc: 1.2, m: [1.25, 1.4, 2.5], wind: .09, rec: [.38, .38, .62], win: .15 },
-  bow: { ranged: "arrow", rate: .24, m: [1] }, staff: { ranged: "bolt", rate: .28, m: [1.1] }
+  sword: { win: .16, cm: 1.25, chg: { rng: 1.2, arc: 1.4 }, hits: [
+    { m: 1, wind: .05, rec: .22, step: 16, rng: 66, arc: 2.3, kb: 45, stop: .05, side: 1 },
+    { m: 1.15, wind: .05, rec: .22, step: 18, rng: 66, arc: 2.3, kb: 50, stop: .05, side: -1 },
+    { m: 2, wind: .08, rec: .4, step: 30, rng: 74, arc: 2.9, kb: 120, stop: .085, side: 1, fin: 1, shake: .1 }] },
+  great: { win: .2, cm: 2.4, chg: { rng: 1.3, arc: 9 }, hits: [
+    { m: 2, wind: .2, rec: .42, step: 22, rng: 84, arc: 2.9, kb: 170, stop: .11, side: 1, shake: .25, stag: .5, act: .2 },
+    { m: 3.4, wind: .26, rec: .55, step: 34, rng: 92, arc: 3.5, kb: 240, stop: .14, side: -1, fin: 1, shake: .45, stag: 1.1, act: .22 }] },
+  spear: { win: .17, cm: 1.5, chg: { rng: 1.2, arc: 1.8, step: 16 }, hits: [ // charged: a 360° spin sweep
+    { m: 1.5, wind: .07, rec: .24, step: 22, rng: 112, arc: .5, kb: 70, stop: .05, thrust: 1 },
+    { m: 2.1, wind: .11, rec: .42, step: 12, rng: 94, arc: 3.6, kb: 110, stop: .075, side: 1, fin: 1, shake: .12 }] },
+  dagger: { win: .12, cm: 1.1, crit: .1, chg: { rng: 1.15, arc: 9, step: 40 }, hits: [
+    { m: .7, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: 1, act: .1 },
+    { m: .7, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: -1, act: .1 },
+    { m: .7, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: 1, act: .1 },
+    { m: .7, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: -1, act: .1 },
+    { m: 1.3, wind: .05, rec: .32, step: 24, rng: 56, arc: 2.4, kb: 90, stop: .07, side: 1, fin: 1, shake: .08 }] }
 };
+const wtype = () => gear.weapon().type, wacc = () => gear.weapon().accent;
 // Melee timing shared by all melee weapons: lock is the lockout added by a too-early press, grace the time after
 // recovery in which a press still chains the combo.
 const MEL = { lock: .15, grace: .1 };
 // Hold to charge (melee): charging shows after start s of holding; half and full are the hold times for each level.
-// mult is the damage of the charged slash against a tapped first hit; counter/heal are the charged parry's damage
-// and the Paladin's heal (share of max HP) for each level.
-const CHG = { start: .2, half: .6, full: 1.2, mult: [1, 1.8, 3], wind: .07, rng: 1.15, arc: 1.4, kb: [0, 170, 240], stop: [0, .1, .15], counter: [0, 2.2, 3.5], heal: [0, .06, .12] };
+// mult is the damage of the charged slash against cm; counter is the charged parry's damage for each level.
+const CHG = { start: .2, half: .6, full: 1.2, mult: [1, 1.8, 3], wind: .07, kb: [0, 170, 240], stop: [0, .1, .15], counter: [0, 2.2, 3.5], heal: [0, 0, 0] };
+// Chain dash (Hyper Light Drifter): a short, very fast dash with brief i-frames (shorter than the dash). A press
+// inside win (s after the last dash started) chains the next dash, up to max in a row; inside perf it is a perfect
+// chain (sparkle, longer i-frames). A press before the window is mistimed: the chain ends and the dash rests miss s.
+// A fresh dash needs rest s after the last one; a full chain rests cd s.
+const DASH = { t: .14, sp: 1300, ifr: .11, win: [.13, .23], perf: [.16, .21], max: 3, rest: .2, cd: .45, miss: .35 };
 // Effects from js/fx.js (weapon-fx) when it is loaded; drawCharge keeps its own glow when it is not.
 const fxOn = () => typeof (window.FX || FX).play === "function";
 const fxPlay = (n, x, y, o) => { if (fxOn()) (window.FX || FX).play(n, x, y, o) };
-const me = { name: "Hero", ci: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, bossT: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", quest: null };
-// No levels or XP: the hero only grows through gold upgrades, so every fight is about skill.
+// Reduced effects: OPT.lowFx (Settings checkbox in js/ui.js) trims particles, slow-mo, zoom punches and camera kicks.
+const lowFx = () => typeof OPT !== "undefined" && !!OPT.lowFx;
+// Impact frame on a big hit (charged slash or ultimate on a boss): a short freeze, one dark frame and a radial burst of
+// speed lines (js/fx.js). At most every .25 s; reduced effects drop the dark frame and halve the lines.
+function impactFrame(x, y, col) {
+  if (T < (P.impT || 0)) return; P.impT = T + .25; hitstop(.06);
+  if (FX.impact) FX.impact(x, y, col, lowFx()); ring(x, y, 10, 120, "#ffffff", .25, 5); sparks(x, y, lowFx() ? 6 : 18, ["#ffffff", col], 520);
+}
+// Directional camera kick along a: the camera follow eases it back (off with screen shake or reduced effects).
+function kick(a, s) { if (lowFx() || (typeof OPT !== "undefined" && !OPT.shake)) return; CAM.x += Math.cos(a) * s; CAM.y += Math.sin(a) * s }
+const me = { name: "Hero", ci: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp: 2, mp: 1, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, eq: Object.assign({}, GEAR.DEFAULT_EQ), inv: { mats: {}, items: {} }, seen: {}, pity: {}, bosses: {}, bossT: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", quest: null };
+// No levels, XP or stat points: base HP is 100 and everything else comes from gear (js/gear.js) plus skill.
+// g is the raw gear.stats(); dashT is the dash cooldown after a full chain (the HUD's dash bar).
 function stats() {
-  const c = CLS[me.ci].s, u = me.up;
+  const g = gear.stats(), m = g.mod, fury = P.fury > 0;
   return {
-    mhp: c[0] + u.heart * 20, mmp: c[1],
-    atk: c[2] * (1 + .12 * u.wpn) * (P.fury > 0 ? 1.6 : 1), def: c[3] + u.arm * 3,
-    mel: 1, mag: 1, dashT: .55,
-    spd: c[4] / 10 * (1 + (u.boots ? .12 : 0)) * (P.fury > 0 ? 1.3 : 1), crit: (WPN[CLS[me.ci].w].crit || .1) + (u.ring ? .1 : 0)
+    mhp: 100 + g.hp, mmp: 50, atk: g.dmg * m.atk * (fury ? 1.6 : 1), def: g.def, mel: 1, mag: 1, dashT: DASH.cd * m.dashCd,
+    spd: m.spd * (fury ? 1.3 : 1), crit: .1 + (WPN[g.type].crit || 0) + m.crit, g
   };
 }
-const P = { x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 2, chargeT: 0, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, windT: 0, queued: 0, mash: 0, held: 0, chg: 0, chgT: 0, chgOn: false, rel: 0, swingLv: 0, chgLv: 0, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
+// Old progression hooks kept as harmless no-ops, so any caller still loads.
+function gainXp() { } function levelUp() { }
+const P = { x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 3, chargeT: 0, dashN: 0, dashCd: 0, hit: null, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, windT: 0, queued: 0, mash: 0, held: 0, chg: 0, chgT: 0, chgOn: false, rel: 0, swingLv: 0, chgLv: 0, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
 const PROJ = [], HAZ = [], LOOT = [], GHOST = [];
 
 /* ---------- Damage ---------- */
@@ -55,7 +83,7 @@ function hurtPlayer(raw, src, kind) {
   if (kind !== "area" && kind !== "unparryable") {
     const ang = Math.atan2(sy - P.y, sx - P.x);
     if (P.parryT > 0) { doParry(src, P.parryT > .1); return "parry" }
-    if (P.atkT > 0 && Math.abs(angDiff(ang, P.aim)) < WPN[CLS[me.ci].w].arc / 2 + .3 && !WPN[CLS[me.ci].w].ranged) { doParry(src, false); return "parry" }
+    if (P.atkT > 0 && P.hit && Math.abs(angDiff(ang, P.aim)) < clamp(P.hit.arc, 1.2, 3.6) / 2 + .3) { doParry(src, false); return "parry" }
   }
   let guard = 1; // Paladin Holy Guard: a held shield soaks frontal hits
   if (me.ci === 5 && (act("parry") || MOUSE.r) && Math.abs(angDiff(Math.atan2(sy - P.y, sx - P.x), P.aim)) < 1.3) { guard = .3; sparks(P.x + Math.cos(P.aim) * 20, P.y - 30 + Math.sin(P.aim) * 20, 8, ["#fff7c0", "#ffd45c"], 260); snd("parry", { rate: .7, vol: .6 }) }
@@ -67,10 +95,11 @@ function hurtPlayer(raw, src, kind) {
   return true;
 }
 function doParry(src, perfect) {
-  P.parryT = 0; P.parryCd = .05; P.charges = 2; P.iframes = Math.max(P.iframes, .35); P.counter = 1.2;
+  P.parryT = 0; P.parryCd = .05; P.dashCd = 0; P.dashN = 0; P.iframes = Math.max(P.iframes, .35); P.counter = 1.2;
   me.ult = Math.min(100, me.ult + (perfect ? 18 : 12));
   const x = src ? (src.x + P.x) / 2 : P.x, y = src ? (src.y + P.y) / 2 - 28 : P.y - 30;
   hitstop(perfect ? .16 : .1); slowmo(perfect ? .45 : .25, .3); flash(perfect ? .45 : .25, "#fff6d8"); shake(.4); FX.zoom = perfect ? .08 : .05;
+  fxPlay("parry-flash", x, y, { scale: perfect ? 2.5 : 2 });
   ring(x, y, 6, perfect ? 110 : 70, "#ffffff", .35, 6); ring(x, y, 4, perfect ? 70 : 46, "#ffd86b", .45, 4);
   sparks(x, y, perfect ? 26 : 16, ["#ffffff", "#ffe9a8", "#ffd86b"], 520); glow(x, y, perfect ? 120 : 80, "rgba(255,240,190,.9)", .3);
   for (let i = 0; i < 4; i++) part({ x, y, life: .25, size: 3, col: "#ffffff", kind: "spark", vx: Math.cos(i * 1.57 + .78) * 900, vy: Math.sin(i * 1.57 + .78) * 900, drag: 12, add: 1 });
@@ -85,11 +114,11 @@ function doParry(src, perfect) {
 }
 // Charged parry: dash to the attacker and cut with the stored charge; the attacker staggers longer. A Swordsman's perfect one is a charged Riposte and cuts deeper.
 function chargedCounter(e, lv, perfect) {
-  const a = Math.atan2(e.y - P.y, e.x - P.x), d = Math.max(0, dist(P.x, P.y, e.x, e.y) - (e.r || 16) - 24), col = CLS[me.ci].ac;
+  const a = Math.atan2(e.y - P.y, e.x - P.x), d = Math.max(0, dist(P.x, P.y, e.x, e.y) - (e.r || 16) - 24), col = wacc();
   for (let i = 0; i < 5; i++) GHOST.push({ x: P.x + Math.cos(a) * d * i / 5, y: P.y + Math.sin(a) * d * i / 5, z: P.z, dir: P.dir, f: P.lastF, t: .25 });
   moveEnt(P, Math.cos(a) * d, Math.sin(a) * d); P.aim = a; P.swingAt = T;
   e.stagger = Math.max(e.stagger || 0, 1.6 + .6 * lv); if (!e.boss) { e.st = "rec"; e.t = e.stagger }
-  snd("charged-slash"); snd("swing-heavy", { rate: .8 });
+  snd("charge-release"); snd("hit-heavy");
   setTimeout(() => { if (e.dead) return; const y = e.y - (e.h || 40) / 2; slashFx(e.x, y, a, 100, 3.8, "#ffffff", .35, 20); slashFx(e.x, y, a + 1.2, 90, 3, col, .35, 14); ring(e.x, y, 6, 90 + 30 * lv, "#ffe27a", .35, 5); fxPlay("charge-full", e.x, y, { ang: a, flip: Math.cos(a) < 0, scale: 1 });
     dealDmg(e, CHG.counter[lv] * (perfect ? me.ci === 0 ? 1.8 : 1.3 : 1), { kb: 200, ang: a, stop: .14, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, lv > 1 ? "CHARGED COUNTER!" : "COUNTER!", "#ffe27a", true) }, 60);
 }
@@ -97,7 +126,7 @@ function riposte(e) {
   const a = Math.atan2(e.y - P.y, e.x - P.x), d = Math.max(0, dist(P.x, P.y, e.x, e.y) - (e.r || 16) - 24);
   for (let i = 0; i < 5; i++) GHOST.push({ x: P.x + Math.cos(a) * d * i / 5, y: P.y + Math.sin(a) * d * i / 5, z: P.z, dir: P.dir, f: P.lastF, t: .25 });
   moveEnt(P, Math.cos(a) * d, Math.sin(a) * d); P.aim = a;
-  setTimeout(() => { if (e.dead) return; slashFx(e.x, e.y - (e.h || 40) / 2, a, 90, 3.4, "#ffffff", .3, 18); slashFx(e.x, e.y - (e.h || 40) / 2, a + 1.2, 80, 2.6, CLS[0].ac, .3, 12); dealDmg(e, 3, { kb: 120, ang: a, stop: .1, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, "RIPOSTE!", "#cfe6ff", true) }, 60);
+  setTimeout(() => { if (e.dead) return; slashFx(e.x, e.y - (e.h || 40) / 2, a, 90, 3.4, "#ffffff", .3, 18); slashFx(e.x, e.y - (e.h || 40) / 2, a + 1.2, 80, 2.6, wacc(), .3, 12); dealDmg(e, 3, { kb: 120, ang: a, stop: .1, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, "RIPOSTE!", "#cfe6ff", true) }, 60);
 }
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; return d };
 function playerDie() {
@@ -106,7 +135,8 @@ function playerDie() {
 }
 function respawn() {
   P.dead = false; P.pose = null; const st = stats(); me.hp = st.mhp; me.mp = st.mmp; P.x = SPAWN.x; P.y = SPAWN.y; P.iframes = 2; P.z = 0;
-  me.gold = Math.floor(me.gold * .85); if (window.resetFoes) resetFoes(); CAM.x = P.x; CAM.y = P.y;
+  P.dashN = 0; P.dashCd = 0; P.chg = P.held = P.rel = 0; // death costs nothing (no gold loss): back at the plaza
+  if (window.resetFoes) resetFoes(); CAM.x = P.x; CAM.y = P.y;
 }
 // Damage an enemy or boss from the player. Returns damage dealt.
 function dealDmg(e, mult, o = {}) {
@@ -116,18 +146,27 @@ function dealDmg(e, mult, o = {}) {
   let crit = back || Math.random() < st.crit + (o.critBonus || 0) || P.counter > 0 && !o.noCounter;
   if (back) mult *= 1.5;
   if (me.ci === 4) mult *= 1 + .6 * (1 - Math.max(0, me.hp) / st.mhp); // Berserker: Bloodlust
-  if (P.counter > 0 && !o.noCounter) { P.counter = 0; mult *= 1.5 }
-  if (e.stagger > 0) mult *= 1.5;
-  const d = Math.max(1, Math.round(st.atk * mult * ((o.mag ?? P.casting) ? st.mag : st.mel) * rand(.9, 1.1) * (crit ? 1.8 : 1) * (e.dmgMul ? e.dmgMul(o) : 1))); // dmgMul: boss armour (Golem), stuck or cracked bosses take more
-  e.hp -= d; e.flash = .12; me.ult = Math.min(100, me.ult + (o.ultGain ?? 2.5));
+  let k = (crit ? 1.8 : 1) * (e.dmgMul ? e.dmgMul(o) : 1); // bonus factor: crit, counter, stagger, boss weak points (dmgMul)
+  if (P.counter > 0 && !o.noCounter) { P.counter = 0; k *= 1.5 }
+  if (e.stagger > 0) k *= 1.5;
+  if (e.boss) k = Math.min(k, 3); // stacked bonuses reached ~8x on a cracked Golem: cap at x3, still multiplicative below it
+  const d = Math.max(1, Math.round(st.atk * mult * ((o.mag ?? P.casting) ? st.mag : st.mel) * rand(.9, 1.1) * k)); // dmgMul: boss armour (Golem), stuck or cracked bosses take more
+  const heavy = crit || (o.stop ?? 0) >= .08;
+  e.hp -= d; e.flash = heavy ? .16 : .12; me.ult = Math.min(100, me.ult + (o.ultGain ?? 2.5));
   if (e.boss && window.NET) NET.dmg(e, d); // multiplayer: the other players in this fight take it off their copy too
   if (P.fury > 0) me.hp = Math.min(stats().mhp, me.hp + d * .1);
   const kb = o.kb ?? 60, a = o.ang ?? Math.atan2(e.y - P.y, e.x - P.x);
   if (!e.boss) { e.kx = Math.cos(a) * kb * 6; e.ky = Math.sin(a) * kb * 6 }
-  popText(e.x + rand(-10, 10), e.y - (e.h || 50) - 10, (crit ? "✦" : "") + d, crit ? "#ffd86b" : "#ffffff", crit);
-  sparks(e.x, e.y - (e.h || 40) / 2, crit ? 12 : 7, o.cols || ["#ffffff", "#ffe9a8", CLS[me.ci].ac], 380, a, .9);
+  // Damage number: pops in big and settles (grow < 0); crits bigger, gold, and flung higher.
+  part({ x: e.x + rand(-10, 10), y: e.y - (e.h || 50) - 10, vx: rand(-30, 30), vy: crit ? -150 : heavy ? -120 : -95, life: crit ? 1.1 : .8, size: crit ? 32 : heavy ? 24 : 18, grow: crit ? -14 : -8, col: crit ? "#ffd86b" : heavy ? "#ffe2c0" : "#ffffff", kind: "txt", s: (crit ? "✦" : "") + d, g: 180 });
+  const ey = e.y - (e.h || 40) / 2, cols = o.cols || ["#ffffff", "#ffe9a8", wacc()];
+  sparks(e.x, ey, lowFx() ? 4 : crit ? 14 : heavy ? 10 : 7, cols, 380, a, .9);
+  // Shards in the weapon's element colour and the foe's own colour, thrown along the hit and falling.
+  if (!lowFx()) for (let i = 0, n = crit ? 9 : heavy ? 7 : 4; i < n; i++) { const b = a + rand(-.7, .7), v = rand(120, 300); part({ x: e.x, y: ey, vx: Math.cos(b) * v, vy: Math.sin(b) * v - 120, g: 760, drag: 2, life: rand(.35, .6), size: pick([2, 4]), col: i % 2 ? cols[2] : e.col || cols[1] }) }
   if (!FX.hit(e, a, crit, o)) ring(e.x, e.y - (e.h || 40) / 2, 4, crit ? 46 : 28, "#ffffff", .14, crit ? 4 : 3); // impact pop (js/fx.js sheet)
-  if (o.stop !== 0) hitstop(FX.freeze(o.stop ?? (crit ? .07 : .045))); shake(crit ? .2 : .1);
+  if (o.stop !== 0) { const hs = o.stop ?? (crit ? .07 : .045); hitstop(FX.freeze(hs)); shake(.06 + hs * 2 + (crit ? .1 : 0)); kick(a, 2 + hs * 60 + (crit ? 3 : 0)) } else shake(.05);
+  if (e.boss && ((P.hit && P.hit.chg && T - P.swingAt < .3 && !(o.mag ?? P.casting)) || T < (P.ultUntil || 0))) impactFrame(e.x, e.y - (e.h || 40) / 2, wacc());
+  if (e.boss && e.hp <= 0 && !lowFx()) { slowmo(.6, .25); FX.zoom = Math.max(FX.zoom, .16); flash(.4, "#ffffff"); hitstop(.16) } // boss kill punch
   snd(crit ? "hit-crit" : "enemy-hit", { vol: .9 });
   if (e.hp <= 0) killFoe(e);
   return d;
@@ -147,18 +186,21 @@ function assist(a, range, cone) {
   return best ? Math.atan2(best.y - (best.h || 40) / 2 - (P.y - 28), best.x - P.x) : a;
 }
 function updPlayer(dt) {
+  { const w = gear.weapon(), c = CLS[me.ci]; c.k = w.skill.n; c.u = w.ult.n } // HUD labels follow the weapon's skill and ultimate
+  FX.flashMax = lowFx() ? .12 : .3; // full-screen flash peak (photosensitivity): never a white-out, faint with reduced effects
+  if (lowFx()) { FX.zoom = Math.min(FX.zoom, .03); FX.slow = Math.min(FX.slow, .1) } // reduced effects: no long slow-mo or zoom punch from anyone
   if (P.dead) return;
-  const st = stats(), c = CLS[me.ci], wp = WPN[c.w];
-  for (const k of ["iframes", "dash", "atkCd", "atkT", "comboT", "parryT", "parryCd", "skillCd", "fireCd", "fury", "storm", "spin", "breath", "counter"]) P[k] -= dt;
+  const st = stats(), c = CLS[me.ci], wp = WPN[st.g.type];
+  for (const k of ["iframes", "dash", "dashCd", "atkCd", "atkT", "comboT", "parryT", "parryCd", "skillCd", "fireCd", "fury", "storm", "spin", "breath", "counter"]) P[k] -= dt;
   for (const k in P.buf) if ((P.buf[k] -= dt) <= 0) delete P.buf[k];
   if (P.pin && P.pin(dt)) return; // held by a boss (grab, swallow, frozen): js/bosses.js runs it
-  if (P.charges < 2) { P.chargeT += dt; if (P.chargeT > st.dashT) { P.charges++; P.chargeT = 0 } }
+  { const max = DASH.max + st.g.mod.dashes; if (P.dashCd <= 0 && T - (P.dashAt ?? -9) > DASH.win[1] + st.g.mod.perfect) P.dashN = 0; P.charges = P.dashCd > 0 ? Math.max(0, max - P.dashN) : max; P.chargeT = clamp(st.dashT - P.dashCd, 0, st.dashT) } // HUD dash pips (js/ui.js)
   me.mp = Math.min(st.mmp, me.mp + (4 + st.mmp * .02) * dt);
-  if (T - P.lastHit > 5) me.hp = Math.min(st.mhp, me.hp + st.mhp * .012 * dt);
+  if (T - P.lastHit > 5) me.hp = Math.min(st.mhp, me.hp + st.mhp * .012 * st.g.mod.regen * dt);
   P.aim = aimInput();
   if (actTap("attack") || MOUSE.lp) P.buf.atk = .18;
   if (actTap("parry") || MOUSE.rp) P.buf.parry = .12;
-  if (actTap("dash")) P.buf.dash = .14;
+  const dashTap = actTap("dash");
   if (actTap("jump")) P.buf.jump = .12;
   if (actTap("skill")) P.buf.skill = .15;
   if (actTap("ult")) P.buf.ult = .2;
@@ -170,7 +212,10 @@ function updPlayer(dt) {
   if (P.mv && !MOUSE.used) P.aim = Math.atan2(iy, ix);
   const slow = (P.fireCh >= 0 || P.bowCh >= 0 ? .55 : 1) * (P.atkT > 0 ? .45 : 1) * (P.breath > 0 ? .5 : 1) * (P.chgOn ? .5 : 1);
   const sp = 175 * st.spd * slow * (P.mud || 1), k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * (P.ice ? .12 : 1) * dt); // mud: icy water slows, ice: slippery floor (set by bosses each frame)
-  if (P.dash > 0) { const u = 1 - P.dash / .15; const s = 900 * (1 - u * u * .7); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; if (Math.random() < .9) GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, f: P.lastF, t: .22 }) }
+  if (dashTap) dashPress(ix, iy, st);
+  if (P.buf.dash && P.dashCd <= 0 && P.dash <= 0 && !P.cuts) { delete P.buf.dash; doDash(ix, iy, st, 0) }
+  if (P.dash > 0 && P.phantom) for (const e of allFoes()) if (!e.dead && !P.phantom.has(e) && dist(P.x, P.y, e.x, e.y) < (e.r || 16) + 22) { P.phantom.add(e); dealDmg(e, .8, { kb: 0, stop: .03, ang: Math.atan2(P.dashV[1], P.dashV[0]) }); slashFx(e.x, e.y - (e.h || 40) / 2, Math.atan2(P.dashV[1], P.dashV[0]), 40, 1.2, "#ffffff", .15, 6) }
+  if (P.dash > 0) { const u = 1 - P.dash / DASH.t; const s = DASH.sp * (1 - u * .8); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, f: P.lastF, t: P.dashN >= 2 ? .36 : .24, col: P.dashPerf === P.dashAt ? "#ffffff" : P.dashN >= 2 ? (P.dashN > 2 ? "#ff5a6e" : "#ff9aa8") : wacc() }) } // chain dashes 2 and 3 leave a longer crimson trail
   else if (P.hop) { P.vx *= .98; P.vy = Math.max(P.vy, 160) }
   else { P.vx = lerp(P.vx, ix * sp, k); P.vy = lerp(P.vy, iy * sp, k) }
   if (P.cuts) P.vx = P.vy = 0;
@@ -192,29 +237,10 @@ function updPlayer(dt) {
   } else if (P.hop) {
     P.z = 0; if (!boxHits(P.x, P.y, P.hw, P.hh, false, 0)) { P.hop = false; land() }
   }
-  // Dash: two charges, short i-frames, cancels attack recovery.
-  if (P.buf.dash && P.charges > 0 && P.dash <= 0 && !P.cuts) {
-    delete P.buf.dash; P.charges--; P.chargeT = 0; P.dash = .15; P.iframes = Math.max(P.iframes, .18); P.atkCd = Math.min(P.atkCd, .05); P.atkT = 0; P.windT = 0; P.queued = 0; P.mash = 0; P.comboT = 0;
-    let dx = ix, dy = iy; if (!dx && !dy) { dx = Math.cos(P.aim); dy = Math.sin(P.aim) } const l = Math.hypot(dx, dy); P.dashV = [dx / l, dy / l];
-    P.dashEnd = .2; if (me.ci === 1) P.castAt = T; else P.rollAt = T; snd("dash"); burst(P.x, P.y - 4, 10, dustCols(), 140, .35, 4); ring(P.x, P.y, 4, 30, "rgba(255,255,255,.7)", .25, 3); P.sq = .15;
-    if (me.ci === 1) { // Mage: Blink
-      const ox = P.x, oy = P.y; ring(ox, oy - 20, 8, 90, "#cfeeff", .4, 6); burst(ox, oy - 20, 20, ["#ffffff", "#bfe6ff", "#c58bff"], 260, .5, 5); snd("ice-shatter", { vol: .6 });
-      for (const e of allFoes()) if (!e.dead && dist(ox, oy, e.x, e.y) < 90 + (e.r || 16)) { e.frozen = Math.max(e.frozen || 0, 1.4); dealDmg(e, .6, { kb: 0, stop: 0, mag: 1 }) }
-      moveEnt(P, P.dashV[0] * 150, P.dashV[1] * 150, P.z > 0, 0); P.dash = .02; glow(P.x, P.y - 20, 60, "rgba(200,160,255,.7)", .25); burst(P.x, P.y - 20, 14, ["#ffffff", "#c58bff"], 200, .4, 4);
-    }
-    if (me.ci === 3) for (let i = -1; i <= 1; i++) { const b = P.aim + i * .14; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 720, vy: Math.sin(b) * 720, kind: "arrow", mine: true, mult: .6, pierce: 0, life: .7, trail: "#e9ffcf" }) } // Archer: Evasive Shot
-  }
   if (P.dashEnd !== undefined) P.dashEnd -= dt;
-  if (P.buf.parry && P.parryCd <= 0 && !P.cuts) { delete P.buf.parry; P.parryT = .2; P.parryCd = .42; snd("swing", { rate: 1.5, vol: .5 }); ring(P.x, P.y - 28, 30, 18, "rgba(255,246,216,.9)", .18, 3) }
+  if (P.buf.parry && P.parryCd <= 0 && !P.cuts) { delete P.buf.parry; P.parryT = .2 + st.g.mod.parry; P.parryCd = .42; snd("swing", { rate: 1.5, vol: .5 }); ring(P.x, P.y - 28, 30, 18, "rgba(255,246,216,.9)", .18, 3) }
   // Attacks
-  if (!wp.ranged) meleeInput(dt, st, wp);
-  else if (c.w === "staff" && P.buf.atk && P.atkCd > MEL.grace) { delete P.buf.atk; if (!P.mash) { P.mash = 1; P.atkCd += MEL.lock } } // staff press too early: dropped, one short lockout per shot, like melee
-  else if (P.buf.atk && P.atkCd <= 0 && P.dash <= 0 && !P.cuts && c.w === "staff") { delete P.buf.atk; P.atkCd = wp.rate; P.mash = 0; magicBolt(1) }
-  if (c.w === "bow") {
-    if ((act("attack") || MOUSE.l) && P.atkCd <= 0 && P.bowCh < 0 && !P.cuts) P.bowCh = 0;
-    if (P.bowCh >= 0) { P.bowCh += dt; if (P.bowCh > .9 && Math.random() < .4) part({ x: P.x + Math.cos(P.aim) * 26, y: P.y - 28 + Math.sin(P.aim) * 26, vx: rand(-30, 30), vy: rand(-30, 30), life: .3, size: 3, col: "#e9ffcf", add: 1 });
-      if (!act("attack") && !MOUSE.l) { shootArrow(P.bowCh); P.bowCh = -1; P.atkCd = wp.rate } }
-  }
+  meleeInput(dt, st, wp);
   if (P.atkT > 0) meleeHits(st, wp);
   // Fireball: hold R to grow it, release to throw.
   if (act("fire") && P.fireCd <= 0 && P.fireCh < 0 && me.mp >= 12) { P.fireCh = 0; snd("magic-cast", { vol: .6 }) }
@@ -224,7 +250,7 @@ function updPlayer(dt) {
     part({ x: hx + Math.cos(a) * r, y: hy + Math.sin(a) * r, vx: -Math.cos(a) * r * 3, vy: -Math.sin(a) * r * 3, life: .25, size: 4, col: pick(["#ffd27a", "#ff8a3a", "#fff2c0"]), add: 1 });
     if (!act("fire")) { castFireball(P.fireCh); P.fireCh = -1; P.fireCd = .45 }
   }
-  if (P.buf.skill && P.skillCd <= 0 && !P.cuts) { delete P.buf.skill; if (me.mp >= 18) { me.mp -= 18; useSkill(st) } else { popText(P.x, P.y - 70, "Not enough MP", "#9fc3ff"); snd("error") } }
+  if (P.buf.skill && P.skillCd <= 0 && !P.cuts) { delete P.buf.skill; if (me.mp >= gear.skill().mp) { me.mp -= gear.skill().mp; useSkill(st) } else { popText(P.x, P.y - 70, "Not enough MP", "#9fc3ff"); snd("error") } }
   if (P.buf.ult) { delete P.buf.ult; if (me.ult >= 100 && !P.cuts) useUlt(st); else if (me.ult < 100) { popText(P.x, P.y - 70, "Ultimate " + Math.floor(me.ult) + "%", "#ffd86b"); snd("error") } }
   updSkills(dt, st);
   if (actTap("hp")) useItem("hp"); if (actTap("mp")) useItem("mp"); if (actTap("elixir")) useItem("elixir");
@@ -244,26 +270,56 @@ function land() {
     P.atkCd = .3;
   }
 }
+// A dash press: chains inside the window (perfect in its middle), is dropped with a rest when too early, or starts a
+// fresh dash (buffered briefly if the dash is still resting).
+function dashPress(ix, iy, st) {
+  if (P.cuts || P.dead) return;
+  const m = st.g.mod, max = DASH.max + m.dashes, age = T - (P.dashAt ?? -9);
+  if (P.dashN > 0 && P.dashN < max && age >= DASH.win[0] && age <= DASH.win[1] + m.perfect) return doDash(ix, iy, st, age >= DASH.perf[0] - m.perfect / 2 && age <= DASH.perf[1] + m.perfect / 2 ? 2 : 1);
+  if (P.dashN > 0 && age < DASH.win[0]) { // mistimed: too early, the chain ends
+    if (!P.dashMiss) { P.dashMiss = 1; P.dashN = max; P.dashCd = Math.max(P.dashCd, DASH.t - age + DASH.miss); burst(P.x, P.y - 4, 5, ["#8a8494", "#5a5466"], 60, .3, 3) } return }
+  if (P.dashCd <= 0) return doDash(ix, iy, st, 0);
+  P.buf.dash = .1;
+}
+// chain: 0 fresh dash, 1 chained, 2 perfect chain. Cancels a swing's wind-up and recovery; a stored charge survives.
+function doDash(ix, iy, st, chain) {
+  const m = st.g.mod, max = DASH.max + m.dashes;
+  P.dashN = chain ? P.dashN + 1 : 1; P.dashAt = T; P.dashMiss = 0; delete P.buf.dash;
+  P.dash = DASH.t; P.iframes = Math.max(P.iframes, DASH.ifr + (chain === 2 ? .06 : 0));
+  P.dashCd = DASH.t + (P.dashN >= max ? DASH.cd : DASH.rest) * m.dashCd;
+  P.atkCd = Math.min(P.atkCd, .05); P.windT = 0; P.queued = 0; P.mash = 0; P.comboT = 0;
+  let dx = ix, dy = iy; if (!dx && !dy) { dx = Math.cos(P.aim); dy = Math.sin(P.aim) } const l = Math.hypot(dx, dy); P.dashV = [dx / l, dy / l];
+  P.dashEnd = DASH.t + .14; P.rollAt = T; P.sq = .15;
+  P.phantom = T - (P.swingAt ?? -9) < .25 ? new Set() : null; // swing then dash: a phantom strike cuts through foes on the dash path
+  burst(P.x, P.y - 4, 8, dustCols(), 140, .3, 4); ring(P.x, P.y, 4, 26, "rgba(255,255,255,.6)", .2, 3);
+  if (chain === 2) {
+    P.dashPerf = T; snd("dash-perfect"); flash(.06, "#fff6d8"); glow(P.x, P.y - 26, 46, "rgba(255,250,230,.8)", .18);
+    sparks(P.x, P.y - 26, 14, ["#ffffff", "#fff6d8", wacc()], 340); fxPlay("dash-perfect", P.x, P.y - 26, { scale: 2 });
+  } else snd(chain ? "dash-chain" : "dash", chain ? { rate: 1 + .08 * P.dashN } : undefined);
+  if (chain) fxPlay("dash-trail", P.x - P.dashV[0] * 24, P.y - 26 - P.dashV[1] * 24, { ang: Math.atan2(P.dashV[1], P.dashV[0]), scale: 2 });
+}
 const dustCols = () => ({ s: ["#ffffff", "#dfefff"], d: ["#f1d3a0", "#d9b07a"], v: ["#9c7a8c", "#6d5466"], g: ["#b8d79a", "#8fb97a"], h: ["#e8cfc6", "#cbb0aa"] })[regAt(P.x, P.y)] || ["#ddd"];
 function footDust() { part({ x: P.x + rand(-6, 6), y: P.y, vx: rand(-15, 15), vy: rand(-25, -5), life: .35, size: 4, col: pick(dustCols()) }); snd("footstep", { vol: .25 }) }
 
-// Melee input: a press swings, chains in the combo window, or is dropped with a lockout when too early.
-// Holding the button charges; the level reached stays stored through rolls and hits until it is released or spent.
+// Melee input: a press swings, chains in the combo window, or is dropped with a lockout when too early. A press
+// during a dash becomes a lunge as the dash ends. Holding the button charges; the level reached stays stored through
+// dashes and hits until it is released or spent.
 function meleeInput(dt, st, wp) {
   const press = P.buf.atk, down = act("attack") || MOUSE.l; delete P.buf.atk; // melee never buffers: a press counts only at the moment it lands
   if (press && !P.cuts) {
     if (P.z > 0) { if (P.atkCd <= 0 && P.dash <= 0) { P.plunge = true; P.vz = Math.min(P.vz, -500) } }
     else {
       P.held = 1; P.chgT = 0;
-      if (P.atkCd <= 0 && P.windT <= 0 && P.dash <= 0) startSwing(wp, P.comboT > 0 && !P.mash);
+      if (P.dash > 0) P.queued = 2; // dash into attack: a lunge
+      else if (P.atkCd <= 0 && P.windT <= 0) startSwing(wp, P.comboT > 0 && !P.mash);
       else if (P.atkCd <= wp.win && !P.mash) P.queued = 1; // timed press: the next combo hit starts as recovery ends
       else if (!P.queued && !P.mash) { P.mash = 1; P.atkCd += MEL.lock } // too early: dropped, short lockout, combo broken
     }
   }
   if (P.held) {
-    if (!down) { P.held = 0; P.chgOn = false; P.chgT = 0; if (P.chg) P.rel = 1 } // released mid-roll: fires when the roll ends
+    if (!down) { P.held = 0; P.chgOn = false; P.chgT = 0; if (P.chg) P.rel = 1 } // released mid-dash: fires when the dash ends
     else {
-      if (P.dash <= 0) P.chgT += dt; // charging pauses during a roll; the stored level stays
+      if (P.dash <= 0) P.chgT += dt * st.g.mod.chg; // charging pauses during a dash; the stored level stays
       if (!P.chgOn && P.chgT >= CHG.start) { P.chgOn = true; P.fxT = 0; snd("sword-charge", { vol: .7 }) }
       const lv = P.chgT >= CHG.full ? 2 : P.chgT >= CHG.half ? 1 : 0;
       if (lv > P.chg) chargeUp(lv);
@@ -271,53 +327,83 @@ function meleeInput(dt, st, wp) {
   }
   if ((P.chgOn || P.chg) && (P.fxT = (P.fxT || 0) - dt) <= 0) { P.fxT = .4; fxPlay("charge-loop", P.handX ?? P.x, P.handY ?? P.y - 28, { ang: P.aim, flip: Math.cos(P.aim) < 0, scale: P.chg > 1 ? 1.3 : 1 }) }
   if (P.rel && P.dash <= 0 && P.atkCd <= 0 && P.windT <= 0 && !P.cuts) chargedRelease(wp);
-  if (P.queued && P.atkCd <= 0 && P.windT <= 0 && P.dash <= 0 && !P.cuts) { P.queued = 0; startSwing(wp, true) }
+  if (P.queued && P.atkCd <= 0 && P.windT <= 0 && P.dash <= 0 && !P.cuts) { const lunge = P.queued === 2; P.queued = 0; startSwing(wp, !lunge && P.comboT > 0) }
   if (P.windT > 0 && (P.windT -= dt) <= 0) meleeSwing(st, wp);
 }
 function chargeUp(lv) {
   P.chg = lv; const x = P.handX ?? P.x, y = P.handY ?? P.y - 28;
-  if (lv > 1) { snd("sword-charged"); flash(.18, "#fff6d8"); ring(x, y, 4, 46, "#ffffff", .3, 4); sparks(x, y, 14, ["#ffffff", "#ffe9a8", CLS[me.ci].ac], 320); fxPlay("charge-full", x, y, { ang: P.aim, flip: Math.cos(P.aim) < 0, scale: 1 }) }
+  if (lv > 1) { snd("charge-full"); flash(.18, "#fff6d8"); ring(x, y, 4, 46, "#ffffff", .3, 4); sparks(x, y, 14, ["#ffffff", "#ffe9a8", wacc()], 320); fxPlay("charge-full", x, y, { ang: P.aim, flip: Math.cos(P.aim) < 0, scale: 1 }) }
   else { snd("sword-charge", { rate: 1.25, vol: .7 }); ring(x, y, 4, 30, "#ffe9a8", .25, 3) }
 }
-// Charged slash: the stored level becomes a wide, heavy finisher.
-function chargedRelease(wp) {
-  P.swingLv = P.chg; P.rel = 0; P.chg = 0; P.queued = 0; P.mash = 0; P.combo = 2; P.comboT = 0;
-  P.windT = CHG.wind; P.atkCd = CHG.wind + wp.rec[2];
+// Sets the hit about to swing: wind-up, then recovery with no new swing, scaled by the weapon's speed.
+function setHit(h) {
+  const g = gear.stats(), k = 1 / (g.spd || 1);
+  P.hit = g.reach !== 1 ? { ...h, rng: h.rng * g.reach } : h; P.windT = h.wind * k; P.atkCd = P.windT + h.rec * k; P.comboT = P.atkCd + MEL.grace;
 }
-// Commits to a swing: wind-up, then the hit, then recovery with no new swing.
+// Charged slash: the stored level becomes a heavy finisher shaped by the weapon type (great and dagger: all round,
+// spear: a long piercing thrust with a big step).
+function chargedRelease(wp) {
+  const c = wp.chg, lv = P.chg, b = wp.hits[c.from ?? wp.hits.length - 1];
+  P.rel = 0; P.chg = 0; P.queued = 0; P.mash = 0; P.combo = wp.hits.length - 1;
+  setHit({ ...b, m: wp.cm * CHG.mult[lv], wind: CHG.wind, step: (c.step || 20) + 8 * lv, rng: b.rng * c.rng, arc: b.arc * c.arc, thrust: c.thrust, side: 1, kb: CHG.kb[lv], stop: CHG.stop[lv], fin: 1, shake: .12 * lv + (b.stag ? .25 : 0), stag: (b.stag || .3) * 1.5, chg: lv, act: .2 });
+  P.comboT = 0;
+}
+// Commits to a swing: the next hit of the combo, or the first.
 function startSwing(wp, chain) {
-  P.combo = chain ? (P.combo + 1) % 3 : 0; P.mash = 0; P.queued = 0; P.swingLv = 0;
-  P.windT = wp.wind; P.atkCd = wp.wind + wp.rec[P.combo]; P.comboT = P.atkCd + MEL.grace;
+  P.combo = chain ? (P.combo + 1) % wp.hits.length : 0; P.mash = 0; P.queued = 0;
+  setHit(wp.hits[P.combo]);
 }
 function meleeSwing(st, wp) {
-  const lv = P.swingLv || 0, fin = P.combo === 2, dashStrike = P.dashEnd > 0;
-  P.atkT = .16; P.swingAt = T; P.hitSet = new Set(); P.swingM = (lv ? wp.m[0] * CHG.mult[lv] : wp.m[P.combo]) * (dashStrike ? 1.3 : 1); P.fin = fin; P.chgLv = lv; P.swingLv = 0;
-  P.aim = assist(P.aim, wp.rng + 60, .5);
-  const lunge = lv ? 20 + 8 * lv : fin ? 34 : 18; moveEnt(P, Math.cos(P.aim) * lunge, Math.sin(P.aim) * lunge, P.z > 0, 0);
-  const cx0 = P.x, cy0 = P.y - 26, side = P.combo === 1 ? -1 : 1, col = CLS[me.ci].ac;
-  slashFx(cx0, cy0, P.aim + side * .1, wp.rng, wp.arc * (fin ? 1.25 : 1), col, fin ? .28 : .2, fin ? 16 : 11);
-  if (fin) slashFx(cx0, cy0, P.aim, wp.rng * .7, wp.arc, "rgba(255,255,255,.8)", .2, 6);
-  for (let i = 0; i < 5; i++) { const a = P.aim + rand(-wp.arc / 2, wp.arc / 2); part({ x: cx0 + Math.cos(a) * wp.rng * .8, y: cy0 + Math.sin(a) * wp.rng * .8, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: .25, size: 3, col: "#ffffff", add: 1 }) }
-  if (lv) { slashFx(cx0, cy0, P.aim, wp.rng * CHG.rng, wp.arc * CHG.arc, "#ffffff", .3, 10 + 6 * lv); ring(cx0, cy0, 6, wp.rng * CHG.rng, col, .25, 4); shake(.12 * lv); snd("charged-slash"); snd("swing-heavy", { rate: .8 }) }
-  else { snd(fin ? "swing-heavy" : "swing", { rate: 1 + P.combo * .08 }); shake(fin ? .08 : .03) }
+  const h = P.hit, lv = h.chg || 0, lunge = P.dashEnd > 0 && !lv, type = st.g.type, col = wacc();
+  P.atkT = P.atkDur = h.act || .16; P.swingAt = T; P.hitSet = new Set(); P.fin = !!h.fin; P.chgLv = lv; P.lunge = lunge;
+  P.swingM = h.m * (lunge ? 1.4 : 1);
+  P.aim = assist(P.aim, h.rng + 60, .5);
+  const step = h.step + (lunge ? 40 : 0), ca = Math.cos(P.aim), sa = Math.sin(P.aim);
+  if (lunge) for (let i = 0; i < 4; i++) GHOST.push({ x: P.x + ca * step * i / 4, y: P.y + sa * step * i / 4, z: P.z, dir: P.dir, f: P.lastF, t: .2, col });
+  moveEnt(P, ca * step, sa * step, P.z > 0, 0);
+  const cx0 = P.x, cy0 = P.y - 26;
+  if (h.thrust) thrustFx(cx0, cy0, P.aim, h.rng, col, lv);
+  else { slashFx(cx0, cy0, P.aim + (h.side || 1) * .1, h.rng, Math.min(h.arc, 6.3), col, h.fin ? .28 : .2, h.fin ? 16 : 11); if (h.fin) slashFx(cx0, cy0, P.aim, h.rng * .7, Math.min(h.arc, 6.3), "rgba(255,255,255,.8)", .2, 6) }
+  for (let i = 0; i < 5; i++) { const a = P.aim + rand(-Math.min(h.arc, 3) / 2, Math.min(h.arc, 3) / 2); part({ x: cx0 + Math.cos(a) * h.rng * .8, y: cy0 + Math.sin(a) * h.rng * .8, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: .25, size: 3, col: "#ffffff", add: 1 }) }
+  if (lv && !lowFx()) for (let i = 1; i <= 5; i++) GHOST.push({ x: P.x - ca * 10 * i, y: P.y - sa * 10 * i, z: P.z, dir: P.dir, f: P.lastF, t: .3 - i * .03, col: i % 2 ? col : "#ffffff" }); // afterimages
+  if (lv) { if (!h.thrust) ring(cx0, cy0, 6, h.rng, col, .25, 4); glow(cx0, cy0, h.rng * .8, "rgba(255,245,220,.6)", .2); fxPlay("charge-release", cx0 + ca * 20, cy0 + sa * 20, { ang: P.aim, scale: 1.5 + .5 * lv }); snd("charge-release"); snd("swing-" + type, { rate: .85 }) }
+  else snd("swing-" + type, { rate: 1 + P.combo * .06 });
+  if (lunge) { ring(cx0, cy0, 4, 40, col, .2, 3); snd("dash", { rate: 1.3, vol: .6 }) }
+  shake(h.shake || .03);
+}
+// The weapon type's hit shape: an arc, or a straight thrust line for spears.
+function inHit(h, ex, ey, r) {
+  const qx = ex - P.x, qy = ey - (P.y - 26), d = Math.hypot(qx, qy);
+  if (h.thrust) { const ca = Math.cos(P.aim), sa = Math.sin(P.aim), along = qx * ca + qy * sa; return along > -10 && along < h.rng + r && Math.abs(-qx * sa + qy * ca) < 16 + r }
+  if (d > h.rng + r) return false;
+  return h.arc > 6.2 || Math.abs(angDiff(Math.atan2(qy, qx), P.aim)) <= h.arc / 2 + r / Math.max(d, 1);
 }
 function meleeHits(st, wp) {
-  if (!P.hitSet) return;
-  const fin = P.fin, lv = P.chgLv, rng = wp.rng * (fin ? 1.15 : 1) * (lv ? CHG.rng : 1), arc = wp.arc * (fin ? 1.25 : 1) * (lv ? CHG.arc : 1);
+  const h = P.hit; if (!P.hitSet || !h) return;
   for (const e of allFoes()) {
-    if (e.dead || P.hitSet.has(e)) continue;
-    const ex = e.x, ey = e.y - (e.h || 40) / 2, d = dist(P.x, P.y - 26, ex, ey);
-    if (d > rng + (e.r || 16)) continue;
-    if (Math.abs(angDiff(Math.atan2(ey - (P.y - 26), ex - P.x), P.aim)) > arc / 2 + (e.r || 16) / Math.max(d, 1)) continue;
-    P.hitSet.add(e); dealDmg(e, P.swingM, { kb: lv ? CHG.kb[lv] : fin ? 110 : 45, ang: P.aim, stop: lv ? CHG.stop[lv] : fin ? .09 : .045 });
+    if (e.dead || P.hitSet.has(e) || !inHit(h, e.x, e.y - (e.h || 40) / 2, e.r || 16)) continue;
+    P.hitSet.add(e); const d = dealDmg(e, P.swingM, { kb: h.kb * (P.lunge ? 1.5 : 1), ang: P.aim, stop: h.stop });
+    if (h.stag && d) { // heavy hits: foes reel, bosses lose extra poise (js/bosses.js staggers them past their limit)
+      if (e.boss) e.poise = (e.poise || 0) + d * h.stag * .5; else if (!e.dead) { e.st = "rec"; e.t = Math.max(e.t || 0, h.stag) }
+      snd("hit-heavy"); fxPlay("impact", e.x, e.y - (e.h || 40) / 2, { scale: 2 });
+    }
+    if (d && !e.dead && Math.random() < .25) elemProc(e, st.g.element, d);
   }
   // The slash itself deflects enemy projectiles it touches.
-  for (const p of PROJ) {
-    if (p.mine || !p.reflect) continue;
-    const d = dist(P.x, P.y - 26, p.x, p.y); if (d > rng + 8) continue;
-    if (Math.abs(angDiff(Math.atan2(p.y - (P.y - 26), p.x - P.x), P.aim)) > arc / 2 + .3) continue;
-    reflectProj(p, false);
-  }
+  for (const p of PROJ) if (!p.mine && p.reflect && inHit(h, p.x, p.y, 8)) reflectProj(p, false);
+}
+// Weapon element on a quarter of the hits: fire burns, ice slows normal foes, storm arcs to the nearest other foe.
+function elemProc(e, el, d) {
+  if (el === "fire") e.burn = Math.max(e.burn || 0, 2);
+  else if (el === "ice" && !e.boss) e.frozen = Math.max(e.frozen || 0, .8);
+  else if (el === "storm") { let o = null, bd = 140; for (const f of allFoes()) { if (f === e || f.dead) continue; const q = dist(e.x, e.y, f.x, f.y); if (q < bd) { bd = q; o = f } }
+    if (o) { sparks(o.x, o.y - (o.h || 40) / 2, 8, ["#ffffff", "#7ad8ff"], 300); dealDmg(o, .4, { kb: 0, stop: 0, ultGain: .5, cols: ["#ffffff", "#7ad8ff"] }) } }
+}
+// Spear thrust: a narrow streak along the aim (the pixelfx sheet when js/fx.js has one).
+function thrustFx(x, y, a, len, col, lv) {
+  if (FX.thrust && FX.thrust(x, y, a, len, lv)) return;
+  for (let i = 0; i < 4; i++) { const o = (i - 1.5) * 3, v = len * (9 - i); part({ x: x - Math.sin(a) * o, y: y + Math.cos(a) * o, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .12, size: i % 3 ? 2 : 4, col: i % 2 ? col : "#ffffff", kind: "spark", drag: 16, add: 1 }) }
+  if (lv) ring(x + Math.cos(a) * len, y + Math.sin(a) * len, 4, 30 + 10 * lv, col, .2, 3);
 }
 function reflectProj(p, perfect) {
   const tgt = p.from && !p.from.dead ? p.from : null, sp = Math.hypot(p.vx, p.vy) * 1.6 + 120;
@@ -375,7 +461,7 @@ function updProj(dt) {
         if (dist(p.x, p.y, e.x, e.y - (e.h || 40) / 2) < p.r + (e.r || 16)) {
           p.hits.add(e);
           if (p.boom) { P.casting = p.mag; explode(p.x, p.y, p.boom, p.mult, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0; gone = true; break }
-          dealDmg(e, p.mult, { refl: p.refl, mag: p.mag, kb: p.kind === "arrow" ? 40 : 30, ang: Math.atan2(p.vy, p.vx), stop: .03 });
+          dealDmg(e, p.mult, { refl: p.refl, mag: p.mag, kb: p.kind === "arrow" ? 40 : 30, ang: Math.atan2(p.vy, p.vx), stop: .03 }); if (p.burn) e.burn = Math.max(e.burn || 0, p.burn);
           if (p.splash) { ring(p.x, p.y, 4, p.splash, p.col || "#c58bff", .25, 3); burst(p.x, p.y, 8, ["#e6ccff", "#c58bff"], 160, .3, 3) }
           if (p.pierce-- <= 0) { gone = true; break }
         }
@@ -403,7 +489,7 @@ function drawProj() {
       case "bolt": if (FX.proj(p, a)) break; { const g = cx.createRadialGradient(0, 0, 0, 0, 0, p.r * 2); g.addColorStop(0, "#ffffff"); g.addColorStop(.4, p.tint || p.col); g.addColorStop(1, "rgba(0,0,0,0)"); cx.globalCompositeOperation = "lighter"; cx.fillStyle = g; cx.fillRect(-p.r * 2, -p.r * 2, p.r * 4, p.r * 4) } break;
       case "fire": if (FX.proj(p, a)) break; { const r = p.r, f = Math.sin(T * 30) * 1.5; cx.globalCompositeOperation = "lighter"; const g = cx.createRadialGradient(0, 0, 0, 0, 0, r * 2.2); g.addColorStop(0, "rgba(255,180,90,.6)"); g.addColorStop(1, "rgba(0,0,0,0)"); cx.fillStyle = g; cx.fillRect(-r * 2.2, -r * 2.2, r * 4.4, r * 4.4); cx.globalCompositeOperation = "source-over";
         cx.fillStyle = p.tint || "#ff5a3a"; cx.fillRect(-r, -r + 2, r * 2, r * 2 - 4); cx.fillRect(-r + 2, -r, r * 2 - 4, r * 2); cx.fillStyle = "#ffb347"; cx.fillRect(-r * .6 + f, -r * .6, r * 1.2, r * 1.2); cx.fillStyle = "#fff2c0"; cx.fillRect(-r * .3 + f, -r * .3, r * .6, r * .6) } break;
-      case "crescent": cx.rotate(a); cx.globalCompositeOperation = "lighter"; cx.fillStyle = CLS[me.ci].ac; cx.beginPath(); cx.arc(-10, 0, p.r, -1.2, 1.2); cx.arc(-22, 0, p.r - 4, 1.1, -1.1, true); cx.fill(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(-10, 0, p.r, -.6, .6); cx.arc(-16, 0, p.r - 4, .5, -.5, true); cx.fill(); break;
+      case "crescent": cx.rotate(a); cx.globalCompositeOperation = "lighter"; cx.fillStyle = p.col || CLS[me.ci].ac; cx.beginPath(); cx.arc(-10, 0, p.r, -1.2, 1.2); cx.arc(-22, 0, p.r - 4, 1.1, -1.1, true); cx.fill(); cx.fillStyle = "#fff"; cx.beginPath(); cx.arc(-10, 0, p.r, -.6, .6); cx.arc(-16, 0, p.r - 4, .5, -.5, true); cx.fill(); break;
       case "bfx": if (drawProjBfx(p)) break; // boss effect sprite (js/bosses.js); falls back to the square below
       default: { const col = p.tint || p.col || "#ff7a5a"; if (p.sprite && drawSpr(p.sprite, "idle", T, 0, p.r, false)) break; cx.fillStyle = "rgba(36,20,60,.5)"; cx.fillRect(-p.r - 2, -p.r - 2, p.r * 2 + 4, p.r * 2 + 4); cx.fillStyle = col; cx.fillRect(-p.r, -p.r, p.r * 2, p.r * 2); cx.fillStyle = "rgba(255,255,255,.7)"; cx.fillRect(-p.r * .5, -p.r * .5, p.r * .6, p.r * .6) }
     }
@@ -414,29 +500,98 @@ function drawProj() {
 /* ---------- Skills and ultimates ---------- */
 function useSkill(st) { P.castAt = T; P.casting = 1; skillBody(st); P.casting = 0 }
 function skillBody(st) {
-  const c = CLS[me.ci], a = P.aim; P.skillCd = [5, 6, 4, 5, 7, 8, 6][me.ci];
-  snd("magic-cast"); flash(.08, c.ac);
-  switch (me.ci) {
-    case 0: P.skillCd = 4.5; slashFx(P.x, P.y - 26, a, 80, 2.6, c.ac, .3, 18); shoot({ x: P.x, y: P.y - 26, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, kind: "crescent", mine: true, mult: 2.4, pierce: 99, r: 34, life: .7, ghost: 1 }); shake(.2); snd("swing-heavy"); break;
-    case 1: { const R = 150; ring(P.x, P.y - 20, 10, R, "#cfeeff", .5, 8); ring(P.x, P.y - 20, 10, R * .7, "#ffffff", .4, 4); glow(P.x, P.y - 20, R, "rgba(180,230,255,.7)", .35); snd("ice-shatter");
-      for (let i = 0; i < 24; i++) { const k = i / 24 * 6.283; part({ x: P.x, y: P.y - 20, vx: Math.cos(k) * 420, vy: Math.sin(k) * 420 * .6, life: .4, size: 6, col: pick(["#ffffff", "#bfe6ff", "#8fd0ff"]), drag: 5 }) }
-      for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < R + (e.r || 16)) { dealDmg(e, 1.8, { kb: 80, stop: 0 }); e.frozen = 2.2 } shake(.3); hitstop(.06) } break;
-    case 2: { let tgt = null, bd = 300; for (const e of allFoes()) { if (e.dead) continue; const d = dist(P.x, P.y, e.x, e.y); if (d < bd && Math.abs(angDiff(Math.atan2(e.y - P.y, e.x - P.x), a)) < 1) { bd = d; tgt = e } }
-      smoke(P.x, P.y - 20, "#3b3150", .6); burst(P.x, P.y - 20, 14, ["#3b3150", "#6b5a8a"], 160, .5, 6);
-      if (tgt) { const b = Math.atan2(tgt.y - P.y, tgt.x - P.x), nx = tgt.x + Math.cos(b) * ((tgt.r || 16) + 18), ny = tgt.y + Math.sin(b) * 6; if (sameGround(P.x, P.y, nx, ny)) { P.x = nx; P.y = ny } P.aim = b + Math.PI; dealDmg(tgt, 3, { critBonus: 1, kb: 80 }); slashFx(tgt.x, tgt.y - 30, P.aim, 46, 3, "#c0b0ff", .3, 12) }
-      else moveEnt(P, Math.cos(a) * 180, Math.sin(a) * 180);
-      smoke(P.x, P.y - 20, "#3b3150", .6); P.iframes = Math.max(P.iframes, .4); snd("dash", { rate: .7 }) } break;
-    case 3: for (let i = -3; i <= 3; i++) { const b = a + i * .16; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 760, vy: Math.sin(b) * 760, kind: "arrow", mine: true, mult: 1, pierce: 1, life: .9, trail: "#e9ffcf" }) } snd("arrow-shoot", { rate: .8 }); shake(.15); ring(P.x, P.y - 28, 6, 50, "#e9ffcf", .3, 3); break;
-    case 4: P.spin = .9; P.spinT = 0; snd("swing-heavy", { rate: .8 }); break;
-    case 5: { const R = 130, h = Math.round(st.mhp * .3); me.hp = Math.min(st.mhp, me.hp + h); popText(P.x, P.y - 80, "+" + h, "#7dffb0", true); snd("level-up", { rate: 1.4, vol: .6 });
-      for (let i = 0; i < 30; i++) part({ x: P.x + rand(-20, 20), y: P.y + rand(-6, 6), vy: rand(-260, -120), life: rand(.5, 1), size: pick([4, 6]), col: pick(["#fff7c0", "#ffd45c", "#ffffff"]), add: 1 });
-      glow(P.x, P.y - 40, 120, "rgba(255,240,170,.9)", .5); ring(P.x, P.y, 10, R, "#ffd45c", .5, 6);
-      for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < R + (e.r || 16)) dealDmg(e, 1.7, { kb: 70, stop: 0, cols: ["#fff7c0", "#ffd45c"] }) } break;
-    case 6: P.breath = .8; snd("fire-breath"); break;
+  const w = gear.weapon(), sk = w.skill, a = P.aim; P.skillCd = sk.cd;
+  snd("magic-cast"); flash(.08, w.accent); relay({ k: "sk", id: w.id, a: +a.toFixed(2) });
+  popText(P.x, P.y - 86, sk.n, w.accent, true);
+  SKILLS[w.id](a, w.accent, st);
+}
+// Effects other players should see (js/net.js sends them with the state message, then calls peerFx on their side).
+const FXOUT = [];
+function relay(ev) { if (window.NET && NET.on && FXOUT.length < 8) FXOUT.push(ev) }
+// Skill helpers. Damage is x the weapon's attack, like the swings; foes are "near" by body edge.
+const near = (x, y, R) => allFoes().filter(e => !e.dead && dist(x, y, e.x, e.y) < R + (e.r || 16));
+function blast(x, y, R, m, cols, o = {}) { // a flat area hit with its own colours (explode() is the fire one)
+  ring(x, y, 8, R, cols[0], .35, 6); ring(x, y, 4, R * .7, "#ffffff", .3, 3); glow(x, y - 10, R, o.glow || "rgba(255,255,255,.5)", .25);
+  burst(x, y - 10, lowFx() ? 6 : Math.round(R / 5), cols, R * 3, .5, 5, -60); shake(clamp(R / 300, .1, .45));
+  for (const e of near(x, y, R)) { dealDmg(e, m, { kb: o.kb ?? 90, stop: .03, ang: Math.atan2(e.y - y, e.x - x), cols }); if (o.hit) o.hit(e) }
+}
+function bolt(x0, y0, x1, y1, col) { // a jagged lightning line made of sparks
+  const n = 7; let px = x0, py = y0;
+  for (let i = 1; i <= n; i++) { const k = i / n, x = lerp(x0, x1, k) + (i < n ? rand(-10, 10) : 0), y = lerp(y0, y1, k) + (i < n ? rand(-10, 10) : 0);
+    for (let j = 0; j < 3; j++) part({ x: lerp(px, x, j / 3), y: lerp(py, y, j / 3), life: .18, size: j ? 2 : 4, col: j ? col : "#ffffff", add: 1 }); px = x; py = y }
+}
+// Timed and lasting skill parts: later(t, f) runs f after t s of game time (hit-stop pauses it); zone() is a ground area
+// that hits what stands in it every `every` s (optional pull toward its centre for normal foes, burn, freeze).
+function later(t, f) { (P.later = P.later || []).push({ t, f }) }
+function zone(o) { (P.zones = P.zones || []).push(Object.assign({ t: 0, tick: 0, every: .3, m: .3 }, o)) }
+function updZones(dt) {
+  if (P.later) for (let i = P.later.length - 1; i >= 0; i--) if ((P.later[i].t -= dt) <= 0) { const f = P.later[i].f; P.later.splice(i, 1); f() }
+  if (P.zones) for (let i = P.zones.length - 1; i >= 0; i--) {
+    const z = P.zones[i]; z.t += dt; if (z.t >= z.life) { P.zones.splice(i, 1); continue }
+    if (Math.random() < (lowFx() ? .3 : .9)) { const b = rand(0, 6.283), r = rand(0, z.r); part({ x: z.x + Math.cos(b) * r, y: z.y + Math.sin(b) * r * .55, vx: z.pull ? -Math.sin(b) * 120 : 0, vy: z.pull ? Math.cos(b) * 60 : -rand(20, 60), life: .45, size: pick([3, 4, 6]), col: pick(z.cols), add: 1 }) }
+    if (z.pull) for (const e of near(z.x, z.y, z.r + 40)) if (!e.boss) { const d = Math.max(1, dist(z.x, z.y, e.x, e.y)); e.x += (z.x - e.x) / d * z.pull * dt; e.y += (z.y - e.y) / d * z.pull * dt }
+    if ((z.tick -= dt) <= 0) { z.tick = z.every; for (const e of near(z.x, z.y, z.r)) { dealDmg(e, z.m, { kb: 0, stop: 0, ultGain: .5, cols: z.cols }); if (z.burn) e.burn = Math.max(e.burn || 0, z.burn) } }
   }
+  if (P.keys) { // Key Ring: 3 keys orbit, each foe takes a hit at most every .35 s
+    if ((P.keys.t -= dt) <= 0) P.keys = null;
+    else for (let i = 0; i < 3; i++) { const b = T * 5 + i * 2.094, x = P.x + Math.cos(b) * 62, y = P.y - 24 + Math.sin(b) * 38;
+      if (Math.random() < .4) part({ x, y, life: .3, size: 3, col: pick(["#ffd45c", "#fff2a8"]), add: 1 });
+      for (const e of near(x, y + 24, 14)) if ((P.keys.cool.get(e) || 0) < T) { P.keys.cool.set(e, T + .35); dealDmg(e, .45, { kb: 40, stop: .02, ultGain: .5, ang: b + 1.57, cols: ["#ffd45c", "#fff2a8", "#ffffff"] }); snd("hit-crit", { rate: 1.6, vol: .4 }) } }
+  }
+}
+function drawKeys() {
+  if (!P.keys) return;
+  for (let i = 0; i < 3; i++) { const b = T * 5 + i * 2.094, x = P.x + Math.cos(b) * 62, y = P.y - 24 - P.z + Math.sin(b) * 38;
+    cx.save(); cx.translate(x, y); cx.rotate(b + 1.57); cx.scale(.55, .55); if (!gear.icon(cx, "keyblade", -20, -20, 40)) { cx.fillStyle = "#ffd45c"; cx.fillRect(-3, -12, 6, 24) } cx.restore() }
+}
+// A straight rush that hits everything it passes (Piercing Rush, Lightning Lunge): moves now, i-frames on.
+function rush(a, len, m, cols, onHit) {
+  const x0 = P.x, y0 = P.y, hit = new Set(); moveEnt(P, Math.cos(a) * len, Math.sin(a) * len); P.iframes = Math.max(P.iframes, .25); P.dashEnd = .2;
+  for (let i = 0; i < 6; i++) GHOST.push({ x: lerp(x0, P.x, i / 6), y: lerp(y0, P.y, i / 6), z: P.z, dir: P.dir, f: P.lastF, t: .3, col: cols[1] });
+  for (const e of allFoes()) { if (e.dead) continue; const L = Math.max(1, dist(x0, y0, P.x, P.y)), ux = (P.x - x0) / L, uy = (P.y - y0) / L, k = clamp((e.x - x0) * ux + (e.y - y0) * uy, 0, L);
+    if (dist(x0 + ux * k, y0 + uy * k, e.x, e.y) < (e.r || 16) + 24) { hit.add(e); dealDmg(e, m, { kb: 120, stop: .05, ang: a, cols }); if (onHit) onHit(e) } }
+  return hit;
+}
+const ICE = ["#ffffff", "#bfe6ff", "#8fd0ff"], FIRE = ["#fff2c0", "#ffb347", "#ff6a3d"], GOLD = ["#ffffff", "#fff2a8", "#ffd45c"], SAND = ["#fff2c8", "#ffcf5a", "#c8963a"], STORM = ["#ffffff", "#9fe3ff", "#f4ff7a"];
+// Signature skills by weapon id: (aim, accent colour, stats). Wanderer weapons get simple ones; boss weapons show their boss.
+const SKILLS = {
+  "wanderer-sword": (a, c) => { slashFx(P.x, P.y - 26, a, 80, 2.6, c, .3, 18); shoot({ x: P.x, y: P.y - 26, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, kind: "crescent", mine: true, mult: 1.8, pierce: 99, r: 30, life: .6, ghost: 1, col: c }); snd("swing-sword") },
+  "wanderer-hammer": (a, c) => { fxPlay("gs-great-h", P.x, P.y - 26, { ang: Math.cos(a) < 0 ? Math.PI : 0, scale: 3 }); blast(P.x + Math.cos(a) * 30, P.y + Math.sin(a) * 20, 105, 2, ["#e8d8b8", "#b8a890", "#ffffff"], { kb: 200 }); snd("hit-heavy"); hitstop(.06) },
+  "wanderer-spear": (a, c) => { rush(a, 150, 1.6, ["#ffffff", c, "#ffffff"]); fxPlay("gs-spear-l", P.x, P.y - 26, { ang: a + Math.PI, scale: 4 }); snd("dash-chain") },
+  "wanderer-daggers": (a, c) => { for (let i = -2; i <= 2; i++) { const b = a + i * .18; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 700, vy: Math.sin(b) * 700, kind: "arrow", mine: true, mult: .7, pierce: 0, life: .5, trail: c }) } snd("swing-dagger", { rate: 1.2 }) },
+  "cinder-blade": (a) => { slashFx(P.x, P.y - 26, a, 80, 2.6, "#ff7a3a", .3, 18); const p = shoot({ x: P.x, y: P.y - 26, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, kind: "crescent", mine: true, mult: 2.2, pierce: 99, r: 34, life: .65, ghost: 1, col: "#ff7a3a", trail: "#ffb347" });
+    p.burn = 3; snd("swing-sword"); snd("fireball-explode", { vol: .4, rate: 1.4 }) },
+  "frost-blade": () => { const R = 140; blast(P.x, P.y - 10, R, 1.6, ICE, { glow: "rgba(180,230,255,.7)", hit: e => { if (!e.boss) e.frozen = 2.2 } });
+    if (!lowFx()) for (let i = 0; i < 24; i++) { const k = i / 24 * 6.283; part({ x: P.x, y: P.y - 20, vx: Math.cos(k) * 420, vy: Math.sin(k) * 250, life: .4, size: 6, col: pick(ICE), drag: 5 }) } snd("ice-shatter"); hitstop(.06) },
+  "keyblade": () => { P.keys = { t: 6, cool: new Map() }; ring(P.x, P.y - 24, 10, 70, "#ffd45c", .4, 4); burst(P.x, P.y - 30, 16, GOLD, 220, .5, 4); snd("level-up", { rate: 1.5, vol: .6 }) },
+  "cinder-hammer": (a) => { fxPlay("gs-great-h", P.x, P.y - 26, { ang: Math.cos(a) < 0 ? Math.PI : 0, scale: 3 }); blast(P.x + Math.cos(a) * 30, P.y + Math.sin(a) * 20, 95, 2, FIRE, { glow: "rgba(255,150,70,.7)" }); snd("hit-heavy"); hitstop(.07);
+    for (const s of [-.45, 0, .45]) for (let i = 1; i <= 3; i++) later(i * .08, () => zone({ x: P.x + Math.cos(a + s) * 55 * i, y: P.y + Math.sin(a + s) * 40 * i, r: 26, life: 3, every: .4, m: .15, burn: 2, cols: ["#ff6a3d", "#ffb347", "#3a1a1a"] })) },
+  "inferno-greatsword": (a) => { const x = P.x, y = P.y; for (let i = 1; i <= 3; i++) later(i * .12, () => { const wx = x + Math.cos(a) * 70 * i, wy = y + Math.sin(a) * 50 * i; blast(wx, wy, 60 + 10 * i, 1.1, FIRE, { glow: "rgba(255,120,50,.8)", kb: 60, hit: e => { e.burn = Math.max(e.burn || 0, 2) } }); fxPlay("gs-great-c", wx, wy - 20, { ang: a, scale: 1.6 }); snd("fireball-explode", { vol: .7 }) }); snd("swing-great") },
+  "lockbreaker": (a) => { const L = Math.min(190, dist(P.x, P.y, P.mx ?? P.x, P.my ?? P.y) || 150); P.z = 1; P.vz = 520; P.iframes = Math.max(P.iframes, .6); moveEnt(P, Math.cos(a) * L, Math.sin(a) * L); snd("swing-great", { rate: .8 });
+    later(.32, () => { blast(P.x, P.y, 130, 3, GOLD, { glow: "rgba(255,230,140,.8)", kb: 220, hit: e => { if (e.boss) e.poise = (e.poise || 0) + 8 } }); fxPlay("impact", P.x, P.y - 20, { scale: 3 }); snd("hit-heavy"); snd("charge-release"); hitstop(.1); FX.zoom = Math.max(FX.zoom, lowFx() ? 0 : .06) }) },
+  "dragonfang-spear": () => { P.breath = .8; snd("fire-breath") },
+  "storm-spear": (a) => { const hit = rush(a, 170, 1.6, STORM); let from = [...hit][0], left = 4; const done = new Set(hit); snd("dash-perfect"); snd("hit-crit", { rate: .7 });
+    const jump = () => { if (!from || left-- <= 0) return; const nx = near(from.x, from.y, 160).filter(e => !done.has(e)).sort((p, q) => dist(from.x, from.y, p.x, p.y) - dist(from.x, from.y, q.x, q.y))[0]; if (!nx) return;
+      bolt(from.x, from.y - 30, nx.x, nx.y - 30, "#9fe3ff"); done.add(nx); dealDmg(nx, .8, { kb: 40, stop: .02, cols: STORM }); from = nx; later(.07, jump) }; later(.05, jump) },
+  "pharaoh-scythe": (a) => { const x = P.x + Math.cos(a) * 130, y = P.y + Math.sin(a) * 90; zone({ x, y, r: 70, life: 2.5, every: .3, m: .35, pull: 150, cols: SAND }); ring(x, y, 10, 90, "#ffcf5a", .5, 5); fxPlay("gs-spear-c", x, y - 20, { scale: 2.6 }); snd("sand-rumble") },
+  "wraith-scythe": (a) => { const x0 = P.x, y0 = P.y; GHOST.push({ x: x0, y: y0, z: 0, dir: P.dir, f: P.lastF, t: .8, col: "#bff3ff" }); moveEnt(P, Math.cos(a) * 140, Math.sin(a) * 140); P.iframes = Math.max(P.iframes, .3);
+    smoke(x0, y0 - 20, "#bfe6ff", .5); fxPlay("gs-spear-c", P.x, P.y - 26, { scale: 3.4 }); blast(P.x, P.y - 10, 110, 1.8, ICE, { glow: "rgba(180,230,255,.6)" }); snd("swing-spear");
+    later(.8, () => { blast(x0, y0 - 10, 85, 1.2, ICE, { hit: e => { if (!e.boss) e.frozen = 1.5 } }); snd("ice-shatter") }) },
+  "stormhorn-daggers": () => { const list = allFoes().filter(e => !e.dead && dist(P.x, P.y, e.x, e.y) < 360).sort((a, b) => dist(P.x, P.y, a.x, a.y) - dist(P.x, P.y, b.x, b.y)).slice(0, 4);
+    if (!list.length) { rush(P.aim, 150, 1, STORM); return } P.cuts = { t: .05, list, m: 1.1, cols: STORM, bolt: 1 }; snd("dash-perfect") },
+  "sun-daggers": () => { flash(lowFx() ? .1 : .3, "#fff2c8"); glow(P.x, P.y - 30, 150, "rgba(255,230,150,.9)", .3);
+    for (let i = 0; i < 10; i++) { const b = i / 10 * 6.283; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 620, vy: Math.sin(b) * 620, kind: "arrow", mine: true, mult: .8, pierce: 1, life: .45, trail: "#ffcf5a" }) } snd("charge-release") },
+};
+// Another player's swing, skill or ultimate (their side sent it with relay()): cosmetic only, at their position.
+function peerFx(p, f) {
+  if (!f || typeof f !== "object") return; const w = GEAR.weapons[p.eq && p.eq.weapon] || GEAR.weapons["wanderer-sword"], x = p.x, y = p.y - (p.z || 0) - 26, a = +f.a || 0;
+  if (f.k === "sw" && /^gs-[a-z]+-[lhc]$/.test(f.n)) { if (FX.smear) FX.smear(f.n, x, y, a, clamp(+f.s || 2, 1, 4.5), !!f.fl); else slashFx(x, y, a, 70, 2.4, w.accent, .2, 11) }
+  else if (f.k === "sk" || f.k === "ul") { const big = f.k === "ul"; ring(x, y, 8, big ? 200 : 90, w.accent, .45, big ? 7 : 5); glow(x, y, big ? 160 : 80, "rgba(255,255,255,.6)", .3); burst(x, y, big ? 30 : 14, ["#ffffff", w.accent], 260, .5, 5);
+    fxPlay("charge-release", x, y, { ang: a, scale: big ? 3 : 2 }); popText(x, y - 60, (big ? w.ult : w.skill).n, w.accent, big) }
 }
 function updSkills(dt, st) { P.casting = 1; updSkillsBody(dt, st); P.casting = 0 }
 function updSkillsBody(dt, st) {
+  updZones(dt);
   if (P.spin > 0) { P.spinT -= dt; P.aim += dt * 18; if (P.spinT <= 0) { P.spinT = .12; slashFx(P.x, P.y - 26, P.aim, 76, 3.4, CLS[4].ac, .2, 14); snd("swing", { rate: .9, vol: .6 }); for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < 80 + (e.r || 16)) dealDmg(e, .7, { kb: 50, stop: .02, ultGain: 1 }) } }
   if (P.breath > 0) {
     const a = P.aim, hx = P.x + Math.cos(a) * 20, hy = P.y - 30 + Math.sin(a) * 20;
@@ -455,25 +610,21 @@ function updSkillsBody(dt, st) {
       const e = P.cuts.list.shift();
       if (!e) { P.cuts = null; flash(.2); shake(.3) }
       else if (!e.dead) { P.cuts.t = .09; smoke(P.x, P.y - 20, "#3b3150", .5); { const nx = e.x - 30 * Math.sign(e.x - P.x || 1), ny = e.y + 4; if (sameGround(P.x, P.y, nx, ny)) { P.x = nx; P.y = ny } } P.aim = Math.atan2(e.y - P.y, e.x - P.x);
-        slashFx(e.x, e.y - 30, rand(0, 6.28), 50, 3.6, "#d8ccff", .25, 10); dealDmg(e, 2.2, { critBonus: 1, kb: 10, stop: .03, ultGain: 0 }); snd("swing", { rate: 1.3 }) }
+        slashFx(e.x, e.y - 30, rand(0, 6.28), 50, 3.6, "#d8ccff", .25, 10); dealDmg(e, P.cuts.m || 2.2, { critBonus: 1, kb: 10, stop: .03, ultGain: 0, cols: P.cuts.cols }); if (P.cuts.bolt) bolt(P.x, P.y - 60, e.x, e.y - 30, "#9fe3ff"); snd("swing", { rate: 1.3 }) }
     }
   }
 }
 function useUlt(st) { P.castAt = T; P.casting = 1; ultBody(st); P.casting = 0 }
 function ultBody(st) {
-  const c = CLS[me.ci]; me.ult = 0; hitstop(.45); flash(.5, c.ac); shake(.5); FX.zoom = .12; snd("ultimate", { vol: 1.2 });
-  if (window.UI) UI.banner(c.u, c.ac);
-  ring(P.x, P.y, 10, 220, c.ac, .6, 8); ring(P.x, P.y, 10, 160, "#ffffff", .5, 4); glow(P.x, P.y - 30, 200, "rgba(255,255,255,.8)", .5);
+  P.ultUntil = T + 4.5; // ultimate hits on a boss get impact frames (dealDmg)
+  const w = gear.weapon(), u = w.ult; me.ult = 0; hitstop(.45); flash(.5, w.accent); shake(.5); FX.zoom = .12; snd("ultimate", { vol: 1.2 });
+  if (window.UI) UI.banner(u.n, w.accent); relay({ k: "ul", id: w.id });
+  ring(P.x, P.y, 10, 220, w.accent, .6, 8); ring(P.x, P.y, 10, 160, "#ffffff", .5, 4); glow(P.x, P.y - 30, 200, lowFx() ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.8)", .5);
   const tx = P.mx ?? P.x, ty = P.my ?? P.y;
-  switch (me.ci) {
-    case 0: P.storm = 4; break;
-    case 1: for (let i = 0; i < 9; i++) setTimeout(() => meteor(tx + rand(-130, 130), ty + rand(-90, 90), 95, 3.2, "#ff8a3a"), 300 + i * 180); break;
-    case 2: { const list = allFoes().filter(e => !e.dead && dist(P.x, P.y, e.x, e.y) < 520).sort((a, b) => dist(P.x, P.y, a.x, a.y) - dist(P.x, P.y, b.x, b.y)).slice(0, 8); while (list.length && list.length < 8) list.push(...list.slice(0, 8 - list.length)); P.cuts = { t: .3, list } } break;
-    case 3: FX.play("arrow-rain", tx, ty, { back: true }); HAZ.push({ kind: "rain", x: tx, y: ty, r: 160, life: 3.2, t: 0, tick: 0 }); break;
-    case 4: P.fury = 9; burst(P.x, P.y - 30, 40, ["#ff5a4a", "#ffb0a0", "#ffffff"], 400, .7, 6); break;
-    case 5: { me.hp = st.mhp; let n = 0; for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < 560) setTimeout(() => pillar(e), 250 + (n++) * 90) } break;
-    case 6: { P.z = 1; P.vz = 620; P.wyrm = { tx: clamp(tx, P.x - 340, P.x + 340), ty: clamp(ty, P.y - 340, P.y + 340), sx: P.x, sy: P.y }; P.iframes = 2 } break;
-  }
+  if (w.type === "sword") P.storm = 4;
+  else if (w.type === "great") { P.fury = 8; burst(P.x, P.y - 30, 40, ["#ff5a4a", "#ffb0a0", "#ffffff"], 400, .7, 6) }
+  else if (w.type === "spear") { FX.play("arrow-rain", tx, ty, { back: true }); HAZ.push({ kind: "rain", x: tx, y: ty, r: 160, life: 3.2, t: 0, tick: 0 }) }
+  else { const list = allFoes().filter(e => !e.dead && dist(P.x, P.y, e.x, e.y) < 520).sort((a, b) => dist(P.x, P.y, a.x, a.y) - dist(P.x, P.y, b.x, b.y)).slice(0, 8); while (list.length && list.length < 8) list.push(...list.slice(0, 8 - list.length)); P.cuts = { t: .3, list } }
 }
 function meteor(x, y, R, mult, col) {
   HAZ.push({ kind: "mark", x, y, r: R, life: .7, t: 0, col: "rgba(255,120,60,.5)", done: h => { P.casting = 1; explode(x, y, R, mult, ["#ffd27a", "#ff8a3a", "#ff5a3a"], true); P.casting = 0 } });
@@ -495,7 +646,7 @@ function updHaz(dt) {
   for (let i = HAZ.length - 1; i >= 0; i--) {
     const h = HAZ[i]; if (!h) continue; // same for HAZ
     h.t += dt;
-    if (h.kind === "wave") { h.r += h.sp * dt; if (!h.hit && (bossHaz(h) || P.z < 10) && Math.abs(dist(h.x, h.y, P.x, P.y) - h.r) < h.w / 2 + 6 && (!h.arc || Math.abs(angDiff(Math.atan2(P.y - h.y, P.x - h.x), h.ang)) < h.arc)) { if (hurtPlayer(h.dmg, h, "area")) h.hit = true } }
+    if (h.kind === "wave") { h.r += h.sp * dt; if (!h.hit && (bossHaz(h) || P.z < 10) && Math.abs(edist(h.x, h.y, P.x, P.y) - h.r) < h.w / 2 + 6 && (!h.arc || Math.abs(angDiff(Math.atan2(P.y - h.y, P.x - h.x), h.ang)) < h.arc)) { if (hurtPlayer(h.dmg, h, "area")) h.hit = true } }
     else if (h.kind === "line") { h.d += h.sp * dt; const px = h.x + Math.cos(h.ang) * h.d, py = h.y + Math.sin(h.ang) * h.d; h.px = px; h.py = py; if (!h.hit && (bossHaz(h) || P.z < 10)) { const qx = P.x - px, qy = P.y - py, along = qx * Math.cos(h.ang) + qy * Math.sin(h.ang), side = -qx * Math.sin(h.ang) + qy * Math.cos(h.ang); if (Math.abs(along) < 16 && Math.abs(side) < h.len / 2) { if (hurtPlayer(h.dmg, { x: px, y: py }, "area")) h.hit = true } } if (Math.random() < .6) part({ x: px + rand(-h.len / 2, h.len / 2) * -Math.sin(h.ang), y: py + rand(-h.len / 2, h.len / 2) * Math.cos(h.ang), vy: -rand(40, 100), life: .4, size: 4, col: pick(h.cols), g: 200 }) }
     else if (h.kind === "pool") { h.tick -= dt; if (h.tick <= 0 && dist(h.x, h.y, P.x, P.y) < h.r && (bossHaz(h) || P.z < 10)) { h.tick = .5; hurtPlayer(h.dmg, null, "area") } if (Math.random() < .3) part({ x: h.x + rand(-h.r, h.r) * .8, y: h.y + rand(-h.r, h.r) * .45, vy: -rand(20, 50), life: .8, size: 4, col: pick(h.cols), a: .5 }) }
     else if (h.kind === "rain") { h.tick -= dt; for (let k = 0; k < 3; k++) part({ x: h.x + rand(-h.r, h.r), y: h.y + rand(-h.r * .6, h.r * .6) - 200, vy: 1400, life: .14, size: 3, col: "#e9ffcf", kind: "spark", add: 1, front: true }); if (h.tick <= 0) { h.tick = .14; for (const e of allFoes()) if (!e.dead && dist(h.x, h.y, e.x, e.y) < h.r + (e.r || 16)) dealDmg(e, .5, { kb: 5, stop: 0, ultGain: 0, mag: 1 }) } }
@@ -595,87 +746,160 @@ function drawChar(c, x, y, dir, moving, o, tm, extra) {
   else { const e = dir === 0 ? [-2, 1] : [dir === 2 ? -3 : 2]; e.forEach(ex => R("#2a2236", ex, -19 + b, 1, 2)) }
   if (dir !== 1) wp();
 }
-// The weapon arcs through the swing with a bright smear behind it (Moonshire-style readable attacks).
-const BLADE = { sword: [34, 4, "#e6eaf2"], dagger: [20, 3, "#e6eaf2"], axe: [36, 4, "#c7ccd8", 12], mace: [30, 3, "#f2d16b", 10], spear: [52, 3, "#e6eaf2"] };
-function drawSwing(w) {
-  const bl = BLADE[w]; if (!bl) return;
-  const wp = WPN[w], fin = P.fin, dur = .16, k = clamp(1 - P.atkT / dur, 0, 1), e = 1 - (1 - k) ** 3;
-  const half = wp.arc * (fin ? 1.25 : 1) / 2, side = P.combo === 1 ? -1 : 1, a0 = P.aim - side * half, a = a0 + side * 2 * half * e;
-  const px = P.handX ?? P.x + Math.cos(P.aim) * 6, py = P.handY ?? P.y - 26 - P.z, L = bl[0] * (fin ? 1.2 : 1), S = Math.max(L * 1.35, fin ? 62 : 52); // smear crescent about 2.5x hero height (Moonshire)
-  if (FX.swing(w, px, py, a)) return; // weapon sprite; the smear is the pixelfx sheet started by slashFx (js/fx.js)
-  // smear
-  const t0 = a - side * Math.min(1.1, Math.abs(a - a0)); // the smear trails the blade by up to ~1 radian
-  cx.fillStyle = fin ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.3)"; cx.beginPath(); cx.arc(px, py, S, Math.min(t0, a), Math.max(t0, a)); cx.arc(px, py, S * .5, Math.max(t0, a), Math.min(t0, a), true); cx.fill();
-  cx.fillStyle = CLS[me.ci].ac + "88"; cx.beginPath(); cx.arc(px, py, S + 4, Math.min(a, a - side * .5), Math.max(a, a - side * .5)); cx.arc(px, py, S * .7, Math.max(a, a - side * .5), Math.min(a, a - side * .5), true); cx.fill();
-  // blade
+// The weapon arcs through the swing with a bright smear behind it (Moonshire-style readable attacks); a spear
+// thrust slides straight out instead, a charged all-round swing turns a full circle.
+const BLADE = { sword: [34, 4, "#e6eaf2"], great: [42, 5, "#c7ccd8", 12], spear: [56, 3, "#e6eaf2"], dagger: [20, 3, "#e6eaf2"] };
+function drawSwing(wid) {
+  const h = P.hit, type = (GEAR.weapons[wid] || gear.weapon()).type, bl = BLADE[type]; if (!h || !bl) return;
+  const dur = P.atkDur || .16, k = clamp(1 - P.atkT / dur, 0, 1), e = 1 - (1 - k) ** 3, fin = P.fin, side = h.side || 1;
+  const full = h.arc > 6.2, half = full ? Math.PI : Math.min(h.arc, 3.6) / 2;
+  const a0 = h.thrust ? P.aim : P.aim - side * half, a = h.thrust ? P.aim : a0 + side * 2 * half * e;
+  let px = P.handX ?? P.x + Math.cos(P.aim) * 6, py = P.handY ?? P.y - 26 - P.z;
+  if (h.thrust) { const out = (Math.sin(k * Math.PI) * .8 + .2) * 18; px += Math.cos(a) * out; py += Math.sin(a) * out }
+  if (FX.swing(wid, px, py, a)) return; // weapon sprite; the smear is the pixelfx sheet started by slashFx (js/fx.js)
+  const L = bl[0] * (fin ? 1.2 : 1), S = Math.max(L * 1.35, fin ? 62 : 52), acc = wacc();
+  if (!h.thrust) { // smear
+    const t0 = a - side * Math.min(1.1, Math.abs(a - a0));
+    cx.fillStyle = fin ? "rgba(255,255,255,.45)" : "rgba(255,255,255,.3)"; cx.beginPath(); cx.arc(px, py, S, Math.min(t0, a), Math.max(t0, a)); cx.arc(px, py, S * .5, Math.max(t0, a), Math.min(t0, a), true); cx.fill();
+    cx.fillStyle = acc + "88"; cx.beginPath(); cx.arc(px, py, S + 4, Math.min(a, a - side * .5), Math.max(a, a - side * .5)); cx.arc(px, py, S * .7, Math.max(a, a - side * .5), Math.min(a, a - side * .5), true); cx.fill();
+  }
   cx.save(); cx.translate(Math.round(px), Math.round(py)); cx.rotate(a);
   cx.fillStyle = "#1a1230"; cx.fillRect(4, -bl[1] / 2 - 1, L - 2, bl[1] + 2);
   cx.fillStyle = "#6b4423"; cx.fillRect(0, -1, 8, 3); cx.fillStyle = "#c9a227"; cx.fillRect(7, -bl[1] / 2 - 2, 2, bl[1] + 4);
   cx.fillStyle = bl[2]; cx.fillRect(9, -bl[1] / 2, L - 8, bl[1]); cx.fillStyle = "#ffffff"; cx.fillRect(9, -bl[1] / 2, L - 10, 1);
   if (bl[3]) { cx.fillStyle = "#1a1230"; cx.fillRect(L - bl[3] - 1, -bl[3] / 2 - 1, bl[3] + 2, bl[3] + 2); cx.fillStyle = bl[2]; cx.fillRect(L - bl[3], -bl[3] / 2, bl[3], bl[3]); cx.fillStyle = "#ffffff"; cx.fillRect(L - bl[3], -bl[3] / 2, bl[3], 2) }
+  cx.fillStyle = acc; cx.fillRect(L - 4, -1, 3, 2);
   cx.restore();
 }
-/* ---------- Hero drawing: sprite atlas made by tools/hero/build.js (assets/sprites/hero.png + hero.json) ---------- */
-const HERO = { j: null, im: null, tint: {} };
-fetch("assets/sprites/hero.json").then(r => r.json()).then(j => { const im = new Image(); im.onload = () => { HERO.j = j; HERO.im = im }; im.src = j.file }).catch(() => { });
+/* ---------- Hero drawing: atlas made by tools/hero/build_gear.py (assets/sprites/hero.png + hero.json) ----------
+   The hero is base body + legs + chest + helm overlays + the weapon at the hand. Each overlay sits on the frame's own
+   anchors (anc: head x, head top, neck y, hip y, found from the sprite). Until the armour art lands, an overlay is the
+   base's cloth pixels in that body band recoloured to the set's ramp (GEAR.sets[set].ramp); the Wanderer set is the
+   base look itself. */
+const HERO = { j: null, im: null, tint: {}, layer: {}, arm: null, armIm: null };
+// Loads a json + image atlas and calls done(json, image); a failed fetch or image is retried once after 2 s.
+function loadAtlas(url, done, tries = 1) {
+  const again = () => { if (tries > 0) setTimeout(() => loadAtlas(url, done, tries - 1), 2000) };
+  fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.json() }).then(j => { const im = new Image(); im.onload = () => done(j, im); im.onerror = again; im.src = j.file }).catch(again);
+}
+loadAtlas("assets/sprites/hero.json", (j, im) => { HERO.j = j; HERO.im = im });
+// Armour art (tools/hero/build_armour.py): per set, slot and view a piece placed on the idle frame; each frame moves it
+// by its own anchors against the idle ones (helm: head, chest: neck, legs: hips). Sets without art use heroLayer.
+loadAtlas("assets/sprites/armor.json", (j, im) => { HERO.arm = j; HERO.armIm = im });
+function drawArmour(g, set, slot, A, i, name, ax, ay) {
+  const view = name.endsWith("-up") ? "up" : name.endsWith("-right") ? "right" : "down", S = HERO.arm && HERO.arm.sets[set], pc = S && S[slot] && S[slot][view];
+  if (!pc || name.startsWith("death")) return false;
+  const a = A.anc[i], rf = HERO.arm.ref[view], k = slot === "helm" ? 1 : slot === "chest" ? 2 : 3, dx = a[0] - rf[0], dy = a[k] - rf[k];
+  g.drawImage(HERO.armIm, pc.r[0], pc.r[1], pc.r[2], pc.r[3], ax + pc.o[0] + dx, ay + pc.o[1] + dy, pc.r[2], pc.r[3]); return true;
+}
 function heroTint(col) { // flat-colour silhouette of the atlas, for dash ghosts
   if (!HERO.tint[col]) { const w = document.createElement("canvas"); w.width = HERO.im.width; w.height = HERO.im.height; const g = w.getContext("2d"); g.drawImage(HERO.im, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = col; g.fillRect(0, 0, w.width, w.height); HERO.tint[col] = w }
   return HERO.tint[col];
 }
+const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// Cloak dye (me.eq.dye, gear.dyes): the atlas with the 4 crimson cloak shades swapped to the dye's hue, built once per dye.
+// Each shade keeps its lightness and saturation relative to the mid shade, so the cloak's shading survives.
+const CAPE = ["#511f2d", "#7d2335", "#9a3242", "#b84a4a"];
+function hsl([r, g, b]) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1)), h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, s, l] }
+function rgbOfHsl([h, s, l]) { const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2, k = Math.floor(h / 60) % 6;
+  const [r, g, b] = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][k]; return [r, g, b].map(v => Math.round((v + m) * 255)) }
+function heroDyed(id) {
+  if (!id || id === "wanderer" || !HERO.im) return HERO.im;
+  HERO.dye = HERO.dye || {}; if (HERO.dye[id]) return HERO.dye[id];
+  const d = GEAR.DYES.find(x => x.id === id); if (!d) return HERO.im;
+  const im = HERO.im; if (!HERO.px) { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0); HERO.px = g.getImageData(0, 0, im.width, im.height) }
+  const [dh, ds, dl] = hsl(rgbOf(d.col)), [, ms, ml] = hsl(rgbOf(CAPE[2])), map = {};
+  for (const c of CAPE) { const [, s0, l0] = hsl(rgbOf(c)); map[rgbOf(c).join()] = rgbOfHsl([dh, clamp(ds * s0 / ms, 0, 1), clamp(dl * l0 / ml, .05, .92)]) }
+  const out = new ImageData(new Uint8ClampedArray(HERO.px.data), im.width, im.height), p = out.data;
+  for (let i = 0; i < p.length; i += 4) { const t = p[i + 3] && map[p[i] + "," + p[i + 1] + "," + p[i + 2]]; if (t) { p[i] = t[0]; p[i + 1] = t[1]; p[i + 2] = t[2] } }
+  const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(out, 0, 0); return HERO.dye[id] = c;
+}
+// The recoloured overlay for one armour piece over the whole atlas (built once per piece, then cached).
+function heroLayer(set, slot) {
+  const key = set + ":" + slot; if (key in HERO.layer) return HERO.layer[key];
+  const j = HERO.j, im = HERO.im, S = GEAR.sets[set]; if (!S || set === "wanderer" || !j.grey) return HERO.layer[key] = null;
+  if (!HERO.px) { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0); HERO.px = g.getImageData(0, 0, im.width, im.height) }
+  const W = im.width, src = HERO.px.data, out = new ImageData(W, im.height), d = out.data;
+  const [r0, r1, r2] = S.ramp.map(rgbOf), mix = (p, q, t) => p.map((v, i) => Math.round(v + (q[i] - v) * t));
+  const tones = [r0.map(v => Math.round(v * .7)), r0, mix(r0, r1, .5), r1, mix(r1, r2, .6)]; // darkest grey to lightest
+  const shade = new Map(), byLum = l => l.map(rgbOf).sort((p, q) => p[0] + p[1] + p[2] - q[0] - q[1] - q[2]);
+  const put = l => byLum(l).forEach((c, i, all) => shade.set(c.join(), tones[Math.round(i / Math.max(1, all.length - 1) * 4)]));
+  put(j.grey); if (slot === "legs") put(j.brown); // boots too
+  for (const A of Object.values(j.anims)) if (!A.alias) A.rects.forEach((r, i) => {
+    const [, , neck, hip] = A.anc[i], y0 = slot === "helm" ? 0 : slot === "chest" ? neck : hip, y1 = slot === "helm" ? neck : slot === "chest" ? hip : r[3];
+    for (let y = y0; y < y1; y++) for (let x = 0; x < r[2]; x++) {
+      const p = ((r[1] + y) * W + r[0] + x) * 4; if (!src[p + 3]) continue;
+      const t = shade.get(src[p] + "," + src[p + 1] + "," + src[p + 2]); if (!t) continue;
+      d[p] = t[0]; d[p + 1] = t[1]; d[p + 2] = t[2]; d[p + 3] = 255;
+    }
+  });
+  const c = document.createElement("canvas"); c.width = W; c.height = im.height; c.getContext("2d").putImageData(out, 0, 0);
+  return HERO.layer[key] = c;
+}
 const faceOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) * .9 ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
-// Animation for a facing: its own down/up art if the sheet has it, else the side art mirrored toward the aim.
+// Animation for a facing: its own down/up art if the sheet has it, else the side art mirrored toward the aim, else idle.
 function heroAnim(base, d) {
   const A = HERO.j.anims, k = ["down", "up", "right", "right"][d];
   if (A[base + "-" + k]) return { a: base + "-" + k, flip: d === 2 };
   if (A[base + "-right"]) return { a: base + "-right", flip: d === 2 || d < 2 && Math.cos(P.aim) < 0 };
-  return { a: A[base + "-down"] ? base + "-down" : base, flip: false };
+  if (A[base + "-down"]) return { a: base + "-down", flip: false };
+  if (A[base]) return { a: base, flip: false };
+  return { a: "idle-" + k, flip: d === 2 };
 }
-const heroLoop = a => { const A = HERO.j.anims[a]; return Math.floor(T * 1000 / A.ms) % A.frames };
-const heroProg = (a, k) => Math.min(HERO.j.anims[a].frames - 1, Math.max(0, Math.floor(k * HERO.j.anims[a].frames)));
+const heroLoop = a => { const A = HERO.j.anims[a]; return A ? Math.floor(T * 1000 / A.ms) % A.frames : 0 };
+const heroProg = (a, k) => { const A = HERO.j.anims[a]; return A ? Math.min(A.frames - 1, Math.max(0, Math.floor(k * A.frames))) : 0 };
 // One-shot poses (drink, pickup, levelup, hurt) play over idle and run.
 function heroPose(n, dur) { P.pose = { n, at: T, dur } }
-// Picks the frame for the hero's current state. wpn: draw the class weapon in hand.
+// Picks the frame for the hero's current state. wpn: draw the weapon in hand.
 function heroFrame() {
   const age = k => T - (P[k] ?? -9), f = (b, d, i, wpn) => { const r = heroAnim(b, d); r.i = i ?? heroLoop(r.a); r.wpn = wpn; return r };
-  const d = P.spin > 0 || P.cuts ? faceOf(Math.cos(P.aim), Math.sin(P.aim)) : P.dir, guard = me.ci === 5 && (act("parry") || MOUSE.r);
-  if (P.dead) return f("death", 0, heroProg("death-down", age("deadAt") / .78));
-  if (age("rollAt") < .3) { const r = heroAnim("roll", faceOf(P.dashV[0], P.dashV[1])); r.i = heroProg(r.a, age("rollAt") / .3); return r }
-  const ps = P.pose; if (ps && T - ps.at < ps.dur && (ps.n === "hurt" || !P.mv)) { const r = f(ps.n, d, 0, ps.n === "hurt"); r.i = heroProg(r.a, (T - ps.at) / ps.dur); return r }
+  const pr = (b, d, k, wpn) => { const r = heroAnim(b, d); r.i = heroProg(r.a, k); r.wpn = wpn; return r };
+  const d = P.spin > 0 || P.cuts ? faceOf(Math.cos(P.aim), Math.sin(P.aim)) : P.dir;
+  if (P.dead) return pr("death", 0, age("deadAt") / .78);
+  if (age("rollAt") < DASH.t + .04) return pr("dash", faceOf(P.dashV[0], P.dashV[1]), age("rollAt") / (DASH.t + .04), 1);
+  const ps = P.pose; if (ps && T - ps.at < ps.dur && (ps.n === "hurt" || !P.mv)) return pr(ps.n, d, (T - ps.at) / ps.dur, ps.n === "hurt");
   if (P.wyrm || P.z > 0 || P.hop) return f("jump", d, P.plunge || P.wyrm && P.vz < 0 ? 3 : age("jumpAt") < .05 ? 0 : P.vz > 150 ? 1 : P.vz > -60 ? 2 : 3, 1);
   if (age("landAt") < .1) return f("jump", d, 4, 1);
   if (P.spin > 0 || P.cuts) return f("attack", d, 1);
   if (P.windT > 0) return f("charge", d, 0, 1); // melee wind-up
-  if (age("swingAt") < .22) return f("attack", d, heroProg(heroAnim("attack", d).a, age("swingAt") / .22));
+  const sw = (P.atkDur || .16) + .06; if (age("swingAt") < sw) return pr("attack", d, age("swingAt") / sw);
   if (P.breath > 0) return f("cast", d, 2);
   if (P.fireCh >= 0 || P.bowCh >= 0 || P.chgOn) return f("charge", d, Math.floor(T * 6) % 2, 1);
-  if (age("relAt") < .15) return f("charge", d, 2, 1);
-  if (age("castAt") < .3) return f("cast", d, heroProg("cast-right", age("castAt") / .3), 1);
-  if (P.counter > 1) return f("guard", d, 2, 1);
-  if (P.parryT > 0 || guard) return f("guard", d, guard && P.parryT <= 0 ? 1 : heroProg("guard-right", (.2 - P.parryT) / .2 * .66), 1);
+  if (age("relAt") < .15) return f("charge", d, 1, 1);
+  if (age("castAt") < .3) return pr("cast", d, age("castAt") / .3, 1);
+  if (P.counter > 1) return f("guard", d, 1, 1);
+  if (P.parryT > 0) return pr("guard", d, (.2 - P.parryT) / .2, 1);
   if (P.mv) return f("run", d, undefined, 1);
-  if (age("stopAt") < .24) return f("stop", d, heroProg(heroAnim("stop", d).a, age("stopAt") / .24), 1);
   return f("idle", d, undefined, 1);
 }
-// Draws frame fr ({ a, i, flip, wpn }) with the feet at (x, y), s screen px per art pixel. Returns the hand position, or null if not loaded.
+// Draws frame fr ({ a, i, flip, wpn }) with the feet at (x, y), s screen px per art pixel. w: weapon id (or an old
+// class weapon key), o.eq: the equipment to show (armour overlays; none = the base look). Returns the hand position,
+// or null if not loaded.
 function drawHero(g, x, y, s, fr, w, ac, o = {}) {
   if (!HERO.im) return null;
-  const j = HERO.j, A = j.anims[fr.a], r = A.rects[fr.i], h = A.hand[fr.i], fl = fr.flip ? -1 : 1, sq = o.sq || 0, back = fr.a.endsWith("-up");
+  const j = HERO.j, A = j.anims[fr.a] || j.anims["idle-down"], i = Math.min(fr.i || 0, A.frames - 1), r = A.rects[i], h = A.hand[i], fl = fr.flip ? -1 : 1, sq = o.sq || 0, back = fr.a.endsWith("-up") || /^(idle|run|walk)-right/.test(fr.a); // side idle/run: the weapon goes behind the body so the hood and face show
   g.save(); g.translate(Math.round(x), Math.round(y)); g.scale(s * fl * (1 + sq), s * (1 - sq));
-  const wp = () => { if (!fr.wpn || !w || o.tint) return; if (FX.inHand(g, w, h[0], h[1], fr.a.startsWith("guard"))) return; const ol = j.palette.outline;
-    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawWpn((c, px, py, ww, hh) => { g.fillStyle = ol; g.fillRect(px + dx, py + dy, ww, hh) }, w, ac, h[0], h[1], 3);
-    drawWpn((c, px, py, ww, hh) => { g.fillStyle = c; g.fillRect(px, py, ww, hh) }, w, ac, h[0], h[1], 3) };
+  const wp = () => { if (!fr.wpn || !w || o.tint) return; if (FX.inHand(g, w, h[0] - j.anchor[0], h[1] - j.anchor[1], fr.a.startsWith("guard"))) return; const ol = j.palette.outline, k = (GEAR.weapons[w] || {}).type || w, key = { great: "axe" }[k] || k;
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawWpn((c, px, py, ww, hh) => { g.fillStyle = ol; g.fillRect(px + dx, py + dy, ww, hh) }, key, ac, h[0] - j.anchor[0], h[1] - j.anchor[1], 3);
+    drawWpn((c, px, py, ww, hh) => { g.fillStyle = c; g.fillRect(px, py, ww, hh) }, key, ac, h[0] - j.anchor[0], h[1] - j.anchor[1], 3) };
   if (back) wp();
-  g.drawImage(o.tint ? heroTint(o.tint) : HERO.im, r[0], r[1], r[2], r[3], -j.anchor[0], -j.anchor[1], r[2], r[3]);
+  const ax = -j.anchor[0], ay = -j.anchor[1];
+  g.drawImage(o.tint ? heroTint(o.tint) : heroDyed(o.eq && o.eq.dye), r[0], r[1], r[2], r[3], ax, ay, r[2], r[3]);
+  if (o.eq && !o.tint) for (const slot of ["legs", "chest", "helm"]) {
+    const it = GEAR.armor[o.eq[slot]]; if (!it || drawArmour(g, it.set, slot, A, i, fr.a, ax, ay)) continue;
+    const L = heroLayer(it.set, slot); if (L) g.drawImage(L, r[0], r[1], r[2], r[3], ax, ay, r[2], r[3]);
+  }
   if (!back) wp();
   g.restore();
-  return [x + h[0] * s * fl, y + h[1] * s];
+  return [x + (h[0] - j.anchor[0]) * s * fl, y + (h[1] - j.anchor[1]) * s];
 }
 // Charge indicator: a glow at the hand (unless js/fx.js draws the charge) and two pips under the hero.
 function drawCharge() {
-  const lv = P.chg, hx = P.handX, hy = P.handY;
+  const lv = P.chg, hx = P.handX, hy = P.handY, acc = wacc();
   if (!fxOn() && hx !== undefined) {
     const r = 8 + 7 * lv + Math.sin(T * (lv > 1 ? 26 : 12)) * 2, g = cx.createRadialGradient(hx, hy, 0, hx, hy, r);
-    g.addColorStop(0, lv > 1 ? "rgba(255,255,255,.95)" : "rgba(255,240,200,.8)"); g.addColorStop(.5, lv ? CLS[me.ci].ac + "aa" : CLS[me.ci].ac + "55"); g.addColorStop(1, "rgba(0,0,0,0)");
+    g.addColorStop(0, lv > 1 ? "rgba(255,255,255,.95)" : "rgba(255,240,200,.8)"); g.addColorStop(.5, lv ? acc + "aa" : acc + "55"); g.addColorStop(1, "rgba(0,0,0,0)");
     cx.globalCompositeOperation = "lighter"; cx.fillStyle = g; cx.fillRect(hx - r, hy - r, r * 2, r * 2); cx.globalCompositeOperation = "source-over";
   }
   const k = P.held ? clamp((P.chgT - (lv ? CHG.half : 0)) / (CHG.half), 0, 1) : 0, x = Math.round(P.x) - 9, y = Math.round(P.y) + 8;
@@ -686,15 +910,15 @@ function drawCharge() {
 }
 function drawPlayer() {
   if (!HERO.im) return;
-  const w = CLS[me.ci].w, fr = heroFrame();
-  for (const g of GHOST) if (g.f) { cx.globalAlpha = g.t / .22 * .45; drawHero(cx, g.x, g.y - g.z, SPRS, g.f, w, null, { tint: CLS[me.ci].ac }) }
+  const eq = gear.eq(), w = eq.weapon, fr = heroFrame();
+  for (const g of GHOST) if (g.f) { cx.globalAlpha = g.t / .24 * .5; drawHero(cx, g.x, g.y - g.z, SPRS, g.f, w, null, { tint: g.col || wacc() }) }
   cx.globalAlpha = 1; P.lastF = fr;
   shadow(P.x, P.y, 13 * (1 - Math.min(.5, P.z / 120)), .3);
   if (P.fury > 0) { glow(P.x, P.y - 30, 50, "rgba(255,80,60,.35)", .05) }
   const blink = P.iframes > 0 && P.dash <= 0 && !P.cuts && !P.dead && Math.floor(T * 20) % 2 === 0;
   if (blink) cx.globalAlpha = .45;
   const lean = P.atkT > 0 ? [Math.cos(P.aim) * 3, Math.sin(P.aim) * 2] : [0, 0];
-  const swing = P.atkT > 0 && !WPN[w].ranged, hand = drawHero(cx, P.x + lean[0], P.y - P.z + lean[1], SPRS, fr, swing ? null : w, CLS[me.ci].ac, { sq: P.sq + (P.z > 0 ? -.08 : 0) });
+  const swing = P.atkT > 0, hand = drawHero(cx, P.x + lean[0], P.y - P.z + lean[1], SPRS, fr, swing ? null : w, wacc(), { sq: P.sq + (P.z > 0 ? -.08 : 0), eq });
   cx.globalAlpha = 1;
   if (P.dead) return;
   [P.handX, P.handY] = hand;
@@ -702,6 +926,6 @@ function drawPlayer() {
   if (P.chg || P.chgOn) drawCharge();
   if (P.parryT > 0) { cx.strokeStyle = "rgba(255,246,216,.9)"; cx.lineWidth = 3; cx.beginPath(); cx.arc(P.x, P.y - 28 - P.z, 26, 0, 6.283); cx.stroke() }
   if (P.fireCh >= 0) { const r = 6 + P.fireCh * 10, hx = P.x + Math.cos(P.aim) * 24, hy = P.y - 30 - P.z + Math.sin(P.aim) * 24; glow(hx, hy, r * 3, "rgba(255,170,80,.5)", .03); cx.fillStyle = "#ff8a3a"; cx.fillRect(hx - r, hy - r, r * 2, r * 2); cx.fillStyle = "#fff2c0"; cx.fillRect(hx - r / 2, hy - r / 2, r, r) }
-  if (P.bowCh >= 0) { const k = Math.min(1, P.bowCh / .9); cx.strokeStyle = k >= 1 ? "#e9ffcf" : "rgba(255,255,255,.5)"; cx.lineWidth = 2; cx.beginPath(); cx.arc(P.x, P.y - 28, 30, P.aim - .3 * (1 - k) - .1, P.aim + .3 * (1 - k) + .1); cx.stroke() }
-  if (P.storm > 0) for (let i = 0; i < 8; i++) { const b = T * 6 + i * .785, x = P.x + Math.cos(b) * 92, y = P.y - 26 + Math.sin(b) * 58; cx.save(); cx.translate(x, y); cx.rotate(b + 1.57); cx.fillStyle = "#e6f2ff"; cx.fillRect(-2, -14, 4, 22); cx.fillStyle = CLS[0].ac; cx.fillRect(-4, 6, 8, 3); cx.restore() }
+  drawKeys();
+  if (P.storm > 0) for (let i = 0; i < 8; i++) { const b = T * 6 + i * .785, x = P.x + Math.cos(b) * 92, y = P.y - 26 + Math.sin(b) * 58; cx.save(); cx.translate(x, y); cx.rotate(b + 1.57); cx.fillStyle = "#e6f2ff"; cx.fillRect(-2, -14, 4, 22); cx.fillStyle = wacc(); cx.fillRect(-4, 6, 8, 3); cx.restore() }
 }

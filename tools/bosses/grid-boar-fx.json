@@ -1,0 +1,127 @@
+{
+ "out": "assets/sprites/bosses/thornback-boar",
+ "src": "~/er-local/art-raw/bosses",
+ "keep": {
+  "atlas": "assets/sprites/bosses/thornback-boar",
+  "seqs": "*"
+ },
+ "sheets": [
+  {
+   "file": "boar-fx.png",
+   "cell": 128,
+   "base": 95,
+   "rows": [
+    [
+     "fx-thorn",
+     0,
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     {
+      "sc": 0.35
+     }
+    ]
+   ]
+  },
+  {
+   "file": "boar-fx.png",
+   "cell": 128,
+   "base": 112,
+   "rows": [
+    [
+     "fx-mine",
+     0,
+     [
+      4,
+      5
+     ],
+     {
+      "sc": 0.35
+     }
+    ]
+   ]
+  },
+  {
+   "file": "boar-fx.png",
+   "cell": 128,
+   "base": 82,
+   "rows": [
+    [
+     "fx-leafwave",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "boar-fx.png",
+   "cell": 128,
+   "base": 68,
+   "rows": [
+    [
+     "fx-smear",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     {
+      "sc": 0.65
+     }
+    ]
+   ]
+  },
+  {
+   "file": "boar-fx.png",
+   "cell": 128,
+   "base": 73,
+   "rows": [
+    [
+     "fx-clod",
+     3,
+     [
+      0,
+      1
+     ],
+     {
+      "sc": 0.45
+     }
+    ]
+   ]
+  },
+  {
+   "file": "boar-fx.png",
+   "cell": 128,
+   "base": 103,
+   "rows": [
+    [
+     "fx-clodhit",
+     3,
+     [
+      2,
+      3,
+      4,
+      5
+     ],
+     {
+      "sc": 0.6
+     }
+    ]
+   ]
+  }
+ ]
+}

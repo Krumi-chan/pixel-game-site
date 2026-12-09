@@ -4,6 +4,8 @@
 const ACCT = { name: "", token: "", save: null, dirty: false, left: null };
 try { const a = JSON.parse(localStorage.getItem("er-acct") || "{}"); ACCT.name = a.name || ""; ACCT.token = a.token || "" } catch (e) { }
 let upT = null;
+// Save format version. 3 = the gear economy (no levels): every older save starts fresh. Bump it to wipe progress again.
+const SAVE_V = 3;
 async function api(path, opt = {}) {
   let r; try { r = await fetch("/api/" + path, { ...opt, headers: { "content-type": "application/json", ...(ACCT.token && { authorization: "Bearer " + ACCT.token }) } }) }
   catch (e) { throw new Error(location.protocol === "file:" ? "Accounts need the game server. Play from the website, not the file." : "Can't reach the server. Check your connection.") }
@@ -23,17 +25,17 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) pushS
 let mode = "title", paused = false, last = performance.now(), saveT = 0, zoneCard = null, bannerQ = null;
 const hpGhost = { v: 1 };
 const UI = {
-  toast(s) { const e = $("#toast"); e.textContent = s; e.classList.add("on"); clearTimeout(UI._tt); UI._tt = setTimeout(() => e.classList.remove("on"), 2400) },
+  toast(s, ms) { const e = $("#toast"); e.textContent = s; e.classList.add("on"); clearTimeout(UI._tt); UI._tt = setTimeout(() => e.classList.remove("on"), ms || 2400) },
   banner(t, col, sub) { bannerQ = { t, col: col || "#ffe27a", sub: sub || "", life: 2.6, k: 0 } },
   bossCard(b) { bannerQ = { t: b.n, col: b.col2, sub: b.sub, life: 2.4, k: 0, boss: 1 } },
   music(name) { if (!window.AUDIO) return; if (name) return AUDIO.music(name); const r = regAt(P.x, P.y); AUDIO.music(activeBoss && activeBoss.state === "fight" ? "boss" : REGION[r].music) },
   save() {
     if (mode !== "game" || P.dead) return;
     if (!ACCT.token) return;
-    ACCT.save = JSON.parse(JSON.stringify({ v: 2, map: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); ACCT.dirty = true; UI.saved = 1.5;
+    ACCT.save = JSON.parse(JSON.stringify({ v: SAVE_V, map: 2, me, x: Math.round(P.x), y: Math.round(P.y), at: Date.now() })); ACCT.dirty = true; UI.saved = 1.5;
     if (!upT) upT = setTimeout(pushSave, 15000);
   },
-  load() { const d = ACCT.save; return d && d.v === 2 ? d : null },
+  load() { const d = ACCT.save; return d && d.v === SAVE_V ? d : null }, // older saves start a fresh hero (the account and its name stay)
   death() { $("#death").hidden = false; snd("ui-open") }
 };
 window.UI = UI;
@@ -72,42 +74,70 @@ $("#bOut").onclick = async () => { await pushSave(); api("logout", { method: "PO
 if (ACCT.token) { $("#who").textContent = "Loading your hero…"; $("#tmenu").hidden = false; $("#bGo").disabled = true; /* until the cloud save arrives, so a fresh hero can't replace it */ api("save").then(d => { ACCT.name = d.name; ACCT.save = d.save; refreshTitle() }, e => e.status === 401 ? loggedOut("Your session ended. Log in again.") : ($("#who").textContent = e.message)) }
 else refreshTitle();
 document.querySelectorAll("[data-sfx]").forEach(b => b.addEventListener("click", () => snd("ui-click")));
-$("#bGo").onclick = () => { const s = UI.load(); if (!s) Object.assign(me, fresh(), { name: ACCT.name }); startGame(s) }; // one save per account: carry on, or start a fresh hero named after the account
+const realmLoaded = () => LOAD.n >= LOAD.total || performance.now() > 20000;
+$("#bGo").onclick = () => { if (!realmLoaded()) return; const s = UI.load(); if (!s) Object.assign(me, fresh(), { name: ACCT.name }); startGame(s) }; // one save per account: carry on, or start a fresh hero named after the account
 $("#bHow").onclick = () => openMenu("Controls", true);
 $("#bSet").onclick = () => openMenu("Settings", true);
-const fresh = () => ({ name: "Hero", ci: me.ci, gold: 30, hp: 1, mp: 1, ult: 0, items: { hp: 3, mp: 2, elixir: 0 }, up: { wpn: 0, arm: 0, boots: 0, ring: 0, heart: 0 }, bosses: {}, bossT: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", sp: 0, stat: { mel: 0, def: 0, mag: 0, agi: 0 }, quest: null, statV: 1 });
+// A new hero: the Wanderer's sword and armour, 50 gold and a few potions. inv/eq/seen/pity: see js/craft.js.
+const fresh = () => ({ name: "Hero", ci: 0, hints: 0, gold: 50, hp: 1, mp: 1, ult: 0, items: { hp: 3, mp: 2, elixir: 0 }, bosses: {}, bossT: {}, chests: [], kills: 0, playT: 0, title: "Wanderer", quest: null,
+  inv: { mats: {}, items: { "wanderer-sword": 0, "wanderer-helm": 0, "wanderer-chest": 0, "wanderer-legs": 0 } }, eq: { weapon: "wanderer-sword", helm: "wanderer-helm", chest: "wanderer-chest", legs: "wanderer-legs" }, seen: {}, pity: {}, ways: { plaza: 1 } });
 function startGame(save) {
-  if (save) { Object.assign(me, fresh(), save.me); me.items = Object.assign(fresh().items, save.me.items); me.up = Object.assign(fresh().up, save.me.up); me.ci = 0; /* for now everyone plays the Swordsman, old saves included */
+  if (save) { Object.assign(me, fresh(), save.me); me.items = Object.assign(fresh().items, save.me.items); me.ci = 0; /* for now everyone plays the Swordsman */
     P.x = save.x; P.y = save.y; if (save.map !== 2 || boxHits(P.x, P.y, P.hw, P.hh)) { P.x = SPAWN.x; P.y = SPAWN.y } } /* saves from the old map start at the plaza */
   else { P.x = SPAWN.x; P.y = SPAWN.y }
+  delete me.up; /* old shop upgrade levels, gone with the gear economy */ econ.init(); if (typeof gear !== "undefined") gear.rev++; // redraw the hero in the saved gear
   const st = stats(); if (!save) { me.hp = st.mhp; me.mp = st.mmp } me.hp = Math.min(me.hp || st.mhp, st.mhp); me.mp = Math.min(me.mp || st.mmp, st.mmp);
   Object.assign(P, { dead: false, z: 0, vz: 0, hop: false, iframes: 1, vx: 0, vy: 0, zone: "" });
   resetFoes(); CAM.x = P.x; CAM.y = P.y; mode = "game"; show("");
   $("#hudDom").hidden = false; if (matchMedia("(pointer:coarse)").matches) { $("#touch").hidden = false; TOUCH.on = true }
   NET.start(); // the shared world, when signed in (js/net.js)
-  UI.music(); if (!save) { UI.save(); setTimeout(() => UI.toast("WASD move · Mouse aim · Left Click attack (hold to charge) · Right Click parry · Shift roll · Space jump"), 2200) }
+  UI.music(); if (!save) UI.save();
+  UI.hints = me.hints ? null : (TOUCH.on ? HINTS_TOUCH : HINTS).slice(); UI.hintT = 4; me.hints = 1; // first-time tips, once per hero
 }
-$("#bRise").onclick = () => { $("#death").hidden = true; respawn(); UI.music(); UI.save(); snd("ui-close") };
+// First-time tips for a new hero: toasts one after another while playing (paused menus hold them), never blocking.
+const HINTS = ["WASD to move, the mouse to aim, Left Click to attack. Time your presses for a 3-hit combo.",
+  "Your first guardian is the Cinder Golem: leave the plaza east, past the signpost. F talks to people, reads signs and opens chests.",
+  "Shift dashes, up to 3 in a row. Press again in rhythm for a perfect chain.",
+  "Hold Left Click to charge a heavy blow. The charge survives a dash. Dash right after a swing for a phantom strike.",
+  "Right Click parries just as a hit lands. A held charge turns it into a counter.",
+  "Guardians drop parts and foes drop ore. Take them to Borin the Blacksmith in the plaza to forge gear.",
+  "Press Tab for your bag and Esc for the menu: the Gear tab equips what Borin forges."];
+const HINTS_TOUCH = ["Drag the stick to move and aim. Tap Attack, and time your taps for a 3-hit combo.",
+  "Your first guardian is the Cinder Golem: leave the plaza east, past the signpost. Use talks to people, reads signs and opens chests.",
+  "Dash dodges, up to 3 in a row. Tap again in rhythm for a perfect chain.",
+  "Hold Attack to charge a heavy blow. The charge survives a dash. Dash right after a swing for a phantom strike.",
+  "Tap Parry just as a hit lands. A held charge turns it into a counter.",
+  "Guardians drop parts and foes drop ore. Take them to Borin the Blacksmith in the plaza to forge gear.",
+  "The ≡ button opens your bag and the menu: the Gear tab equips what Borin forges."];
+function hintTick(dt) { if (!UI.hints || !UI.hints.length || (UI.hintT -= dt) > 0) return; UI.toast(UI.hints.shift(), 6000); UI.hintT = 7 }
+$("#bRise").onclick = () => { $("#death").hidden = true; const g = me.gold; respawn(); me.gold = g; /* death costs nothing now */ UI.music(); UI.save(); snd("ui-close") };
 
 /* ---------- Pause menu, settings, controls ---------- */
-const TABS = ["Hero", "Bag", "Controls", "Settings"];
-function openMenu(t, fromTitle) { paused = true; $("#menu").hidden = false; $("#menu").dataset.title = fromTitle ? 1 : ""; $("#mSave").hidden = $("#mQuit").hidden = !!fromTitle; tab(t || "Hero"); snd("ui-open") }
+const TABS = ["Hero", "Gear", "Bag", "Journal", "Controls", "Settings"];
+function openMenu(t, fromTitle) { paused = true; $("#menu").hidden = false; $("#menu").dataset.title = fromTitle ? 1 : ""; $("#mSave").hidden = $("#mQuit").hidden = !!fromTitle; $("#bClose").textContent = fromTitle ? "Back" : TOUCH.on ? "Resume" : "Resume (Esc)"; tab(t || "Hero"); snd("ui-open") }
 function closeMenu() { paused = false; $("#menu").hidden = true; snd("ui-close") }
 const KEYCAP = s => `<kbd>${s}</kbd>`;
-const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged slash (hold, release; kept through rolls)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Roll (2 charges, dodges boss shockwaves and shots)", "Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Attack in the air", "Plunge slam"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu", "Esc / Tab"]];
+const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged blow (hold, release; the charge survives a dash)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Dash (up to 3 in a row; press again in rhythm for a perfect chain with longer dodge)", "Shift"], ["Phantom strike: dash right after a swing to cut every foe on your path", "Swing, then Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Plunge slam (attack while in the air)", "Left Click / J"], ["Boss shockwave rings: dash through them (a jump won't clear them; the dash makes you untouchable)", "Shift / L"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu (Gear tab: equip what Borin forges)", "Esc / Tab"]];
+// The four weapon types, each with its own moveset (shown under the controls).
+const WEAPON_TIPS = [["Sword", "fast 3-hit combo"], ["Greatsword / hammer", "slow, huge arcs, staggers bosses"], ["Spear / scythe", "long reach, sweeping arcs"], ["Dual daggers", "very fast, short reach"]];
 function tab(t) {
   $("#tabs").innerHTML = TABS.filter(x => !$("#menu").dataset.title || x === "Controls" || x === "Settings").map(x => `<button class="btn ${x === t ? "" : "ghost"}" data-t="${x}">${x}</button>`).join("");
   $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => { snd("ui-click"); tab(b.dataset.t) });
   const m = $("#mbody"), c = CLS[me.ci], st = stats();
-  if (t === "Hero") m.innerHTML = `<h3>${me.name} <span class="dim">the ${c.n} · ${me.title}</span></h3>` + [["Bosses defeated", BOSSES.filter(b => !b.sidekick && me.bosses[b.id]).length + " / " + BOSSES.filter(b => !b.sidekick).length], ["HP", Math.ceil(me.hp) + " / " + st.mhp], ["MP", Math.floor(me.mp) + " / " + st.mmp], ["Attack", Math.round(st.atk)], ["Defence", Math.round(st.def)], ["Speed", Math.round(st.spd * 100) + "%"], ["Crit", Math.round(st.crit * 100) + "%"], ["Signature", `<b>${c.p}</b> <span class="dim">${c.pd}</span>`], ["Weapon", c.wn + (me.up.wpn ? " +" + me.up.wpn : "")], ["Armour", "Traveller's Garb" + (me.up.arm ? " +" + me.up.arm : "")], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Guardians", BOSSES.filter(b => !b.sidekick).map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + (b.tn || b.n) + (ACCT.name.toLowerCase() === "seiya" && !$("#menu").dataset.title ? ` <button class="btn small" data-tp="${b.id}">Teleport</button>` : "")).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+  if (t === "Hero") {
+    const g = gstats(), w = GEAR.weapons[g.weapon] || {};
+    m.innerHTML = `<h3>${me.name} <span class="dim">the ${me.title}</span></h3>` + [["Bosses defeated", BOSSES.filter(b => !b.sidekick && me.bosses[b.id]).length + " / " + BOSSES.filter(b => !b.sidekick).length], ["HP", Math.ceil(me.hp) + " / " + st.mhp], ["MP", Math.floor(me.mp) + " / " + st.mmp], ["Weapon", `${w.n || "?"}${lvTag(gear.level(g.weapon))} <span class="dim">· ${TYPE_N[g.type] || g.type}</span>`], ["Damage", g.dmg], ["Attack speed", "×" + g.spd], ["Reach", "×" + g.reach], ["Defence", g.def], ["Set bonuses", g.bonuses.length ? g.bonuses.map(b => `${GEAR.sets[b.set].n} ${b.pieces}-piece: <span class="dim">${b.d}</span>`).join("<br>") : "<span class=dim>none</span>"], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Guardians", BOSSES.filter(b => !b.sidekick).map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + (bossMet(b) ? b.tn || b.n : "???") + (ACCT.name.toLowerCase() === "seiya" && !$("#menu").dataset.title ? ` <button class="btn small" data-tp="${b.id}">Teleport</button>` : "")).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+  }
   m.querySelectorAll("[data-tp]").forEach(x => x.onclick = () => { closeMenu(); bossTeleport(x.dataset.tp) }); // the "seiya" account only: jump to any guardian
-  if (t === "Bag") { m.innerHTML = Object.keys(ITEMS).map(k => `<div class="row"><span><b>${ITEMS[k].n}</b> ×${me.items[k]}<br><small class="dim">${ITEMS[k].d}</small></span><button class="btn small" data-u="${k}" ${me.items[k] ? "" : "disabled"}>Use</button></div>`).join("") + `<p class="dim">Gear: ${me.up.boots ? "Swift Boots · " : ""}${me.up.ring ? "Ruby Ring · " : ""}Heart Crystals ×${me.up.heart}</p>`; m.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { useItem(b.dataset.u); tab("Bag") }) }
-  if (t === "Controls") m.innerHTML = `<div class="keys">${CONTROLS.map(r => `<div class="krow"><span>${r[0]}</span><span>${r[1].split(" / ").map(KEYCAP).join(" ")}</span></div>`).join("")}</div><p class="dim">Touch screens get an on-screen stick and buttons. Hold the Attack button to charge.</p>`;
+  if (t === "Gear") gearTab(m);
+  if (t === "Bag") bagTab(m);
+  if (t === "Journal") journalTab(m);
+  if (t === "Controls") m.innerHTML = `<div class="keys">${CONTROLS.map(r => `<div class="krow"><span>${r[0]}</span><span>${r[1].split(" / ").map(KEYCAP).join(" ")}</span></div>`).join("")}</div><h4>Weapons</h4><div class="keys">${WEAPON_TIPS.map(r => `<div class="krow"><span>${r[0]}</span><span class="dim">${r[1]}</span></div>`).join("")}</div><p class="dim">Touch screens get an on-screen stick and buttons. Hold the Attack button to charge.</p>`;
   if (t === "Settings") {
     const v = window.AUDIO ? AUDIO.volumes : { master: 1, music: .6, sfx: .8 };
-    m.innerHTML = ["master", "music", "sfx"].map(k => `<label class="row"><span>${{ master: "Master volume", music: "Music", sfx: "Sound effects" }[k]}</span><input type="range" min="0" max="1" step="0.05" value="${v[k]}" data-v="${k}"></label>`).join("") + `<label class="row"><span>Screen shake</span><input type="checkbox" id="optShake" ${OPT.shake ? "checked" : ""}></label><label class="row"><span>Damage numbers</span><input type="checkbox" id="optNum" ${OPT.nums ? "checked" : ""}></label>`;
+    m.innerHTML = ["master", "music", "sfx"].map(k => `<label class="row"><span>${{ master: "Master volume", music: "Music", sfx: "Sound effects" }[k]}</span><input type="range" min="0" max="1" step="0.05" value="${v[k]}" data-v="${k}"></label>`).join("") + `<label class="row"><span>Screen shake</span><input type="checkbox" id="optShake" ${OPT.shake ? "checked" : ""}></label><label class="row"><span>Damage numbers</span><input type="checkbox" id="optNum" ${OPT.nums ? "checked" : ""}></label><label class="row"><span>Reduced effects</span><input type="checkbox" id="optLowFx" ${OPT.lowFx ? "checked" : ""}></label>`;
     m.querySelectorAll("[data-v]").forEach(i => i.oninput = () => { if (window.AUDIO) AUDIO.setVolume({ [i.dataset.v]: +i.value }) });
-    $("#optShake").onchange = e => { OPT.shake = e.target.checked; saveOpt() }; $("#optNum").onchange = e => { OPT.nums = e.target.checked; saveOpt() };
+    $("#optShake").onchange = e => { OPT.shake = e.target.checked; saveOpt() }; $("#optNum").onchange = e => { OPT.nums = e.target.checked; saveOpt() }; $("#optLowFx").onchange = e => { OPT.lowFx = e.target.checked; saveOpt() };
   }
 }
 const OPT = Object.assign({ shake: true, nums: true }, JSON.parse(localStorage.getItem("er-opt") || "{}"));
@@ -117,43 +147,270 @@ $("#mSave").onclick = async () => { UI.save(); await pushSave(); if (!ACCT.dirty
 function toTitle() { NET.stop(); closeMenu(); mode = "title"; $("#hudDom").hidden = true; $("#touch").hidden = true; show("title"); refreshTitle(); if (window.AUDIO) AUDIO.music("title") }
 $("#mQuit").onclick = () => { UI.save(); pushSave(); toTitle() };
 
-/* ---------- Shops ---------- */
-const COST = {
-  wpn: () => Math.round(120 * 1.7 ** me.up.wpn), arm: () => Math.round(100 * 1.7 ** me.up.arm), heart: () => 300 * (me.up.heart + 1)
-};
-function shopGoods(kind) {
-  if (kind === "potions") return [{ n: "Health Potion", d: "Restores 50% HP · key 1", p: 30, k: "hp", ic: "hp", buy: () => me.items.hp++ }, { n: "Mana Potion", d: "Restores 60% MP · key 2", p: 25, k: "mp", ic: "mp", buy: () => me.items.mp++ }];
-  if (kind === "smith") return [
-    { n: `${CLS[me.ci].wn} +${me.up.wpn + 1}`, d: "+12% attack", p: COST.wpn(), max: me.up.wpn >= 10, ic: "iron-sword", buy: () => me.up.wpn++ },
-    { n: `Armour +${me.up.arm + 1}`, d: "+3 defence", p: COST.arm(), max: me.up.arm >= 10, ic: "steel-armor", buy: () => me.up.arm++ },
-    { n: "Swift Boots", d: "+12% move speed", p: 400, max: me.up.boots, ic: "swift-boots", buy: () => me.up.boots = 1 },
-    { n: "Ruby Ring", d: "+10% critical chance", p: 650, max: me.up.ring, ic: "ruby-ring", buy: () => me.up.ring = 1 }];
-  if (kind === "mystic") return [{ n: "Elixir", d: "Full HP and MP, +50% Ultimate · key 3", p: 160, ic: "elixir", buy: () => me.items.elixir++ }, { n: "Heart Crystal", d: "+20 max HP (up to 5)", p: COST.heart(), max: me.up.heart >= 5, ic: "heart", buy: () => { me.up.heart++; me.hp += 20 } }];
-  return [];
+/* ---------- Gear, bag, shops and the smithy (economy data and rules: js/craft.js) ---------- */
+const TYPE_N = { sword: "Sword", great: "Greatsword / hammer", spear: "Spear / scythe", dagger: "Dual daggers" };
+const SLOT_N = { weapon: "Weapon", helm: "Helm", chest: "Chest", legs: "Legs" };
+const lvTag = l => l > 0 ? " +" + l : "";
+const gstats = o => gear.stats(o);
+const ICO = (id, sz = 32) => `<canvas width="${sz}" height="${sz}" data-ic="${id}"></canvas>`;
+const matN = id => econ.seen(id) ? CRAFT.mats[id].n : "?";
+function paintIcons(el) {
+  el.querySelectorAll("canvas[data-ic]").forEach(c => {
+    const id = c.dataset.ic;
+    if (ITEMS[id]) return iconTo(c, id);
+    if (id !== "?") return CRAFT.icon(c, id);
+    const g = c.getContext("2d"); g.fillStyle = "#3a2c5a"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#ffe9c4"; g.font = `bold ${c.width * .7}px "Pixelify Sans",monospace`; g.textAlign = "center"; g.fillText("?", c.width / 2, c.height * .75);
+  });
 }
+const SET_BOSS = Object.fromEntries(Object.values(CRAFT.BOSS).map(b => [b.set, b.n]));
+const leaveBtn = `<p style="text-align:right;margin:10px 0 0"><button class="btn ghost" id="sx">Leave (Esc)</button></p>`;
+const shopHead = npc => `<h3>${npc.n}</h3><p class="dim">${pick(npc.lines)}</p><p>🪙 <b>${me.gold}</b> gold</p>`;
+
+// Pause menu: the four slots, owned gear to equip, and what you are wearing adds up to.
+// The weapon's signature skill (E) and its type's ultimate (Q), from GEAR.weapons[id].skill / .ult (js/gear.js).
+const skillHtml = w => `<p class="skl"><b>Skill (E): ${w.skill.n}</b> — ${w.skill.d} · ${w.skill.mp} MP · ${w.skill.cd} s<br><b>Ultimate (Q): ${w.ult.n}</b> — ${w.ult.d}</p>`;
+// Cloak dyes (COMBAT's gear.dyes / gear.setDye, saved in me.eq.dye): free swatches beside a live hero preview.
+const hasDyes = () => typeof gear.setDye === "function" && Array.isArray(gear.dyes) && gear.dyes.length;
+const dyeRow = () => hasDyes() ? `<div class="dyes"><canvas id="gPrev" width="96" height="112"></canvas><div><h4>Cloak dye <small class="dim">· free</small></h4><div class="sw">`
+  + gear.dyes.map(d => `<button class="${(me.eq.dye || gear.dyes[0].id) === d.id ? "on" : ""}" data-dye="${d.id}" title="${d.n}" aria-label="${d.n}" style="background:${d.col}"></button>`).join("")
+  + `</div><small class="dim" id="dyeN">${(gear.dyes.find(d => d.id === me.eq.dye) || gear.dyes[0]).n}</small></div></div>` : "";
+function dyeWire(m) {
+  if (!hasDyes()) return;
+  m.querySelectorAll("[data-dye]").forEach(b => b.onclick = () => { gear.setDye(b.dataset.dye); m.querySelectorAll("[data-dye]").forEach(x => x.classList.toggle("on", x === b)); $("#dyeN").textContent = b.title; snd("equip"); UI.save() });
+  const c = $("#gPrev"), g = c.getContext("2d"), dirs = [["idle-down", 0], ["idle-right", 0], ["idle-up", 0], ["idle-right", 1]];
+  const loop = () => { if (!c.isConnected) return; requestAnimationFrame(loop); g.clearRect(0, 0, c.width, c.height); g.imageSmoothingEnabled = false;
+    const [a, flip] = dirs[Math.floor(T / 1.6) % 4], w = me.eq.weapon; drawHero(g, 48, 102, 2, { a, i: heroLoop(a), wpn: 1, flip }, w, (GEAR.weapons[w] || {}).accent, { eq: gear.eq() }) };
+  loop();
+}
+function gearTab(m) {
+  econ.init(); const g = gstats(), slots = ["weapon", ...GEAR.SLOTS], ready = econ.list().filter(c => c.ok).length;
+  m.innerHTML = `<div class="slots">` + slots.map(s => { const id = me.eq[s]; return `<div class="slot">${ICO(id, 40)}<small class="dim">${SLOT_N[s]}</small><b>${econ.nameOf(id)}${GEAR.weapons[id] ? lvTag(econ.lvl(id)) : ""}</b></div>` }).join("") + `</div>` + dyeRow()
+    + `<p class="dim">Damage <b>${g.dmg}</b> · speed <b>×${g.spd}</b> · reach <b>×${g.reach}</b> · defence <b>${g.def}</b> · HP <b>+${g.hp}</b>${g.bonuses.map(b => `<br>${GEAR.sets[b.set].n} ${b.pieces}-piece: ${b.d}`).join("")}</p>`
+    + skillHtml(GEAR.weapons[me.eq.weapon])
+    + (ready ? `<p class="ok">Borin the Blacksmith can make ${ready} thing${ready > 1 ? "s" : ""} for you right now.</p>` : "")
+    + slots.map(s => { const own = Object.keys(me.inv.items).filter(id => econ.slotOf(id) === s); return `<h4>${SLOT_N[s]}</h4>` + own.map(id => { const w = GEAR.weapons[id], a = GEAR.armor[id], l = econ.lvl(id);
+      return `<div class="good">${ICO(id)}<span><b>${econ.nameOf(id)}${w ? lvTag(l) : ""}</b><br><small class="dim">${w ? `${TYPE_N[w.type]} · damage ${w.lv[l].dmg}` : `defence ${a.def} · HP +${a.hp}`}</small></span>${me.eq[s] === id ? `<small class="ok">Equipped</small>` : `<button class="btn small" data-eq="${id}">Equip</button>`}</div>` }).join("") }).join("");
+  m.querySelectorAll("[data-eq]").forEach(b => b.onclick = () => { econ.equip(b.dataset.eq); tab("Gear") });
+  paintIcons(m);  dyeWire(m);
+}
+// Pause menu: potions, then every material found so far, by where it comes from.
+function bagTab(m) {
+  econ.init();
+  const pots = Object.keys(ITEMS).map(k => `<div class="good">${ICO(k)}<span><b>${ITEMS[k].n}</b> ×${me.items[k]}<br><small class="dim">${ITEMS[k].d}</small></span><button class="btn small" data-u="${k}" ${me.items[k] ? "" : "disabled"}>Use</button></div>`).join("");
+  const ids = Object.keys(CRAFT.mats).filter(id => econ.seen(id)), groups = {};
+  for (const id of ids) (groups[CRAFT.mats[id].from] ||= []).push(id);
+  const mats = Object.entries(groups).map(([src, l]) => `<h4>${src}</h4>` + l.map(id => { const x = CRAFT.mats[id];
+    return `<div class="good${econ.count(id) ? "" : " dim"}" data-mat="${id}">${ICO(id)}<span><b style="color:${CRAFT.RAR[x.r].col}">${x.n}</b> ×${econ.count(id)}<br><small class="dim">${CRAFT.RAR[x.r].n} · ${CRAFT.source(id)}</small></span></div>` }).join("")).join("");
+  const hid = Object.keys(CRAFT.mats).length - ids.length;
+  m.innerHTML = `<h4>Potions</h4>${pots}<h4>Materials</h4>${mats || `<p class="dim">No materials yet. Guardians drop parts; foes out in the lands drop ore.</p>`}${hid ? `<p class="dim">${hid} more materials still to find.</p>` : ""}`;
+  m.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { useItem(b.dataset.u); tab("Bag") });
+  paintIcons(m);
+}
+
 function openShop(npc) {
-  paused = true; $("#shop").hidden = false; snd("ui-open");
+  paused = true; $("#shop").hidden = false; snd("ui-open"); econ.init(); $("#loot").hidden = true;
+  const box = $("#shop .box"), kind = npc.id === "blacksmith" ? "smith" : npc.id === "mystic" ? "trade" : npc.shop;
+  box.classList.toggle("wide", kind === "smith"); if (kind === "smith") smithOpen();
   const draw = () => {
-    if (npc.shop === "inn") { $("#shop .box").innerHTML = `<h3>${npc.n}</h3><p>${pick(npc.lines)}</p><p class="dim">Resting restores all HP and MP and records your journey.</p><div class="row"><button class="btn" id="rest">Rest and save</button><button class="btn ghost" id="sx">Leave</button></div>`; $("#rest").onclick = () => { const st = stats(); me.hp = st.mhp; me.mp = st.mmp; UI.save(); snd("save"); flash(.5, "#fff2c0"); closeShop(); UI.banner("Rested", "#ffe27a", "Journey saved") }; $("#sx").onclick = closeShop; return }
-    const g = shopGoods(npc.shop);
-    $("#shop .box").innerHTML = `<h3>${npc.n}</h3><p class="dim">${pick(npc.lines)}</p><p>🪙 <b>${me.gold}</b> gold</p>` + g.map((x, i) => `<div class="good"><canvas width="32" height="32" data-ic="${x.ic}"></canvas><span><b>${x.n}</b><br><small class="dim">${x.d}${x.k ? " · own " + me.items[x.k] : ""}</small></span><button class="btn small" data-b="${i}" ${x.max || me.gold < x.p ? "disabled" : ""}>${x.max ? "Owned" : "🪙 " + x.p}</button></div>`).join("") + `<p style="text-align:right;margin:10px 0 0"><button class="btn ghost" id="sx">Leave (Esc)</button></p>`;
-    $("#shop .box").querySelectorAll("[data-b]").forEach(b => b.onclick = () => { const x = g[+b.dataset.b]; if (me.gold < x.p || x.max) return snd("error"); me.gold -= x.p; x.buy(); snd("buy"); UI.save(); draw() });
-    $("#shop .box").querySelectorAll("[data-ic]").forEach(c => iconTo(c, c.dataset.ic)); $("#sx").onclick = closeShop;
+    if (kind === "inn") { box.innerHTML = `<h3>${npc.n}</h3><p>${pick(npc.lines)}</p><p class="dim">Resting restores all HP and MP and records your journey.</p><div class="row"><button class="btn" id="rest">Rest and save</button><button class="btn ghost" id="sx">Leave</button></div>`; $("#rest").onclick = () => { const st = stats(); me.hp = st.mhp; me.mp = st.mmp; UI.save(); snd("save"); flash(.5, "#fff2c0"); closeShop(); UI.banner("Rested", "#ffe27a", "Journey saved") }; $("#sx").onclick = closeShop; return }
+    if (kind === "smith") smithy(npc, box, draw);
+    else if (kind === "trade") exchange(npc, box, draw);
+    else potionShop(npc, box, draw);
+    paintIcons(box); const x = $("#sx"); if (x) x.onclick = closeShop;
   };
   draw();
 }
+// Mira: potions for gold, one card each.
+function potionShop(npc, box, draw) {
+  box.innerHTML = shopHead(npc) + `<div class="cards">` + CRAFT.POTIONS.map((p, i) => `<div class="card">${ICO(p.k, 40)}<b>${ITEMS[p.k].n}</b><small class="dim">${ITEMS[p.k].d}</small><small>You have ${me.items[p.k]} · ${TOUCH.on ? ["HP", "MP", "EL"][i] + " button" : "key " + (i + 1)}</small><button class="btn small" data-b="${i}" ${me.gold < p.p ? "disabled" : ""}>🪙 ${p.p}</button></div>`).join("") + `</div>` + leaveBtn;
+  box.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { const p = CRAFT.POTIONS[+b.dataset.b]; if (me.gold < p.p) return snd("error"); me.gold -= p.p; me.items[p.k]++; snd("buy"); UI.save(); draw() });
+}
+// Seren: trade spare parts of one guardian for the ones you lack (only guardians you have parts from).
+function exchange(npc, box, draw) {
+  const rows = CRAFT.TRADE.map((t, i) => ({ t, i })).filter(({ t }) => CRAFT.BOSS[t.boss].m.some(econ.seen));
+  const side = o => Object.entries(o).map(([id, n]) => `${ICO(econ.seen(id) ? id : "?", 24)}<span data-mat="${id}" class="${econ.count(id) >= n ? "" : "no"}">${n}× ${matN(id)}</span>`).join(" ");
+  let last = null;
+  box.innerHTML = shopHead(npc) + (rows.length ? rows.map(({ t, i }) => { const can = me.gold >= t.gold && Object.entries(t.give).every(([k, n]) => econ.count(k) >= n);
+    const h = t.boss !== last ? `<h4>${CRAFT.BOSS[t.boss].n} parts</h4>` : ""; last = t.boss;
+    return h + `<div class="trade"><span class="tside">${side(t.give)}</span><b>→</b><span class="tside">${side({ [t.get[0]]: t.get[1] })}</span><button class="btn small" data-t="${i}" ${can ? "" : "disabled"}>🪙 ${t.gold}</button></div>` }).join("")
+    : `<p class="dim">No trades yet: they open once you find a guardian's parts.</p>`) + leaveBtn;
+  box.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { const t = CRAFT.TRADE[+b.dataset.t]; if (econ.trade(+b.dataset.t)) UI.toast(`Seren hands you ${t.get[1]} ${CRAFT.mats[t.get[0]].n}`); draw() });
+}
+
+// Borin: a Monster Hunter smithy. Tabs: everything you can make now (Terraria-style), weapon trees by type, armour by set.
+const SM = { tab: "can", sel: null };
+// Items each tab lists, in order ("can": ready now, then almost there).
+const canList = all => all.filter(c => c.ok).concat(all.filter(c => !c.ok && c.close > .2).slice(0, 10));
+const smithIds = (tab, all) => tab === "can" ? canList(all).map(c => c.id) : tab === "weapons" ? Object.keys(TYPE_N).flatMap(t => Object.values(GEAR.weapons).filter(w => w.type === t).sort((a, b) => a.tier - b.tier).map(w => w.id))
+  : Object.values(GEAR.sets).sort((a, b) => a.tier - b.tier).flatMap(s => GEAR.SLOTS.map(sl => s.id + "-" + sl));
+// Every visit: "Can craft now" when it lists something, else the tab of the cheapest next step.
+function smithOpen() {
+  const all = econ.list(), can = canList(all);
+  if (can.length) { SM.tab = "can"; SM.sel = can[0].id; return }
+  const c = all.slice().sort((a, b) => a.gold - b.gold)[0]; SM.tab = c && econ.kindOf(c.id) === "weapon" ? "weapons" : c ? "armour" : "can"; SM.sel = c ? c.id : null;
+}
+function smithy(npc, box, draw) {
+  const all = econ.list(), ready = all.filter(c => c.ok), ids = smithIds(SM.tab, all);
+  if (!ids.includes(SM.sel)) SM.sel = ids[0] || null;
+  const tabs = [["can", `Can craft now (${ready.length})`], ["weapons", "Weapons"], ["armour", "Armour"]];
+  box.innerHTML = `<div class="shead"><h3>${npc.n}</h3><span>🪙 <b>${me.gold}</b> gold</span></div>`
+    + `<div class="tabs">${tabs.map(([k, n]) => `<button class="btn ${SM.tab === k ? "" : "ghost"}" data-st="${k}">${n}</button>`).join("")}</div>`
+    + `<div class="smith"><div class="slist">${smithList(all)}</div><div class="sdet">${smithDetail(SM.sel)}</div></div>` + leaveBtn;
+  box.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { SM.tab = b.dataset.st; SM.sel = null; snd("ui-click"); draw() });
+  // On a phone the detail sits under the list: bring it into view when an item is picked.
+  box.querySelectorAll("[data-sel]").forEach(b => b.onclick = () => { SM.sel = b.dataset.sel; snd("ui-click"); draw(); if (innerWidth <= 720) $(".sdet").scrollIntoView({ block: "start", behavior: "smooth" }) });
+  const c = $("#sCraft"); if (c) c.onclick = () => { const id = SM.sel, l = econ.next(id); if (!econ.craft(id)) return; flash(.25, "#ffe27a"); UI.toast(l ? `${econ.nameOf(id)} is now +${l}` : `Borin forged the ${econ.nameOf(id)}`); draw() };
+  const e = $("#sEquip"); if (e) e.onclick = () => { econ.equip(SM.sel); UI.toast(`Equipped the ${econ.nameOf(SM.sel)}`); draw() };
+}
+const stepN = l => l === 0 ? "Forge" : "Upgrade to +" + l;
+function needText(c) { // what is still missing, shortest first
+  const m = c.rows.filter(r => r.have < r.n).map(r => `${r.n - r.have} ${r.seen ? CRAFT.mats[r.id].n : "?"}`);
+  if (me.gold < c.gold) m.push(`${c.gold - me.gold} gold`); return m.join(", ");
+}
+function srow(id, sub, badge) { return `<button class="srow${SM.sel === id ? " sel" : ""}" data-sel="${id}">${ICO(id)}<span><b>${econ.nameOf(id)}</b><br><small class="dim">${sub}</small></span>${badge || ""}</button>` }
+function smithList(all) {
+  if (SM.tab === "can") {
+    const ready = all.filter(c => c.ok), near = all.filter(c => !c.ok && c.close > .2).slice(0, 10);
+    return `<h4>Ready now</h4>` + (ready.length ? ready.map(c => srow(c.id, `${stepN(c.l)} · 🪙 ${c.gold}`, `<i class="dot"></i>`)).join("") : `<p class="dim">Nothing yet. Beat guardians for parts and foes for ore and gold.</p>`)
+      + (near.length ? `<h4>Almost there</h4>` + near.map(c => srow(c.id, `${stepN(c.l)} · needs ${needText(c)}`, `<i class="pct">${Math.round(c.close * 100)}%</i>`)).join("") : "");
+  }
+  const nodes = id => { const have = econ.lvl(id), nx = econ.next(id), ok = nx != null && econ.check(id, nx).ok, n = CRAFT.R[id] ? CRAFT.R[id].length : 1;
+    return `<span class="nodes">${["F", "+1", "+2"].slice(0, n).map((s, i) => `<i class="${i <= have ? "own" : i === nx && ok ? "ready" : ""}">${s}</i>`).join("")}</span>` };
+  if (SM.tab === "weapons") return Object.keys(TYPE_N).map(t => `<h4>${TYPE_N[t]}</h4>` + Object.values(GEAR.weapons).filter(w => w.type === t).sort((a, b) => a.tier - b.tier)
+    .map(w => srow(w.id, w.tier ? SET_BOSS[Object.values(CRAFT.BOSS).find(b => b.w.includes(w.id)).set] : "Plaza steel · ore and gold", nodes(w.id))).join("")).join("");
+  return Object.values(GEAR.sets).sort((a, b) => a.tier - b.tier).map(s => `<h4>${s.n} set <small class="dim">· ${SET_BOSS[s.id] || "starting gear"}</small></h4><p class="dim bonus">2 pieces: ${s.bonus[2].d}<br>3 pieces: ${s.bonus[3].d}</p>`
+    + GEAR.SLOTS.map(sl => { const id = s.id + "-" + sl, a = GEAR.armor[id]; return srow(id, `${SLOT_N[sl]} · defence ${a.def} · HP +${a.hp}`, nodes(id)) }).join("")).join("");
+}
+function cmp(n, a, b) {
+  const f = v => Number.isInteger(v) ? v : (+v).toFixed(2), d = b - a;
+  return `<div class="row"><span>${n}</span><b>${f(a)}${Math.abs(d) > 1e-6 ? ` → ${f(b)} <span class="${d > 0 ? "ok" : "no"}">${d > 0 ? "▲" : "▼"}</span>` : ""}</b></div>`;
+}
+function smithDetail(id) {
+  if (!id) return `<p class="dim">Nothing yet: kill guardians for parts and foes for ore.</p>`;
+  const w = GEAR.weapons[id], a = GEAR.armor[id], slot = econ.slotOf(id), have = econ.lvl(id), nx = econ.next(id), c = nx == null ? null : econ.check(id, nx);
+  const lv = nx == null ? have : nx, cur = gstats(), cand = gstats(w ? { weapon: id, level: lv } : { [slot]: id });
+  let h = `<div class="dhead">${ICO(id, 48)}<div><b>${econ.nameOf(id)}${w ? lvTag(lv) : ""}</b><br><small class="dim">${w ? TYPE_N[w.type] + (w.element ? " · " + w.element : "") : SLOT_N[slot] + " · " + GEAR.sets[a.set].n + " set"}${have >= 0 ? " · owned" + (w ? lvTag(have) || " (base)" : "") : ""}</small></div></div>`;
+  if (w) h += `<div class="path">${["Forge", "+1", "+2"].map((s, i) => `<span class="${i <= have ? "own" : i === nx ? (c.ok ? "ready" : "next") : ""}">${s}</span>`).join("<i>›</i>")}</div>`;
+  h += `<h4>Compared with what you wear</h4>` + (w ? [["Damage", "dmg"], ["Attack speed", "spd"], ["Reach", "reach"]] : [["Defence", "def"], ["Max HP", "hp"]]).map(([n, k]) => cmp(n, cur[k], cand[k])).join("");
+  if (w && cand.type !== cur.type) h += `<p class="dim">Moveset: ${TYPE_N[cur.type]} → <b>${TYPE_N[cand.type]}</b></p>`;
+  if (w) h += skillHtml(w);
+  if (a) { const key = b => b.set + b.pieces, cb = cur.bonuses.map(key), nb = cand.bonuses.map(key);
+    h += cand.bonuses.filter(b => !cb.includes(key(b))).map(b => `<p class="ok">+ ${GEAR.sets[b.set].n} ${b.pieces}-piece: ${b.d}</p>`).join("") + cur.bonuses.filter(b => !nb.includes(key(b))).map(b => `<p class="no">− ${GEAR.sets[b.set].n} ${b.pieces}-piece: ${b.d}</p>`).join("") }
+  if (c) h += `<h4>${stepN(nx)}</h4>` + c.rows.map(r => `<div class="mrow" data-mat="${r.id}">${ICO(r.seen ? r.id : "?", 24)}<span>${r.seen ? `<b style="color:${CRAFT.RAR[CRAFT.mats[r.id].r].col}">${CRAFT.mats[r.id].n}</b>` : "<b>?</b>"}<br><small class="dim">${r.seen ? CRAFT.source(r.id) : "Not found yet · " + CRAFT.mats[r.id].from}</small></span><b class="${r.have >= r.n ? "ok" : "no"}">${r.have}/${r.n}</b></div>`).join("")
+    + `<div class="mrow"><span class="gico">🪙</span><span>Gold fee</span><b class="${me.gold >= c.gold ? "ok" : "no"}">${me.gold}/${c.gold}</b></div>`;
+  else h += `<p class="dim">${w ? "Fully upgraded." : "You own this piece."}</p>`;
+  h += `<div class="dbtn">${c ? `<button class="btn" id="sCraft" ${c.ok ? "" : "disabled"}>${nx ? "Upgrade to +" + nx : "Forge"} · 🪙 ${c.gold}</button>` : ""}${have >= 0 ? me.eq[slot] === id ? `<small class="ok">Equipped</small>` : `<button class="btn ghost" id="sEquip">Equip</button>` : ""}</div>`;
+  return h;
+}
 function iconTo(c, ic) {
-  const g = c.getContext("2d"); g.imageSmoothingEnabled = false; if (ic === "iron-sword" && FX.icon(g, c.width)) return; const order = SPR._items, im = IMG.items, i = order ? order.indexOf(ic === "hp" ? "hp-potion" : ic === "mp" ? "mp-potion" : ic) : -1;
-  if (im && i >= 0) g.drawImage(im, i * 16, 0, 16, 16, 0, 0, 32, 32); else { g.fillStyle = "#ffd86b"; g.fillRect(8, 8, 16, 16) }
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = false; const order = SPR._items, im = IMG.items, i = order ? order.indexOf(ic === "hp" ? "hp-potion" : ic === "mp" ? "mp-potion" : ic) : -1;
+  if (im && i >= 0) g.drawImage(im, i * 16, 0, 16, 16, 0, 0, c.width, c.height); else { g.fillStyle = "#ffd86b"; g.fillRect(8, 8, 16, 16) }
 }
 function closeShop() { paused = false; $("#shop").hidden = true; snd("ui-close") }
+// Loot popup after a boss (econ.bossLoot) or a quest: what you got, rare chance next time, what Borin can now make.
+UI.loot = o => {
+  const e = $("#loot"); if (!e) return;
+  e.innerHTML = `<h3>${o.title}</h3>` + o.items.map(i => { const m = CRAFT.mats[i.id]; return `<div class="mrow${i.rare ? " rare" : ""}">${ICO(i.id, 24)}<span><b style="color:${CRAFT.RAR[m.r].col}">${m.n}</b>${i.fresh ? ` <small class="ok">NEW</small>` : ""}</span><b>×${i.n}</b></div>` }).join("")
+    + (o.gold ? `<div class="mrow"><span class="gico">🪙</span><span>Gold</span><b>+${o.gold}</b></div>` : "")
+    + (o.items.some(i => i.rare) ? `<p class="rare">Rare part!</p>` : o.nextRare != null ? `<small class="dim">Rare part chance next time: ${Math.round(o.nextRare * 100)}%</small>` : "")
+    + (o.unlocked && o.unlocked.length ? `<p class="ok">Borin can now make: ${o.unlocked.join(", ")}</p>` : "");
+  e.hidden = false; e.classList.remove("in"); void e.offsetWidth; e.classList.add("in"); paintIcons(e);
+  clearTimeout(UI._lt); UI._lt = setTimeout(() => e.hidden = true, 8000);
+};
+// NPC lines for the gear economy (the NPC list itself is in js/foes.js).
+{ const L = { blacksmith: ["Bring me parts from the guardians and I'll forge you something worth swinging.", "Every weapon has two upgrades in it. Ore from the lands, parts from the guardians."], mystic: ["Too many of one part and too few of another? I can turn one into the other… for a fee."], quest: ["Work for the realm and I'll pay you in gold and ore."], merchant: ["Potions brewed fresh every dawn!", "Drink one in battle with 1, 2 or 3 (on a phone: the HP, MP and EL buttons)."] };
+  for (const n of NPCS) if (L[n.id]) n.lines = L[n.id] }
+// Quest Master Bram's ore on top of the quest gold (js/foes.js finishQuest pays the gold).
+if (typeof finishQuest === "function") { const fq = finishQuest; finishQuest = function () { const q = me.quest; fq.apply(this, arguments); econ.questDone(q) } }
+// F near a waystone (js/extras.js): nearestThing (js/foes.js) also returns the closest one.
+if (typeof nearestThing === "function") { const nt = nearestThing; nearestThing = function () { let best = nt.apply(this, arguments), bd = best ? dist(P.x, P.y, best.o.x, best.o.y) : 80; for (const w of WAYS) { const d = dist(P.x, P.y, w.x, w.y); if (d < bd) { bd = d; best = { k: "way", o: w } } } return best } }
 function interact() {
   const n = nearestThing(); if (!n) return;
+  if (n.k === "way") return openTravel(n.o);
   if (n.k === "chest") return openChest(n.o);
   if (n.k === "sign") return UI.banner(n.o.n, "#ffe27a", n.o.d);
   if (n.o.shop) return openShop(n.o);
-  if (n.o.quest) { const q = me.quest || newQuest(); snd("ui-click"); return UI.banner(`Defeat ${q.need} ${EDEF[q.type].n}${q.need > 1 ? "s" : ""}`, "#8affd0", `${REGION[q.reg].n} · ${q.got}/${q.need} · reward ${q.gold} gold`) }
+  if (n.o.quest) { const q = me.quest || newQuest(); snd("ui-click"); return UI.banner(`Defeat ${q.need} ${EDEF[q.type].n}${q.need > 1 ? "s" : ""}`, "#8affd0", `${REGION[q.reg].n} · ${q.got}/${q.need} · reward ${q.gold} gold + ${2 + Math.floor(q.need / 4)} ${CRAFT.mats[CRAFT.ORE[q.reg]] ? CRAFT.mats[CRAFT.ORE[q.reg]].n : "ore"}`) }
   const i = (n.o.li = ((n.o.li ?? -1) + 1) % n.o.lines.length); UI.toast(n.o.n + ": " + n.o.lines[i]); snd("ui-click");
+}
+
+/* ---------- Hunter's Journal (pause menu) and world boss status ---------- */
+// World boss status, read from js/bosses.js (bossDown, RESPAWN) and js/net.js (NET.down, NET.hunters): alive, in a fight
+// (with the number of hunters) or down until it returns.
+function bossStatus(b) {
+  const L = b.lead || b, k = L.id, on = window.NET && NET.on;
+  if (typeof bossDown === "function" && bossDown(L)) { const at = on ? NET.down[k] || 0 : ((me.bossT || {})[k] || 0) + (typeof RESPAWN === "number" ? RESPAWN : 180000); return { s: "down", ms: Math.max(0, at - Date.now()) } }
+  const here = (L.team || [L]).some(x => x.state === "fight" || x.state === "intro"), n = on ? NET.hunters[k] || 0 : 0;
+  return here || n > 0 ? { s: "fight", n: Math.max(n, here ? 1 : 0) } : { s: "alive" };
+}
+const mmss = ms => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0") };
+const statusText = st => st.s === "down" ? "Returns in " + mmss(st.ms) : st.s === "fight" ? `In a fight · ${st.n} hunter${st.n > 1 ? "s" : ""}` : "Awake";
+const statusCol = st => st.s === "down" ? "#a89ab8" : st.s === "fight" ? "#ffe27a" : "#ff7a8a";
+const leads = () => BOSSES.filter(b => !b.sidekick && (b.lead || b) === b);
+// Signature moves, one line each (from the boss notes in js/bosses.js and js/newbosses.js).
+const JTIP = {
+  golem: "Rock Armour: half damage until you parry it (or bat an ember back), then 3 s of double damage. Enraged, the armour melts but every fist sends a shockwave.",
+  forge: "Forges Weapons: hammer, then spear, then greatsword. Hit its anvil 3 times while it forges and it fights barehanded.",
+  dragon: "Leap and Grab: its shadow follows you, then stops 0.6 s before it lands. Dash out when the shadow stops; caught, mash to escape.",
+  boar: "Boar Pack: three boars, two attacking at most. A boar under a third of its HP only charges, and the others stampede with it.",
+  stag: "Thunder Marks: hooves and antlers mark the floor. When it bellows, lightning strikes every mark: stand where none is.",
+  mushroom: "Shroomling Stream: small mushrooms keep popping out to nip you. Thin them out, but keep the pressure on the King.",
+  scarab: "Royal Duo: the Queen marks you for the King's runs, and nothing hurts the King while she lives. Kill the Queen first.",
+  sandworm: "Quicksand Trap: a sand swirl shows each pit 1 s early. Stuck, dash in the last moment before it bursts up. Two hits kill.",
+  pharaoh: "Living Coffins: a coffin shakes before it slams, so dodge on the shake. Hide behind a coffin from his sun beam.",
+  yeti: "Shifting Arena: ice pillars, then cracked freezing water, then closing snow walls on a slippery floor.",
+  wraith: "Always Teleporting: a frost puff marks where it blinks 0.3 s early. Enraged, it splits into a twin with its HP.",
+  keys: "Key Swarm: each little key shows its lane, darts, then sits dazed. Parry a darting key to send it back into the master key."
+};
+// Boss portrait: its idle frame, black if never met.
+function bossPortrait(c, id, met) {
+  const A = typeof BATL !== "undefined" && BATL[id], f = A && typeof bFrame === "function" && bFrame(id, "idle", 0), g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height);
+  if (!f) { g.fillStyle = "#3a2c5a"; g.font = `bold ${c.width * .6}px "Pixelify Sans",monospace`; g.textAlign = "center"; g.fillText(met ? "☠" : "?", c.width / 2, c.height * .72); return }
+  const k = Math.min(c.width / f[2], c.height / f[3]), w = f[2] * k, h = f[3] * k; g.imageSmoothingEnabled = false;
+  g.drawImage(A.im, f[0], f[1], f[2], f[3], (c.width - w) / 2, c.height - h, w, h);
+  if (!met) { g.globalCompositeOperation = "source-in"; g.fillStyle = "#0f0a1e"; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = "source-over" }
+}
+const bossMet = b => { const j = (me.jour || {})[b.id] || {}; return !!(j.met || j.k || me.bosses[b.id]) }; // the Journal and the Hero tab hide guardians you have not met
+function journalTab(m) {
+  econ.init();
+  m.innerHTML = `<p class="dim">Every guardian you have faced. Parts show as "?" until you find one.</p>` + leads().map(b => {
+    const id = b.id, j = me.jour[id] || {}, met = bossMet(b), st = bossStatus(b), reg = REGION[regAt(b.hx, b.hy)], dr = econ.drops(id);
+    const name = b.tn || (b.base ? b.base.n : b.n), pity = CRAFT.BOSS[id] ? dr.find(d => d.rare) : null;
+    return `<div class="jent"><canvas width="72" height="72" data-boss="${id}" data-met="${met ? 1 : ""}"></canvas><div class="jbody">`
+      + `<div class="shead"><b>${met ? name : "???"}</b><small style="color:${statusCol(st)}" data-st="${id}">${statusText(st)}</small></div>`
+      + `<small class="dim">${met ? b.sub0 || b.sub : "Not met yet"} · ${reg ? reg.n : ""} · danger ${"★".repeat(b.tier)}${"☆".repeat(5 - b.tier)}</small>`
+      + `<div class="jstats"><span>Kills <b>${j.k || 0}</b></span><span>Best time <b>${j.best ? mmss(j.best * 1000) : "—"}</b></span>${pity ? `<span>Rare chance <b>${Math.round(pity.p * 100)}%</b></span>` : ""}</div>`
+      + `<div class="jdrops">${dr.map(d => `<span class="jdrop" data-mat="${d.id}">${ICO(econ.seen(d.id) ? d.id : "?", 24)}<small>${econ.seen(d.id) ? CRAFT.mats[d.id].n : "?"} ×${d.n}<br><b>${Math.round(d.p * 100)}%</b></small></span>`).join("")}</div>`
+      + (met ? `<p class="jtip">${JTIP[id] || ""}</p>` : "") + `</div></div>`;
+  }).join("");
+  paintIcons(m); m.querySelectorAll("canvas[data-boss]").forEach(c => bossPortrait(c, c.dataset.boss, !!c.dataset.met));
+  clearInterval(UI._jt); UI._jt = setInterval(() => { if ($("#menu").hidden || !m.querySelector("[data-st]")) return clearInterval(UI._jt); m.querySelectorAll("[data-st]").forEach(e => { const b = BOSSES.find(x => x.id === e.dataset.st), st = bossStatus(b); e.textContent = statusText(st); e.style.color = statusCol(st) }) }, 1000);
+}
+// Fight tracking for the journal: met, and the start of the clock for the best time.
+function journalTick() {
+  const b = activeBoss, L = b && (b.lead || b);
+  if (L && b.state === "fight" && !P.dead) { if (UI.fightK !== L.id) { UI.fightK = L.id; econ.fightStarted(L.id); if (!me.ringTip) { me.ringTip = 1; UI.toast(`Boss rings: ${TOUCH.on ? "tap Dash" : "dash (Shift)"} through them. Jumping won't clear them, but your dash makes you untouchable.`, 7000) } } } // first boss fight: one-time tip
+  else if (!b || P.dead) { if (UI.fightK) econ.fightOver(); UI.fightK = null }
+}
+
+/* ---------- Material tooltips: hover (mouse) or long-press (touch) any material ---------- */
+{
+  const tip = document.createElement("div"); tip.id = "tip"; tip.hidden = true; document.body.appendChild(tip);
+  const matOf = el => { const e = el && el.closest && el.closest("[data-mat],canvas[data-ic]"); if (!e) return null; const id = e.dataset.mat || e.dataset.ic; return CRAFT.mats[id] ? id : null };
+  const show = (id, x, y) => {
+    const m = CRAFT.mats[id], seen = econ.seen(id), used = econ.usedIn(id);
+    tip.innerHTML = `<b style="color:${CRAFT.RAR[m.r].col}">${seen ? m.n : "?"}</b> <small class="dim">${CRAFT.RAR[m.r].n}</small>` + (seen ? `<br><small>${m.d}</small>` : "")
+      + `<br><small><span class="dim">Drops from:</span> ${CRAFT.source(id)}</small>` + (used.length ? `<br><small><span class="dim">Used in:</span> ${used.slice(0, 8).join(", ")}${used.length > 8 ? "…" : ""}</small>` : "")
+      + (seen ? `<br><small class="dim">You have ${econ.count(id)}</small>` : "");
+    tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, x + 14)) + "px"; tip.style.top = Math.max(6, Math.min(innerHeight - h - 6, y + 14)) + "px";
+  };
+  // canvas[data-ic] for a material always carries its real id (unseen ones draw "?"), so the tooltip still names where it drops.
+  addEventListener("pointerover", e => { if (e.pointerType !== "mouse") return; const id = matOf(e.target); if (id) show(id, e.clientX, e.clientY); else tip.hidden = true });
+  addEventListener("pointermove", e => { if (e.pointerType === "mouse" && !tip.hidden && matOf(e.target)) show(matOf(e.target), e.clientX, e.clientY) });
+  let lp = null;
+  addEventListener("pointerdown", e => { clearTimeout(lp); if (e.pointerType === "mouse") return; tip.hidden = true; const id = matOf(e.target); if (id) lp = setTimeout(() => show(id, e.clientX, e.clientY), 450) });
+  ["pointerup", "pointercancel"].forEach(k => addEventListener(k, e => { clearTimeout(lp); if (e.pointerType !== "mouse") setTimeout(() => tip.hidden = true, 1800) }));
 }
 
 /* ---------- Touch controls ---------- */
@@ -200,18 +457,19 @@ function drawHUD(dt) {
   cx.save(); cx.scale(s, s);
   // Player panel
   const px = 14, py = 14; rr(px, py, 300, 96, 12, "#241a3dd9", "#0f0a1e", 3);
-  rr(px + 10, py + 10, 56, 56, 10, c.ac + "55", c.ac, 3); if (HERO.im) drawHero(cx, px + 38, py + 62, 2, { a: "idle-down", i: heroLoop("idle-down"), wpn: 1 }, CLS[me.ci].w, CLS[me.ci].ac);
-  txt(me.name, px + 78, py + 26, 16, "#ffffff"); txt(c.n, px + 290, py + 26, 12, c.ac, "right");
+  { const ac = (GEAR.weapons[me.eq && me.eq.weapon] || {}).accent || c.ac; rr(px + 10, py + 10, 56, 56, 10, ac + "55", ac, 3); if (HERO.im) drawHero(cx, px + 38, py + 62, 2, { a: "idle-down", i: heroLoop("idle-down"), wpn: 1 }, me.eq ? me.eq.weapon : CLS[me.ci].w, ac, { eq: gear.eq() }) } // the hero in its gear
+  txt(me.name, px + 78, py + 26, 16, "#ffffff"); { const w = GEAR.weapons[me.eq && me.eq.weapon]; txt(w ? w.n + lvTag(econ.lvl(w.id)) : c.n, px + 290, py + 26, 12, w ? w.accent : c.ac, "right") } // the weapon in hand
   hpGhost.v = Math.max(me.hp / st.mhp, hpGhost.v - dt * .5);
   bar(px + 76, py + 34, 214, 16, me.hp / st.mhp, "#e0566b", hpGhost.v); txt(Math.ceil(Math.max(0, me.hp)) + "/" + st.mhp, px + 183, py + 47, 12, "#fff", "center");
   bar(px + 76, py + 54, 214, 12, me.mp / st.mmp, "#5a8ae0");
   txt("🪙 " + me.gold, px + 78, py + 92, 14, "#ffe27a");
   if (me.quest) { const q = me.quest; rr(px, py + 112, 300, 30, 8, "#241a3dd9", "#0f0a1e", 2); txt(`Quest: ${EDEF[q.type].n} ${q.got}/${q.need}`, px + 12, py + 132, 13, "#8affd0") }
   if (UI.saved > 0) { UI.saved -= dt; txt("✦ saved", px + 290, py + 92, 12, "#8affd0", "right") }
-  // Ability bar
+  // Ability bar. Dash: one pip per chained dash left (3, or 4 with the Keybearer set); the sweep is the cooldown after a chain.
+  const dmax = (typeof DASH !== "undefined" ? DASH.max : 3) + (st.g && st.g.mod ? st.g.mod.dashes || 0 : 0);
   const slots = [
-    ["LMB", "⚔", c.w === "bow" || c.w === "staff" ? "Shoot" : "Attack", P.atkCd > 0 ? P.atkCd / (UI.atkMax = Math.max(UI.atkMax || 0, P.atkCd)) : (UI.atkMax = 0)], ["RMB", "◈", "Parry", P.parryCd / .42], ["Shift", "»", "Roll", P.charges < 2 ? 1 - P.chargeT / st.dashT : 0, P.charges],
-    ["Space", "⤒", "Jump", 0], ["E", "✦", c.k, P.skillCd / [4.5, 6, 4, 5, 7, 8, 6][me.ci], me.mp < 18], ["R", "🔥", "Fireball", P.fireCd / .45, me.mp < 12], ["Q", "★", c.u, 1 - me.ult / 100, 0, me.ult >= 100],
+    ["LMB", "⚔", c.w === "bow" || c.w === "staff" ? "Shoot" : "Attack", P.atkCd > 0 ? P.atkCd / (UI.atkMax = Math.max(UI.atkMax || 0, P.atkCd)) : (UI.atkMax = 0)], ["RMB", "◈", "Parry", P.parryCd / .42], ["Shift", "»", "Dash", P.charges < dmax ? 1 - P.chargeT / st.dashT : 0, P.charges],
+    ["Space", "⤒", "Jump", 0], ["E", "✦", gear.skill().n, P.skillCd / gear.skill().cd, me.mp < gear.skill().mp], ["R", "🔥", "Fireball", P.fireCd / .45, me.mp < 12], ["Q", "★", gear.ult().n, 1 - me.ult / 100, 0, me.ult >= 100],
     ["1", "hp", "×" + me.items.hp], ["2", "mp", "×" + me.items.mp], ["3", "elixir", "×" + me.items.elixir]
   ];
   const bw = 58, gap = 6, tw = slots.length * (bw + gap) - gap, bx = (W / s - tw) / 2, by = H / s - bw - 18;
@@ -220,7 +478,7 @@ function drawHUD(dt) {
     if (["hp", "mp", "elixir"].includes(sl[1])) { cx.save(); drawItemIcon(sl[1], x + 13, by + 8, 32); cx.restore() } else txt(sl[1], x + bw / 2, by + 36, 26, i === 6 ? "#ffe27a" : "#ffffff", "center");
     const cd = clamp(sl[3] || 0, 0, 1); if (cd > 0 && !["hp", "mp", "elixir"].includes(sl[1])) { cx.fillStyle = "#0f0a1eaa"; cx.beginPath(); cx.moveTo(x + bw / 2, by + bw / 2); cx.arc(x + bw / 2, by + bw / 2, bw * .7, -Math.PI / 2, -Math.PI / 2 + cd * 6.283); cx.save(); cx.clip(); cx.fillRect(x + 3, by + 3, bw - 6, bw - 6); cx.restore() }
     if (sl[4] === true) { cx.fillStyle = "#3a5ab855"; cx.fillRect(x + 3, by + 3, bw - 6, bw - 6) }
-    if (sl[4] !== undefined && typeof sl[4] === "number") for (let k = 0; k < 2; k++) { cx.fillStyle = k < sl[4] ? "#8affd0" : "#0f0a1e"; cx.fillRect(x + 8 + k * 12, by + bw - 10, 9, 5) }
+    if (sl[4] !== undefined && typeof sl[4] === "number") for (let k = 0; k < dmax; k++) { cx.fillStyle = k < sl[4] ? "#8affd0" : "#0f0a1e"; cx.fillRect(x + 7 + k * 11, by + bw - 10, 8, 5) }
     rr(x - 4, by - 10, Math.max(22, sl[0].length * 8 + 10), 18, 5, "#ffe9c4", "#1a1230", 2); txt(sl[0], x - 4 + Math.max(22, sl[0].length * 8 + 10) / 2, by + 3, 11, "#1a1230", "center", false);
     if (["hp", "mp", "elixir"].includes(sl[1])) txt(sl[2], x + bw - 6, by + bw - 6, 13, "#fff", "right");
     if (i === 6) { const k = me.ult / 100; cx.strokeStyle = "#ffe27a"; cx.lineWidth = 4; cx.beginPath(); cx.arc(x + bw / 2, by + bw / 2, bw / 2 - 5, -Math.PI / 2, -Math.PI / 2 + k * 6.283); cx.stroke() }
@@ -235,7 +493,8 @@ function drawHUD(dt) {
   buildMini(); const mw = 168, mx = W / s - mw - 14, my = 14;
   rr(mx - 4, my - 4, mw + 8, mw + 30, 12, "#241a3dd9", "#0f0a1e", 3);
   if (MINI) { cx.save(); cx.beginPath(); cx.roundRect(mx, my, mw, mw, 8); cx.clip(); const span = 2400, sx = clamp(P.x - span / 2, 0, MW - span) / 16, sy = clamp(P.y - span / 2, 0, MH - span) / 16; cx.drawImage(MINI, sx, sy, span / 16, span / 16, mx, my, mw, mw); const k = mw / span, ox = mx - sx * 16 * k, oy = my - sy * 16 * k;
-    for (const bb of BOSSES) if (!me.bosses[bb.id] && !bb.sidekick) txt("☠", ox + bb.hx * k, oy + bb.hy * k + 5, 14, "#ff7a8a", "center");
+    for (const bb of leads()) { const st = bossStatus(bb); if (st.s !== "fight" || Math.sin(T * 8) > -.3) txt("☠", ox + bb.hx * k, oy + bb.hy * k + 5, 14, statusCol(st), "center") } // world boss status: awake, fighting (blinks), down
+    for (const w of WAYS) if (wayOn(w)) wayMark(ox + w.x * k, oy + w.y * k, 3.5, 1);
     for (const ch of CHESTS) if (!me.chests.includes(ch.id) && dist(ch.x, ch.y, P.x, P.y) < 1400) { cx.fillStyle = "#ffe27a"; cx.fillRect(ox + ch.x * k - 2, oy + ch.y * k - 2, 4, 4) }
     for (const e of FOES) if (!e.dead) { cx.fillStyle = "#ff6a7a"; cx.fillRect(ox + e.x * k - 1, oy + e.y * k - 1, 3, 3) }
     NET.dots(ox, oy, k, 2);
@@ -246,7 +505,7 @@ function drawHUD(dt) {
   if (zoneCard) { zoneCard.t += dt; const a = clamp(Math.min(zoneCard.t * 2, (3.2 - zoneCard.t) * 2), 0, 1); cx.globalAlpha = a; txt(zoneCard.n, W / s / 2, H / s * .22, 40, "#ffe9c4", "center"); txt(zoneCard.sub + " · " + zoneCard.lv, W / s / 2, H / s * .22 + 28, 15, "#d8c8f0", "center"); cx.fillStyle = "#ffe9c4"; cx.fillRect(W / s / 2 - 120 * a, H / s * .22 + 38, 240 * a, 2); cx.globalAlpha = 1; if (zoneCard.t > 3.2) zoneCard = null }
   if (bannerQ) { bannerQ.k += dt; const a = clamp(Math.min(bannerQ.k * 3, (bannerQ.life - bannerQ.k) * 2), 0, 1), sc = 1 + Math.max(0, .3 - bannerQ.k) * 1.5; cx.globalAlpha = a; cx.save(); cx.translate(W / s / 2, H / s * .4); cx.scale(sc, sc); txt(bannerQ.t, 0, 0, bannerQ.boss ? 52 : 44, bannerQ.col, "center"); if (bannerQ.sub) txt(bannerQ.sub, 0, 30, 17, "#ffffff", "center"); cx.restore(); cx.globalAlpha = 1; if (bannerQ.k > bannerQ.life) bannerQ = null }
   const n = nearestThing();
-  if (n && !paused) { const [vx, vy] = camView(), sx = (n.o.x - vx) * Z / s, sy = (n.o.y - vy - 96) * Z / s, lab = n.k === "chest" ? "Open" : n.k === "sign" ? "Read" : n.o.shop ? (n.o.shop === "inn" ? "Rest" : "Shop") : n.o.quest ? "Quest" : "Talk"; rr(sx - 46, sy - 16, 92, 24, 8, "#241a3dd9", "#ffe27a", 2); txt("F  " + lab, sx, sy + 2, 14, "#ffe27a", "center") }
+  if (n && !paused) { const [vx, vy] = camView(), sx = (n.o.x - vx) * Z / s, sy = (n.o.y - vy - 96) * Z / s, lab = n.k === "way" ? "Travel" : n.k === "chest" ? "Open" : n.k === "sign" ? "Read" : n.o.shop ? ({ inn: "Rest", blacksmith: "Forge", mystic: "Trade", innkeeper: "Rest" }[n.o.id] || "Shop") : n.o.quest ? "Quest" : "Talk"; rr(sx - 46, sy - 16, 92, 24, 8, "#241a3dd9", "#ffe27a", 2); txt("F  " + lab, sx, sy + 2, 14, "#ffe27a", "center") }
   cx.restore();
   // Cinematic letterbox bars for the boss awakening, drawn over the HUD; the boss name banner sits between them.
   UI.lb = lerp(UI.lb || 0, CINE ? 1 : 0, 1 - Math.exp(-6 * dt));
@@ -256,15 +515,18 @@ function drawHUD(dt) {
 
 /* ---------- World map overlay (M) ---------- */
 let mapOpen = false;
+const wayMark = (x, y, r, on) => { cx.fillStyle = "#0f0a1e"; cx.beginPath(); cx.moveTo(x, y - r - 2); cx.lineTo(x + r + 2, y); cx.lineTo(x, y + r + 2); cx.lineTo(x - r - 2, y); cx.fill(); cx.fillStyle = on ? WAY_COL : "#4a3a6a"; cx.beginPath(); cx.moveTo(x, y - r); cx.lineTo(x + r, y); cx.lineTo(x, y + r); cx.lineTo(x - r, y); cx.fill() };
+cv.addEventListener("pointerdown", () => { if (mode === "game" && mapOpen) { mapOpen = false; openTravel(null) } }); // a click or tap on the world map opens the waystone list
 function drawBigMap() {
   const W = cv.width, H = cv.height, S = Math.min(W, H) * .86, x0 = (W - S) / 2, y0 = (H - S) / 2;
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#0f0a1ecc"; cx.fillRect(0, 0, W, H); buildMini();
   rr(x0 - 8, y0 - 8, S + 16, S + 16, 14, "#241a3d", "#ffe9c4", 4); if (MINI) cx.drawImage(MINI, x0, y0, S, S);
-  const k = S / MW; for (const b of BOSSES) { if (b.sidekick) continue; txt(me.bosses[b.id] ? "✔" : "☠", x0 + b.hx * k, y0 + b.hy * k + 8, 24, me.bosses[b.id] ? "#8affd0" : "#ff7a8a", "center"); txt(b.n, x0 + b.hx * k, y0 + b.hy * k + 24, 12, "#ffffff", "center") }
+  const k = S / MW; for (const b of BOSSES) { if (b.sidekick) continue; txt(me.bosses[b.id] ? "✔" : "☠", x0 + b.hx * k, y0 + b.hy * k + 8, 24, me.bosses[b.id] ? "#8affd0" : "#ff7a8a", "center"); txt(b.n, x0 + b.hx * k, y0 + b.hy * k + 24, 12, "#ffffff", "center"); if ((b.lead || b) === b) { const st = bossStatus(b); txt(statusText(st), x0 + b.hx * k, y0 + b.hy * k + 38, 11, statusCol(st), "center") } }
   for (const ch of CHESTS) if (!me.chests.includes(ch.id)) { cx.fillStyle = "#ffe27a"; cx.fillRect(x0 + ch.x * k - 3, y0 + ch.y * k - 3, 6, 6) }
   txt("Aurelia Plaza", x0 + SPAWN.x * k, y0 + (SPAWN.y + 200) * k, 14, "#ffe9c4", "center"); NET.dots(x0, y0, k, 4);
+  for (const w of WAYS) wayMark(x0 + w.x * k, y0 + w.y * k, 6, wayOn(w)); // waystones: teal found, dark not yet
   cx.save(); cx.translate(x0 + P.x * k, y0 + P.y * k); cx.rotate(P.aim); cx.fillStyle = "#fff"; cx.strokeStyle = "#1a1230"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(12, 0); cx.lineTo(-8, -8); cx.lineTo(-4, 0); cx.lineTo(-8, 8); cx.closePath(); cx.fill(); cx.stroke(); cx.restore();
-  txt("M to close · gold squares are chests · ☠ guardians", W / 2, y0 + S + 30, 14, "#ffe9c4", "center");
+  txt("M to close · F or click: travel · ◆ waystones · gold squares are chests · ☠ guardians (red awake, gold in a fight, grey returning)", W / 2, y0 + S + 30, 14, "#ffe9c4", "center");
 }
 
 /* ---------- Title background: a slow pan across the living map ---------- */
@@ -276,6 +538,7 @@ function drawTitleBg() {
   ambientTitle(vx, vy, vw, vh); drawParts(false); drawParts(true);
   cx.setTransform(1, 0, 0, 1, 0, 0); const g = cx.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, "rgba(26,18,48,.75)"); g.addColorStop(.5, "rgba(26,18,48,.25)"); g.addColorStop(1, "rgba(26,18,48,.8)"); cx.fillStyle = g; cx.fillRect(0, 0, cv.width, cv.height);
   const ld = $("#loading"); if (ld) ld.textContent = LOAD.n < LOAD.total ? `Loading the realm… ${Math.round(LOAD.n / LOAD.total * 100)}%` : "";
+  $("#bGo").classList.toggle("wait", !realmLoaded()); // Play waits for the map (or 20 s, then starts with whatever has loaded)
 }
 function ambientTitle(vx, vy, vw, vh) { if (Math.random() < .4) part({ x: vx + Math.random() * vw, y: vy + vh, vx: rand(-10, 10), vy: -rand(20, 50), life: rand(4, 8), size: 4, col: pick(["#ffe9c4", "#c58bff", "#8affd0"]), add: 1 }) }
 
@@ -292,7 +555,7 @@ function frameBody(now) {
     if (tapped("pause") || TPRESS.pause) { if (!$("#shop").hidden) closeShop(); else if (mapOpen) mapOpen = false; else if (!$("#menu").hidden) closeMenu(); else if ($("#death").hidden) openMenu(tapped("bag") ? "Bag" : "Hero") }
     else if (tapped("bag") && $("#shop").hidden) { if ($("#menu").hidden) openMenu("Bag"); else closeMenu() }
     if (tapped("map") && $("#menu").hidden && $("#shop").hidden) { mapOpen = !mapOpen; snd(mapOpen ? "ui-open" : "ui-close") }
-    if (actTap("interact") && !paused && !mapOpen) interact();
+    if (actTap("interact") && !paused) { if (mapOpen) { mapOpen = false; openTravel(null) } else interact() } // on the world map: the waystone list
     let gdt = dt; if (FX.slow > 0) { FX.slow -= dt; gdt *= FX.slowK } if (FX.stop > 0) { FX.stop -= dt; gdt = 0 }
     if (!OPT.shake) FX.trauma = 0;
     if (!paused && !mapOpen) {
@@ -301,7 +564,7 @@ function frameBody(now) {
       const r = regAt(P.x, P.y);
       if (r !== P.zone) { const was = P.zone; P.zone = r; zoneCard = Object.assign({ t: 0 }, REGION[r]); if (was) UI.music(); if (window.AUDIO) { AUDIO.amb("amb-lava", r === "v" ? .5 : 0); AUDIO.amb("amb-wind", r === "s" ? .5 : r === "d" ? .35 : 0); AUDIO.amb("amb-water", r === "g" || r === "h" ? .35 : 0) } }
       if (activeBoss && activeBoss.state === "fight" && !UI.bossMusic) { UI.bossMusic = 1 } else if (!activeBoss && UI.bossMusic) { UI.bossMusic = 0 }
-      saveT += dt; if (saveT > 20 && !activeBoss) { saveT = 0; UI.save() }
+      hintTick(dt); journalTick(); saveT += dt; if (saveT > 20 && !activeBoss) { saveT = 0; UI.save() }
     } else if (NET.on && gdt > 0) { updFoes(gdt); updBosses(gdt); updProj(gdt); updHaz(gdt); updParts(gdt) } // online the world goes on behind menus; only your hero waits
     NET.update(dt);
     const lk = MOUSE.used && !TOUCH.on ? .18 : 0, [vx0, vy0] = camView();

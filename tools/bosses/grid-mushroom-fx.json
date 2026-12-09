@@ -1,0 +1,86 @@
+{
+ "out": "assets/sprites/bosses/mushroom-king",
+ "src": "~/er-local/art-raw/bosses",
+ "keep": {
+  "atlas": "assets/sprites/bosses/mushroom-king",
+  "seqs": "*"
+ },
+ "sheets": [
+  {
+   "file": "mushroom-fx.png",
+   "cell": 128,
+   "base": 108,
+   "rows": [
+    [
+     "fx-spore-cloud",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "mushroom-fx.png",
+   "cell": 128,
+   "base": 85,
+   "rows": [
+    [
+     "fx-shockwave",
+     3,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "mushroom-fx.png",
+   "cell": 128,
+   "base": 75,
+   "rows": [
+    [
+     "fx-stars",
+     3,
+     [
+      4,
+      5
+     ],
+     {
+      "sc": 0.6
+     }
+    ]
+   ]
+  },
+  {
+   "file": "mushroom-fx.png",
+   "cell": 128,
+   "base": 98,
+   "rows": [
+    [
+     "fx-sprout",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     {
+      "sc": 0.5
+     }
+    ]
+   ]
+  }
+ ]
+}

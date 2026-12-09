@@ -7,15 +7,29 @@ licence conditions and need no attribution. Sources and the rebuild steps are in
 
 - Combat, impacts, magic, foley and boss sounds (`tools/sfx/combat.py`): rendered and levelled with the
   sound-effects skill (MIT licence; oscillators, FM, noise, modal synthesis, filters and a small room only).
+- The Dec 2026 rework sounds (dash chain, weapon swings, charge, parry, heavy hit, craft, equip, loot, telegraph, boss
+  respawn and the Keys' minions) are in the same file, `tools/sfx/combat.py`, made the same way.
 - Interface, coins, buy, save, error and level-up (`tools/sfx/ui.cx.js`): rendered with chirp (MIT licence,
   https://github.com/uilianks/chirp).
 - Encoded to OGG Vorbis (loaded by `js/audio.js`) and MP3 (its fallback) with FFmpeg. Names ending in `-1`, `-2`, ...
   are variants of one sound that the game picks at random.
 
-## Music and ambience (`music/`)
+Not everything here is CC0: the sound effects and the boss themes are our own, synthesized in-house; only the older music
+and ambience files in the table below come from CC0 sources.
 
-Every music and ambience file is built from CC0 (public domain) sources. No attribution is required, but the authors are
+## Boss themes (`music/boss-*.ogg`, `.mp3`)
+
+Synthesized in-house from code (Dec 2026): no recordings, samples or third-party audio, so no licence conditions and no
+attribution. Written as chirp songs in `tools/sfx/music.cx.js` (chirp, MIT licence, https://github.com/uilianks/chirp) and
+built by `tools/sfx/music.py`, which levels each to the old music's loudness and encodes OGG Vorbis (what `js/audio.js`
+loads) with an MP3 fallback. `boss-golem`, `boss-dragon`, `boss-stag`, `boss-pharaoh`, `boss-wraith`, `boss-keys` and
+`boss-generic` each loop seamlessly.
+
+## Other music and ambience (`music/`)
+
+The files in this table are built from CC0 (public domain) sources. No attribution is required, but the authors are
 listed with thanks. Files were trimmed, layered, pitch-shifted, normalized and converted to MP3 with ffmpeg.
+(`boss.mp3` is no longer played: `music('boss')` now picks the fought boss's theme or `boss-generic`.)
 
 | File | Source file | Source | Author | License |
 |---|---|---|---|---|

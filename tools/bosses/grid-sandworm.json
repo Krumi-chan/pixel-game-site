@@ -1,0 +1,252 @@
+{
+ "out": "assets/sprites/bosses/dune-sandworm",
+ "src": "~/er-local/art-raw/bosses",
+ "keep": {
+  "atlas": "/private/tmp/claude-501/s/182299941637/scratchpad/old/dune-sandworm",
+  "sc": 0.375,
+  "seqs": [
+   "fx-smear",
+   "fx-mound",
+   "fx-erupt",
+   "fx-sand",
+   "fx-sandwave"
+  ]
+ },
+ "sheets": [
+  {
+   "file": "sandworm-body.png",
+   "cell": 128,
+   "base": 119,
+   "rows": [
+    [
+     "idle",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "move",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "stagger",
+     2,
+     [
+      0,
+      0
+     ]
+    ],
+    [
+     "death",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    ],
+    [
+     "remains",
+     3,
+     [
+      7
+     ]
+    ],
+    [
+     "dormant",
+     3,
+     [
+      7,
+      7
+     ]
+    ],
+    [
+     "awaken",
+     1,
+     [
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "sandworm-attacks.png",
+   "cell": 128,
+   "base": 119,
+   "rows": [
+    [
+     "atk-ambush",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-gulp",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-snare",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-triple",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-pit",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "phase",
+     3,
+     [
+      0,
+      3
+     ]
+    ],
+    [
+     "roar",
+     3,
+     [
+      3
+     ]
+    ],
+    [
+     "cast",
+     1,
+     [
+      0,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "sandworm-enraged.png",
+   "cell": 128,
+   "base": 120,
+   "rows": [
+    [
+     "e-idle",
+     0,
+     [
+      0,
+      1,
+      2
+     ]
+    ],
+    [
+     "e-move",
+     0,
+     [
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-enrage",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "sandworm-enraged.png",
+   "cell": 128,
+   "base": 117,
+   "rows": [
+    [
+     "atk-eambush",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-esnare",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  }
+ ]
+}

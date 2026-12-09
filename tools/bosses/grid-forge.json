@@ -1,0 +1,365 @@
+{
+ "out": "assets/sprites/bosses/forgemaster",
+ "src": "~/er-local/art-raw/bosses",
+ "keep": {
+  "atlas": "/private/tmp/claude-501/s/182299941637/scratchpad/old/forgemaster",
+  "sc": 0.375,
+  "seqs": [
+   "fx-ring",
+   "fx-hammer",
+   "fx-firewave",
+   "fx-sparks",
+   "pr-weapon"
+  ]
+ },
+ "sheets": [
+  {
+   "file": "forge-body.png",
+   "cell": 128,
+   "base": 120,
+   "rows": [
+    [
+     "idle",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "move",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "stagger",
+     2,
+     [
+      0,
+      0
+     ]
+    ],
+    [
+     "death",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+     ]
+    ],
+    [
+     "remains",
+     3,
+     [
+      7
+     ]
+    ],
+    [
+     "dormant",
+     0,
+     [
+      0,
+      3
+     ]
+    ],
+    [
+     "awaken",
+     0,
+     [
+      0,
+      2,
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "forge-attacks.png",
+   "cell": 128,
+   "base": 119,
+   "rows": [
+    [
+     "atk-forge",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-slam",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-toss",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "phase",
+     1,
+     [
+      0,
+      1
+     ]
+    ],
+    [
+     "roar",
+     1,
+     [
+      0
+     ]
+    ],
+    [
+     "cast",
+     1,
+     [
+      0,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "forge-attacks.png",
+   "cell": 128,
+   "base": 111,
+   "rows": [
+    [
+     "pr-anvil",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "forge-attacks-2.png",
+   "cell": 128,
+   "base": 115,
+   "rows": [
+    [
+     "atk-lunge",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-vault",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-cleave",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-rising",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "forge-attacks-3.png",
+   "cell": 128,
+   "base": 117,
+   "rows": [
+    [
+     "atk-bare",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "forge-enraged.png",
+   "cell": 128,
+   "base": 113,
+   "rows": [
+    [
+     "e-idle",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-fuse",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-comboa",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-combob",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "forge-attacks-3.png",
+   "cell": 128,
+   "base": 110,
+   "rows": [
+    [
+     "move-spear",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "forge-attacks-3.png",
+   "cell": 128,
+   "base": 112,
+   "rows": [
+    [
+     "move-sword",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "forge-attacks-3.png",
+   "cell": 128,
+   "base": 115,
+   "rows": [
+    [
+     "move-bare",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  }
+ ]
+}

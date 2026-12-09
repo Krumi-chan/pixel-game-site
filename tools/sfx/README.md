@@ -1,6 +1,7 @@
 # Sound effects
 
-Every file in `assets/audio/sfx/` is synthesized from the sources here. Music and ambience loops (`assets/audio/music/`) are not built here.
+Every file in `assets/audio/sfx/` and the boss themes `assets/audio/music/boss-*.ogg`/`.mp3` are synthesized from the
+sources here. The older music and ambience loops (`assets/audio/music/`, CC0) are not built here.
 
 | File | What |
 |---|---|
@@ -8,7 +9,10 @@ Every file in `assets/audio/sfx/` is synthesized from the sources here. Music an
 | `combat.json` | The layer spec `combat.py` writes (kept so the sounds can be read and rendered without running Python). |
 | `ui.cx.js` | Interface, coin, buy, save, error and level-up sounds for chirp. |
 | `chirp.mjs` | Runs chirp's TypeScript CLI on Node 22.11 (chirp's own bin needs 22.18+). |
-| `build.py` | Renders both, levels the chirp sounds to the same loudness as the rest, and encodes OGG and MP3 into `assets/audio/sfx/`. |
+| `build.py` | Renders both, levels the chirp sounds to the same loudness as the rest, and encodes OGG and MP3 into `assets/audio/sfx/`. `--only a,b` re-encodes just those names. |
+| `music.cx.js` | The seven boss themes as chirp songs (one motif and tempo per boss). |
+| `music.py` | Renders `music.cx.js`, levels each theme to -18 LUFS (the old music's loudness), encodes OGG (q1.5) and MP3 (56 kbps) into `assets/audio/music/`, and checks each loop seam. `python3.13 tools/sfx/music.py [boss-golem ...]` |
+| `audition.html` | Plays every sound and theme through `js/audio.js`. Serve the repo root and open `/tools/sfx/audition.html`; `?test` runs a self-check. |
 
 ## Rebuild
 

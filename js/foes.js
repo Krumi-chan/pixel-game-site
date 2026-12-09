@@ -37,7 +37,7 @@ function spawner(dt) {
   FOES = FOES.filter(e => !(dist(e.x, e.y, P.x, P.y) > 1700 && e.st !== "dead"));
   const r = regAt(P.x, P.y); if (!SPOTS[r] || P.dead) return;
   const near = FOES.filter(e => !e.dead && dist(e.x, e.y, P.x, P.y) < 1200).length;
-  if (near >= 8 || BOSSES.some(b => b.state === "fight")) return;
+  if (near >= 8 || BOSSES.some(b => b.state === "fight" && dist(P.x, P.y, b.hx, b.hy) < 1200)) return; // only near a fight's arena
   for (let k = 0; k < 12; k++) {
     const [tx, ty] = pick(SPOTS[r]), x = tx * 32 + 16, y = ty * 32 + 24, d = dist(x, y, P.x, P.y);
     if (d < 520 || d > 1000) continue;
@@ -56,10 +56,12 @@ function killFoe(e) {
   if (me.ci === 4) { const h = Math.round(stats().mhp * .06); me.hp = Math.min(stats().mhp, me.hp + h); popText(P.x, P.y - 80, "+" + h, "#7dffb0") } // Berserker: Bloodlust
   const q = me.quest; if (q && e.type === q.type && q.got < q.need && ++q.got >= q.need) finishQuest();
   e.kx *= 1.6; e.ky *= 1.6; ring(e.x, e.y, 4, 46, "#ffffff", .3, 4); // flies off in the hit direction, then bursts into puffs (updFoes)
-  dropLoot(e.x, e.y, e.gold); snd("enemy-die"); shake(.1);
+  if (!e.minion) { if (typeof econ !== "undefined" && econ && typeof econ.foeKilled === "function") econ.foeKilled(e); else dropLoot(e.x, e.y, e.gold) } // gold and the area-ore chance (js/craft.js); boss minions drop nothing
+  snd("enemy-die"); shake(.1);
 }
 function updFoes(dt) {
   spawner(dt);
+  if (typeof extrasUpdate === "function") extrasUpdate(dt); // world extras: waystones, training dummy (js/extras.js, ECONOMY)
   for (const e of FOES) {
     if (e.dead) { e.deadT -= dt; if (Math.abs(e.kx) + Math.abs(e.ky) > 5) { moveEnt(e, e.kx * dt, e.ky * dt); const k = Math.exp(-7 * dt); e.kx *= k; e.ky *= k } if (e.deadT <= 0 && !e.popped) { e.popped = 1; burst(e.x, e.y - e.h / 2, 14, [e.d.col, e.d.col2, "#ffffff"], 220, .5, 6, 200); smoke(e.x, e.y - 10, "#d8c8e0", .35) } continue }
     let edt = dt; if (e.frozen > 0) { e.frozen -= dt; edt *= .3; if (Math.random() < .1) part({ x: e.x + rand(-e.r, e.r), y: e.y - rand(0, e.h), vy: -20, life: .5, size: 3, col: "#dff4ff" }) }
@@ -190,14 +192,14 @@ function finishQuest() {
 // Homes are in source pixels of the 1254 px map (x KS for world px).
 // scol: claw slash colour, wcol/bcols: shockwave colours, pcol/spitSnd: spread shots, pool: lobbed puddles, minion: summons, dust: charge dust, spd: walk speed.
 const BOSSES = [
-  { id: "golem", n: "Cinder Golem", sub: "Warden of the Ash Gate", hx: 856 * KS, hy: 554 * KS, mhp: 850, atk: 19, r: 46, h: 140, tier: 1, col: "#8a6a7a", col2: "#ffb86a", gold: 250, spd: .75, roar: .55, scol: "rgba(255,170,100,.9)", wcol: "rgba(255,170,90,.9)", bcols: ["#9c7a8c", "#ffb86a"], pool: { fill: "#c8502a", cols: ["#ffb86a", "#ff7a3a"], snd: "fireball-cast" } },
+  { id: "golem", n: "Cinder Golem", sub: "Warden of the Ash Gate", hx: 856 * KS, hy: 554 * KS, mhp: 1350, atk: 23, r: 46, h: 140, tier: 1, col: "#8a6a7a", col2: "#ffb86a", gold: 250, spd: .75, roar: .55, scol: "rgba(255,170,100,.9)", wcol: "rgba(255,170,90,.9)", bcols: ["#9c7a8c", "#ffb86a"], pool: { fill: "#c8502a", cols: ["#ffb86a", "#ff7a3a"], snd: "fireball-cast" } },
   { id: "forge", n: "Forgemaster", sub: "Smith of the Burning Terrace", hx: 1158 * KS, hy: 835 * KS, mhp: 1400, atk: 23, r: 50, h: 150, tier: 3, col: "#6a5a5a", col2: "#ff9a3a", gold: 1000, roar: .8, scol: "rgba(255,170,100,.9)" }, // js/newbosses.js
-  { id: "dragon", n: "Inferno Dragon", sub: "Tyrant of Ashfall", hx: 1136 * KS, hy: 421 * KS, mhp: 1700, atk: 27, r: 58, h: 150, tier: 4, col: "#e0603a", col2: "#ffd27a", gold: 1600, roar: .7 },
-  ...[[0, 0], [-150, 70], [150, 70]].map(([dx, dy], i) => ({ id: i ? "boar" + (i + 1) : "boar", n: "Thornback Boar", tn: "Thornback Boars", sub: "Terror of the Meadows", hx: 355 * KS + dx, hy: 543 * KS + dy, mhp: 300, atk: 15, r: 52, h: 100, tier: 1, col: "#a8784a", col2: "#8ac86a", gold: 90, spd: 1.3, roar: 1.1, sidekick: i ? 1 : 0, scol: "rgba(230,245,190,.9)", wcol: "rgba(190,230,140,.9)", bcols: ["#a8c878", "#d8c8a0"], pcol: "#9ad07a", spitSnd: "swing", dust: ["#b8d79a", "#d8c8a0"] })), // a pack of three (js/bosses.js)
-  { id: "stag", n: "Storm Stag", sub: "Herald of the Meadow Storms", hx: 66 * KS, hy: 835 * KS, mhp: 1100, atk: 20, r: 52, h: 150, tier: 2, col: "#8ab0d0", col2: "#e8f6ff", gold: 500, spd: 1.2, roar: 1.2, scol: "rgba(200,235,255,.9)" }, // js/newbosses.js
+  { id: "dragon", n: "Inferno Dragon", sub: "Tyrant of Ashfall", hx: 1136 * KS, hy: 421 * KS, mhp: 2100, atk: 30, r: 58, h: 150, tier: 4, col: "#e0603a", col2: "#ffd27a", gold: 1600, roar: .7 },
+  ...[[0, 0], [-150, 70], [150, 70]].map(([dx, dy], i) => ({ id: i ? "boar" + (i + 1) : "boar", n: "Thornback Boar", tn: "Thornback Boars", sub: "Terror of the Meadows", hx: 355 * KS + dx, hy: 543 * KS + dy, mhp: 600, atk: 20, r: 52, h: 100, tier: 1, col: "#a8784a", col2: "#8ac86a", gold: 90, spd: 1.3, roar: 1.1, sidekick: i ? 1 : 0, scol: "rgba(230,245,190,.9)", wcol: "rgba(190,230,140,.9)", bcols: ["#a8c878", "#d8c8a0"], pcol: "#9ad07a", spitSnd: "swing", dust: ["#b8d79a", "#d8c8a0"] })), // a pack of three (js/bosses.js)
+  { id: "stag", n: "Storm Stag", sub: "Herald of the Meadow Storms", hx: 66 * KS, hy: 835 * KS, mhp: 2200, atk: 26, r: 52, h: 150, tier: 2, col: "#8ab0d0", col2: "#e8f6ff", gold: 500, spd: 1.2, roar: 1.2, scol: "rgba(200,235,255,.9)" }, // js/newbosses.js
   { id: "mushroom", n: "Mushroom King", sub: "Sovereign of Spores", hx: 108 * KS, hy: 415 * KS, mhp: 1300, atk: 22, r: 52, h: 130, tier: 3, col: "#b85a8a", col2: "#f2e6d0", gold: 1000, roar: .9 },
-  { id: "scarab", tn: "Scarab Queen and King", n: "Scarab Queen", sub: "Jewel of the Dunes", hx: 624 * KS, hy: 828 * KS, mhp: 600, atk: 19, r: 52, h: 110, tier: 2, col: "#3aa89a", col2: "#ffd27a", gold: 250, spd: 1.1, roar: 1.3, pcol: "#ffd27a", spitSnd: "sand-rumble", minion: "scorpion" },
-  { id: "scarabking", n: "Scarab King", sub: "Consort of the Dunes", hx: 624 * KS + 150, hy: 828 * KS + 20, mhp: 700, atk: 20, r: 52, h: 125, tier: 2, col: "#5a4ab8", col2: "#ffd27a", gold: 250, roar: 1, sidekick: 1 }, // fights beside the Queen (js/bosses.js)
+  { id: "scarab", tn: "Scarab Queen and King", n: "Scarab Queen", sub: "Jewel of the Dunes", hx: 624 * KS, hy: 828 * KS, mhp: 1100, atk: 24, r: 52, h: 110, tier: 2, col: "#3aa89a", col2: "#ffd27a", gold: 250, spd: 1.1, roar: 1.3, pcol: "#ffd27a", spitSnd: "sand-rumble", minion: "scorpion" },
+  { id: "scarabking", n: "Scarab King", sub: "Consort of the Dunes", hx: 624 * KS + 150, hy: 828 * KS + 20, mhp: 1200, atk: 25, r: 52, h: 125, tier: 2, col: "#5a4ab8", col2: "#ffd27a", gold: 250, roar: 1, sidekick: 1 }, // fights beside the Queen (js/bosses.js)
   { id: "sandworm", n: "Dune Sandworm", sub: "Terror Beneath the Dunes", hx: 713 * KS, hy: 943 * KS, mhp: 1200, atk: 23, r: 50, h: 160, tier: 3, col: "#d89a5a", col2: "#7a4a3a", gold: 1000, roar: .6 },
   { id: "pharaoh", n: "Sand Pharaoh", sub: "King of the Living Coffins", hx: 762 * KS, hy: 1124 * KS, mhp: 1700, atk: 27, r: 46, h: 150, tier: 4, col: "#d8a83a", col2: "#3a8a7a", gold: 1600, roar: .9, scol: "rgba(255,215,140,.9)" }, // js/newbosses.js
   { id: "yeti", n: "Frost Yeti", sub: "Fury of Frostpeak", hx: 208 * KS, hy: 56 * KS, mhp: 1500, atk: 24, r: 54, h: 150, tier: 3, col: "#e8f2fa", col2: "#6a8ab8", gold: 1000, roar: .65 },
@@ -240,13 +242,14 @@ function nearestThing() {
   return best;
 }
 function openChest(c) {
-  me.chests.push(c.id); heroPose("pickup", .4); snd("chest"); me.items[c.item]++; dropLoot(c.x, c.y - 10, c.gold); flash(.15, "#ffe27a");
+  me.chests.push(c.id); heroPose("pickup", .4); snd("chest"); me.items[c.item]++; dropLoot(c.x, c.y - 10, c.gold); if (!lowFx()) flash(.15, "#ffe27a");
   burst(c.x, c.y - 20, 24, ["#ffe27a", "#ffffff"], 220, .6, 4); popText(c.x, c.y - 60, "+1 " + ITEMS[c.item].n, "#ffffff", true); if (window.UI) UI.save();
 }
 function worldDrawables() {
   const out = [];
   for (const b of BUILD) out.push({ y: b.y, d: () => { const im = IMG[b.img]; if (im && im.complete) cx.drawImage(im, Math.round(b.x - b.w / 2), Math.round(b.y - b.h + 10)) } });
   for (const n of NPCS) out.push({ y: n.y, d: () => { shadow(n.x, n.y, 12, .28); if (!drawSpr(n.id, "idle", T, n.x, n.y, P.x < n.x, {})) { cx.save(); cx.translate(n.x, n.y); cx.scale(2, 2); drawChar(cx, 0, 0, P.y > n.y + 10 ? 0 : P.x < n.x ? 2 : 3, false, { hair: n.hair, out: n.out, cape: false, w: n.w, ac: n.ac }, T + n.x); cx.restore() } } });
+  if (typeof extrasDraw === "function") extrasDraw(out); // js/extras.js (ECONOMY)
   for (const s of SIGNS) out.push({ y: s.y, d: () => { const im = IMG.signpost; if (im.complete) cx.drawImage(im, s.x - 32, s.y - 60) } });
   for (const c of CHESTS) out.push({ y: c.y, d: () => { const open = me.chests.includes(c.id), im = IMG[open ? "chest-open" : "chest"]; if (im.complete) cx.drawImage(im, c.x - 32, c.y - 56); if (!open && Math.random() < .05) part({ x: c.x + rand(-20, 20), y: c.y - rand(20, 50), vy: -20, life: .8, size: 4, col: "#ffe27a", add: 1 }) } });
   return out;

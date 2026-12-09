@@ -72,12 +72,6 @@ add(sound('hit_crit', 'impact', 'Critical hit: louder crack, deep thump, crunchy
           'room': {'size': 0.8, 'decay': 0.6, 'mix': 0.12}},
     variants=2, vary={'pitch_cents': 120, 'gain_db': 1}, trim_db=2, peak_at=0.005))
 
-add(sound('parry', 'impact', 'Parry: two steel blades meeting, a bright clang that rings.', [
-    crack(0, gain=-2, cutoff=4000, length=0.005),
-    modal(0, 0.8, 880, 420, modes=7, hardness=0.95, gain=-2),
-    modal(0.004, 0.6, 1370, 300, modes=5, hardness=0.9, gain=-7),
-    thump(0, 220, 90, 0.08, gain=-10),
-], chain={'room': {'size': 0.8, 'decay': 0.7, 'mix': 0.14}}, variants=2, vary={'pitch_cents': 60, 'gain_db': 1}))
 
 add(sound('sword_charge', 'magic', 'Charge building: a rising, brightening hum with a shimmer (one-shot, about 0.9 s).', [
     tone(0, 0.9, [[0, 196], [0.9, 784]], 'saw', env=env([0, 0, 'cos'], [0.15, 0.7], [0.82, 1, 'cos'], [0.9, 0]),
@@ -104,10 +98,6 @@ add(sound('charged_slash', 'impact', 'Charged slash release: huge whoosh, crack,
     trim_db=2, variants=2, vary={'pitch_cents': 60, 'gain_db': 1}, peak_at=0.13))
 
 # ---- Movement ----
-add(sound('dash', 'foley', 'Dash: quick bright whoosh with a low air push.', [
-    whoosh(0, 0.22, 400, 3200, q=1.1, peak=0.3),
-    whoosh(0, 0.2, 140, 600, gain=-6, q=1.0, color='brown', peak=0.3),
-], variants=3, vary={'pitch_cents': 100, 'time_pct': 8, 'gain_db': 1}, trim_db=-4))
 
 add(sound('roll', 'foley', 'Roll: quick whoosh, cloth rustle and a soft shoulder thud.', [
     whoosh(0, 0.3, 250, 1600, q=1.2, peak=0.35),
@@ -311,10 +301,174 @@ add(sound('chest', 'foley', 'Chest: latch click, wooden creak, lid knock, then a
     *sparkle(0.45, 0.3, 3000, 6000, 5, 61, gain=-14),
 ], chain={'room': {'size': 0.7, 'decay': 0.6, 'mix': 0.12}}, variants=1, trim_db=-3))
 
+# ---- Dec 2026 rework: heavy, dark, crisp (Eldest Souls feel). Each impact = transient click + body thud + low tail. ----
+add(sound('dash', 'foley', 'Dash: tight cloth snap and a dark, fast air rip with a low push.', [
+    crack(0, gain=-10, cutoff=3800, length=0.004),
+    whoosh(0, 0.2, 300, 2600, q=1.3, peak=0.25),
+    whoosh(0, 0.18, 110, 480, gain=-4, q=1.0, color='brown', peak=0.25),
+    thump(0, 120, 60, 0.07, gain=-14),
+], variants=3, vary={'pitch_cents': 100, 'time_pct': 8, 'gain_db': 1}, trim_db=-4))
+
+add(sound('dash_chain', 'foley', 'Chained dash: the dash rip pitched up with a second quick cut and a rising tick.', [
+    crack(0, gain=-8, cutoff=4500, length=0.004),
+    whoosh(0, 0.16, 500, 3800, q=1.5, peak=0.2),
+    whoosh(0.01, 0.14, 160, 700, gain=-5, q=1.0, color='brown', peak=0.2),
+    tone(0, 0.06, [[0, 900], [0.06, 1500]], 'triangle', env=decay(0.06, 0.001), gain=-18),
+], variants=3, vary={'pitch_cents': 120, 'time_pct': 8, 'gain_db': 1}, trim_db=-4))
+
+add(sound('dash_perfect', 'magic', 'Perfect dash: a sucked-in breath, sharp steel shing, low boom and a cold glass ping that hangs.', [
+    noise(0, 0.12, 'white', env=env([0, 0, 'cos'], [0.11, 1], [0.12, 0]), filt={'type': 'bandpass', 'cutoff': [[0, 1500], [0.12, 7000]], 'q': 2}, gain=-8),
+    crack(0.12, gain=-2, cutoff=5000, length=0.004),
+    modal(0.12, 0.7, 1660, 380, modes=5, hardness=0.95, gain=-6),
+    fm(0.12, 0.8, 2489, 3.5, [[0, 2, 'db'], [0.8, 0.2]], gain=-12),
+    thump(0.12, 140, 36, 0.45, gain=-3),
+    whoosh(0.12, 0.3, 200, 1600, gain=-8, q=1.2, peak=0.2),
+], chain={'room': {'size': 1.1, 'decay': 1.0, 'mix': 0.16}}, variants=2, vary={'pitch_cents': 50, 'gain_db': 1}, peak_at=0.125))
+
+add(sound('swing_sword', 'impact', 'Sword swing (fast 3-hit combo): crisp, dark blade whoosh with a thin steel edge.', [
+    whoosh(0, 0.17, 320, 2400, q=2.0, peak=0.35),
+    whoosh(0.01, 0.14, 2400, 7000, gain=-10, q=3.0, color='white', peak=0.4),
+    tone(0, 0.14, [[0, 90], [0.14, 60]], 'saw', env=swell(0.14, 0.4), gain=-20, filt=lp(260)),
+], variants=4, vary={'pitch_cents': 120, 'time_pct': 8, 'gain_db': 1}, trim_db=-3))
+
+add(sound('swing_great', 'impact', 'Greatsword or hammer swing: slow, huge, low air displacement with a growl under it.', [
+    whoosh(0, 0.45, 110, 1300, q=1.2, peak=0.55),
+    whoosh(0.05, 0.36, 1300, 4500, gain=-11, q=2.0, color='white', peak=0.55),
+    tone(0, 0.45, [[0, 58], [0.45, 38]], 'saw', env=swell(0.45, 0.55), gain=-10, filt=lp(200)),
+    noise(0, 0.45, 'brown', env=swell(0.45, 0.55), filt=lp(160), gain=-6),
+], chain={'saturation': {'drive': 0.3, 'mix': 0.4}}, variants=3, vary={'pitch_cents': 80, 'time_pct': 6, 'gain_db': 1}, trim_db=-1))
+
+add(sound('swing_spear', 'impact', 'Spear or scythe sweep: long, whistling arc with a hollow resonant edge.', [
+    whoosh(0, 0.32, 250, 2000, q=1.5, peak=0.5),
+    whoosh(0.02, 0.28, 900, 3200, gain=-7, q=6.0, color='white', peak=0.5),
+    tone(0, 0.3, [[0, 75], [0.3, 55]], 'saw', env=swell(0.3, 0.5), gain=-16, filt=lp(240)),
+], variants=3, vary={'pitch_cents': 100, 'time_pct': 7, 'gain_db': 1}, trim_db=-3))
+
+add(sound('swing_dagger', 'impact', 'Dagger slash: very short, tight, high flick.', [
+    whoosh(0, 0.09, 900, 4200, q=2.5, peak=0.3),
+    whoosh(0, 0.08, 3500, 9000, gain=-8, q=3.0, color='white', peak=0.3),
+    crack(0, gain=-14, cutoff=6000, length=0.003),
+], variants=4, vary={'pitch_cents': 150, 'time_pct': 10, 'gain_db': 1}, trim_db=-5))
+
+add(sound('charge_full', 'magic', 'Charge full: a dark steel ping over a low swell, like a blade drawing breath.', [
+    crack(0, gain=-6, cutoff=5000, length=0.004),
+    modal(0, 0.8, 1175, 450, modes=5, hardness=0.95, gain=-4),
+    fm(0, 0.8, 587, 2.0, [[0, 2.5, 'db'], [0.8, 0.3]], gain=-9),
+    tone(0, 0.6, 73, 'saw', env=decay(0.6, 0.01), gain=-14, filt=lp(300)),
+    thump(0, 160, 60, 0.15, gain=-12),
+], chain={'room': {'size': 0.9, 'decay': 0.9, 'mix': 0.15}}, variants=2, vary={'pitch_cents': 40}, trim_db=-3))
+
+add(sound('charge_release', 'impact', 'Charged attack release: massive ripping whoosh, crack, deep boom, crunch and rumble.', [
+    whoosh(0, 0.35, 130, 3000, q=1.2, peak=0.3, gain=-4),
+    whoosh(0.02, 0.3, 2500, 9000, gain=-9, q=2.5, color='white', peak=0.3),
+    crack(0.09, gain=0, cutoff=2400, length=0.012),
+    thump(0.09, 110, 30, 0.7, gain=0),
+    noise(0.09, 0.25, 'pink', env=decay(0.25, 0.001), filt=bp(1100, 0.9), gain=0),
+    noise(0.09, 0.08, 'pink', env=decay(0.08, 0.001), filt=bp(2400, 1.2), gain=-4),
+    rumble(0.09, 150, 0.9, gain=-5),
+], chain={'saturation': {'drive': 0.55, 'mix': 0.6}, 'room': {'size': 1.3, 'decay': 1.1, 'mix': 0.15}},
+    trim_db=2, variants=2, vary={'pitch_cents': 60, 'gain_db': 1}, peak_at=0.1))
+
+add(sound('parry', 'impact', 'Parry: heavy steel on steel, a sharp clang with weight and a ring that cuts through.', [
+    crack(0, gain=0, cutoff=4500, length=0.005),
+    modal(0, 0.9, 740, 450, modes=7, hardness=0.97, gain=-2),
+    modal(0.003, 0.6, 1245, 320, modes=5, hardness=0.9, gain=-7),
+    thump(0, 180, 55, 0.18, gain=-5),
+    noise(0, 0.08, 'white', env=decay(0.08, 0.001), filt=hp(4000), gain=-10),
+], chain={'saturation': {'drive': 0.3, 'mix': 0.4}, 'room': {'size': 0.9, 'decay': 0.8, 'mix': 0.14}},
+    variants=3, vary={'pitch_cents': 70, 'gain_db': 1}, trim_db=1, peak_at=0.004))
+
+add(sound('hit_heavy', 'impact', 'Heavy hit (great weapons, charged, boss stagger): crack, deep body thud, crunch, low tail.', [
+    crack(0, gain=0, cutoff=2600, length=0.01),
+    thump(0, 130, 34, 0.5, gain=1),
+    noise(0, 0.16, 'pink', env=decay(0.16, 0.001), filt={'type': 'bandpass', 'cutoff': [[0, 1200], [0.16, 300]], 'q': 1.0}, gain=-1),
+    modal(0, 0.25, 210, 8, modes=6, hardness=0.75, gain=-3),
+    noise(0, 0.07, 'pink', env=decay(0.07, 0.001), filt=bp(2200, 1.2), gain=-4),
+    rumble(0, 140, 0.6, gain=-8),
+], chain={'saturation': {'drive': 0.6, 'mix': 0.65}, 'compressor': {'threshold_db': -14, 'ratio': 3, 'attack_ms': 8, 'release_ms': 100},
+          'room': {'size': 1.0, 'decay': 0.8, 'mix': 0.12}},
+    variants=3, vary={'pitch_cents': 120, 'gain_db': 1}, trim_db=2, peak_at=0.005))
+
+add(sound('craft', 'foley', 'Craft at the smithy: two hammer blows on an anvil, ringing iron, then a hiss of quenching.', [
+    crack(0, gain=-3, cutoff=4000, length=0.005),
+    modal(0, 0.7, 1320, 300, modes=7, hardness=0.95, gain=-3),
+    thump(0, 200, 90, 0.1, gain=-8),
+    crack(0.28, gain=-1, cutoff=4000, length=0.005),
+    modal(0.28, 0.9, 1320, 380, modes=7, hardness=0.97, gain=-1),
+    thump(0.28, 200, 80, 0.12, gain=-6),
+    noise(0.55, 0.5, 'white', env=env([0, 0], [0.02, 1], [0.5, 0]), filt=bp(5000, 1.2), gain=-14),
+], chain={'room': {'size': 1.0, 'decay': 0.9, 'mix': 0.14}}, variants=2, vary={'pitch_cents': 60, 'gain_db': 1}, trim_db=-2))
+
+add(sound('equip', 'foley', 'Equip gear: leather creak, a mail rustle and a buckle clink.', [
+    noise(0, 0.22, 'pink', env=env([0, 0], [0.03, 1], [0.08, 0.4], [0.12, 0.8], [0.22, 0]), filt=bp(2400, 0.9), gain=-6),
+    *[modal(t, 0.15, hz, 60, modes=4, hardness=0.9, gain=g) for t, hz, g in ((0.05, 3100, -12), (0.09, 3900, -14), (0.13, 3400, -13))],
+    modal(0.2, 0.3, 1900, 150, modes=5, hardness=0.95, gain=-5),
+    thump(0.2, 180, 90, 0.08, gain=-10),
+], variants=3, vary={'pitch_cents': 120, 'time_pct': 8, 'gain_db': 1}, trim_db=-5))
+
+add(sound('loot', 'foley', 'Loot pickup: a low thunk of the item and a dark metallic glint.', [
+    thump(0, 220, 90, 0.1, gain=-6),
+    noise(0, 0.05, 'pink', env=decay(0.05, 0.001), filt=bp(1200, 1.0), gain=-6),
+    fm(0.02, 0.4, 1397, 3.5, [[0, 2, 'db'], [0.4, 0.2]], gain=-6),
+    fm(0.07, 0.4, 2093, 3.5, [[0, 1.5, 'db'], [0.4, 0.2]], gain=-9),
+], chain={'room': {'size': 0.7, 'decay': 0.6, 'mix': 0.12}}, variants=3, vary={'pitch_cents': 80, 'gain_db': 1}, trim_db=-4))
+
+add(sound('loot_rare', 'magic', 'Rare drop: deep tolling bell over a low boom, a minor shimmer rising out of it.', [
+    thump(0, 140, 40, 0.6, gain=-4),
+    rumble(0, 160, 1.4, gain=-10),
+    fm(0, 2.0, 147, 1.41, [[0, 4, 'db'], [2.0, 0.3]], gain=-4),
+    fm(0.0, 1.8, 294, 3.5, [[0, 2.5, 'db'], [1.8, 0.2]], gain=-8),
+    fm(0.25, 1.4, 587, 3.5, [[0, 2, 'db'], [1.4, 0.2]], gain=-10),
+    fm(0.4, 1.3, 698, 3.5, [[0, 2, 'db'], [1.3, 0.2]], gain=-11),
+    fm(0.55, 1.2, 880, 3.5, [[0, 2, 'db'], [1.2, 0.2]], gain=-11),
+    *sparkle(0.5, 0.9, 2500, 6000, 10, 71, gain=-14),
+], chain={'room': {'size': 1.6, 'decay': 1.6, 'mix': 0.22}}, variants=1, trim_db=0))
+
+add(sound('telegraph', 'impact', 'Boss telegraph (wind-up): a low ominous swell under a sharp cold flash, very readable.', [
+    crack(0, gain=-4, cutoff=5500, length=0.004),
+    modal(0, 0.55, 2217, 420, modes=5, hardness=0.97, gain=-5),
+    noise(0, 0.3, 'white', env=decay(0.3, 0.002), filt={'type': 'bandpass', 'cutoff': [[0, 9000], [0.3, 3000]], 'q': 3}, gain=-12),
+    tone(0, 0.5, [[0, 55], [0.5, 73]], 'saw', env=swell(0.5, 0.7), filt=lp(400), gain=-8),
+    thump(0, 120, 45, 0.3, gain=-8),
+], chain={'room': {'size': 1.2, 'decay': 1.0, 'mix': 0.15}}, variants=2, vary={'pitch_cents': 40}, trim_db=-1))
+
+add(sound('boss_respawn', 'magic', 'World boss returns (server toast): a distant iron gong and a low horn swelling out of a rumble.', [
+    rumble(0, 130, 3.0, gain=-6, attack=0.4),
+    modal(0, 3.0, 98, 2400, modes=8, hardness=0.6, gain=-4, detune=30),
+    fm(0, 3.0, 49, 1.0, [[0, 1.5], [1.2, 3.0], [3.0, 0.5]], env=env([0, 0, 'cos'], [0.8, 1], [2.2, 0.7, 'cos'], [3.0, 0]), gain=-8),
+    tone(0, 3.0, 73.4, 'saw', env=env([0, 0, 'cos'], [1.0, 1], [2.2, 0.6, 'cos'], [3.0, 0]), filt=lp(1100), gain=-8),
+    tone(0, 3.0, 110, 'saw', env=env([0, 0, 'cos'], [1.2, 1], [2.2, 0.6, 'cos'], [3.0, 0]), filt=lp(1300), gain=-10),
+], chain={'room': {'size': 1.8, 'decay': 1.8, 'mix': 0.24}}, variants=1, trim_db=-1))
+
+add(sound('key_summon', 'magic', 'Keys summon minions: a brass key-ring jangle swirling up into a bright magic whoosh.', [
+    *[modal(t, 0.2, hz, 90, modes=4, hardness=0.95, gain=g) for t, hz, g in
+      ((0.0, 2900, -8), (0.04, 3600, -9), (0.07, 2600, -9), (0.11, 4100, -10), (0.15, 3300, -9), (0.2, 4600, -11), (0.24, 3900, -11))],
+    whoosh(0, 0.45, 600, 5000, gain=-6, q=1.6, peak=0.85),
+    fm(0.3, 0.5, [[0, 784], [0.2, 1175]], 3.5, [[0, 2, 'db'], [0.5, 0.2]], gain=-10),
+    thump(0.42, 160, 60, 0.2, gain=-8),
+], chain={'room': {'size': 1.0, 'decay': 0.9, 'mix': 0.16}}, variants=2, vary={'pitch_cents': 80, 'gain_db': 1}, trim_db=-3))
+
+add(sound('key_dart', 'impact', 'Key minion darts: a short metallic zip and a little clink.', [
+    whoosh(0, 0.12, 1500, 6000, q=3.0, peak=0.25),
+    tone(0, 0.1, [[0, 1800], [0.1, 900]], 'triangle', env=decay(0.1, 0.001), gain=-14),
+    modal(0, 0.12, 4200, 50, modes=3, hardness=0.95, gain=-12),
+], variants=3, vary={'pitch_cents': 160, 'time_pct': 10, 'gain_db': 1}, trim_db=-6))
+
+add(sound('key_die', 'impact', 'Key minion destroyed: brass clank, a snapping crack and the bits jangling down.', [
+    crack(0, gain=-2, cutoff=4000, length=0.005),
+    modal(0, 0.4, 1750, 160, modes=6, hardness=0.95, gain=-3),
+    thump(0, 200, 80, 0.12, gain=-8),
+    *[modal(t, 0.15, hz, 70, modes=4, hardness=0.95, gain=g) for t, hz, g in ((0.08, 3200, -10), (0.14, 2700, -12), (0.21, 3600, -13), (0.3, 3000, -15))],
+    tone(0.02, 0.25, [[0, 1400], [0.25, 500]], 'square', env=decay(0.25, 0.002), filt=lp(3000), gain=-18),
+], chain={'room': {'size': 0.8, 'decay': 0.7, 'mix': 0.12}}, variants=3, vary={'pitch_cents': 140, 'gain_db': 1}, trim_db=-3))
+
 save(HERE / 'combat.json', 'Eternal Realms combat and world SFX', S, variants=1, seed=2026,
      style={'space': {'size': 0.6, 'decay': 0.45, 'mix': 0.06}, 'tilt_db': 0},
      level={'mode': 'match', 'ceiling_dbtp': -1, 'limit_db': 6, 'target_lufs': -18.5},
      flows=[{'name': 'combo', 'sounds': ['swing', 'enemy_hit', 'swing', 'enemy_hit', 'swing_heavy', 'hit_crit'], 'gap': -0.12},
             {'name': 'charge', 'sounds': ['sword_charge', 'sword_charged', 'charged_slash'], 'gap': 0.05},
-            {'name': 'boss', 'sounds': ['boss_roar', 'boss_tell', 'boss_slam', 'boss_teleport'], 'gap': 0.2}])
+            {'name': 'boss', 'sounds': ['boss_roar', 'boss_tell', 'boss_slam', 'boss_teleport'], 'gap': 0.2},
+            {'name': 'dash_chain', 'sounds': ['dash', 'dash_chain', 'dash_chain', 'dash_perfect'], 'gap': -0.05},
+            {'name': 'great_combo', 'sounds': ['swing_great', 'hit_heavy', 'charge_full', 'charge_release', 'hit_heavy'], 'gap': 0.05},
+            {'name': 'keys', 'sounds': ['telegraph', 'key_summon', 'key_dart', 'key_dart', 'key_die'], 'gap': 0.1}])
 print('wrote', HERE / 'combat.json', len(S), 'sounds')

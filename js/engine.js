@@ -220,7 +220,7 @@ const FX = { trauma: 0, stop: 0, slow: 0, slowK: 1, flash: 0, flashCol: "#fff", 
 const shake = t => FX.trauma = Math.min(1, FX.trauma + t);
 const hitstop = t => FX.stop = Math.max(FX.stop, t);
 const slowmo = (t, k) => { FX.slow = Math.max(FX.slow, t); FX.slowK = k };
-const flash = (a, col) => { FX.flash = Math.max(FX.flash, a); FX.flashCol = col || "#fff" };
+const flash = (a, col) => { FX.flash = Math.max(FX.flash, Math.min(a, FX.flashMax ?? .3)); FX.flashCol = col || "#fff" }; // flashMax: peak cap (js/game.js lowers it for reduced effects)
 
 /* ---------- Camera ---------- */
 const CAM = { x: 4096, y: 4096, ox: 0, oy: 0 };
