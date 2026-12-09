@@ -13,7 +13,7 @@ const GEAR = (() => {
   // Per type: base damage at tier 0, attack speed (1 = normal) and reach (1 = the type's normal reach).
   const TYPE = { sword: { dmg: 14, spd: 1, reach: 1 }, great: { dmg: 15, spd: .9, reach: 1 }, spear: { dmg: 13, spd: 1, reach: 1 }, dagger: { dmg: 12, spd: 1.08, reach: 1 } };
   const TIER_K = 1.2, UP_K = .08; // +20 % per area tier, +8 % per upgrade level (so level 2 stays under the next tier)
-  const W = [ // id, name, type, tier, element, accent, extra { spd, reach } multipliers
+  const W = [ // id, name, type, tier, element, accent, extra { spd, reach, dmg } multipliers
     ["wanderer-sword", "Wanderer's Sword", "sword", 0, null, "#9fb4d8"],
     ["cinder-blade", "Cinder Blade", "sword", 1, "fire", "#ff7a3a"],
     ["frost-blade", "Frost Blade", "sword", 5, "ice", "#8fe0ff"],
@@ -21,7 +21,7 @@ const GEAR = (() => {
     ["wanderer-hammer", "Pilgrim's Greatsword", "great", 0, null, "#b8a890"],
     ["cinder-hammer", "Cinder Maul", "great", 1, "fire", "#ff7a3a"],
     ["inferno-greatsword", "Inferno Greatsword", "great", 2, "fire", "#ff4a2a", { reach: 1.08 }],
-    ["lockbreaker", "Lockbreaker", "great", 6, "gold", "#ffd45c"],
+    ["lockbreaker", "Lockbreaker", "great", 6, "gold", "#ffd45c", { dmg: 1.05 }], // +5 %: Keyblade led by 7 % at 50 px (10 Dec)
     ["wanderer-spear", "Wanderer's Spear", "spear", 0, null, "#c8b89a"],
     ["dragonfang-spear", "Dragonfang Spear", "spear", 2, "fire", "#ff6a3a"],
     ["storm-spear", "Storm Spear", "spear", 3, "storm", "#7ad8ff", { spd: 1.05 }],
@@ -54,7 +54,7 @@ const GEAR = (() => {
     spear: { n: "Spear Rain", d: "Spears rain on the target area for 3 s." }, dagger: { n: "Thousand Cuts", d: "Flash between up to 8 foes, striking each." } };
   const weapons = {};
   for (const [id, n, type, tier, element, accent, x = {}] of W) {
-    const t = TYPE[type], lv = [0, 1, 2].map(u => ({ dmg: Math.round(t.dmg * TIER_K ** tier * (1 + UP_K * u)), spd: +(t.spd * (x.spd || 1)).toFixed(2), reach: +(t.reach * (x.reach || 1)).toFixed(2), element, accent }));
+    const t = TYPE[type], lv = [0, 1, 2].map(u => ({ dmg: Math.round(t.dmg * TIER_K ** tier * (1 + UP_K * u) * (x.dmg || 1)), spd: +(t.spd * (x.spd || 1)).toFixed(2), reach: +(t.reach * (x.reach || 1)).toFixed(2), element, accent }));
     const [sn, sd, mp, cd] = SK[id];
     weapons[id] = { id, n, type, tier, element, accent, lv, skill: { n: sn, d: sd, mp, cd }, ult: ULTS[type], scythe: id.endsWith("scythe"), hammer: id === "cinder-hammer" } // hammer: the art is a maul (its own smear and slam sheets);
   }

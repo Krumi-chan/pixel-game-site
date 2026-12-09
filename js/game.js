@@ -146,9 +146,11 @@ function dealDmg(e, mult, o = {}) {
   let crit = back || Math.random() < st.crit + (o.critBonus || 0) || P.counter > 0 && !o.noCounter;
   if (back) mult *= 1.5;
   if (me.ci === 4) mult *= 1 + .6 * (1 - Math.max(0, me.hp) / st.mhp); // Berserker: Bloodlust
-  if (P.counter > 0 && !o.noCounter) { P.counter = 0; mult *= 1.5 }
-  if (e.stagger > 0) mult *= 1.5;
-  const d = Math.max(1, Math.round(st.atk * mult * ((o.mag ?? P.casting) ? st.mag : st.mel) * rand(.9, 1.1) * (crit ? 1.8 : 1) * (e.dmgMul ? e.dmgMul(o) : 1))); // dmgMul: boss armour (Golem), stuck or cracked bosses take more
+  let k = (crit ? 1.8 : 1) * (e.dmgMul ? e.dmgMul(o) : 1); // bonus factor: crit, counter, stagger, boss weak points (dmgMul)
+  if (P.counter > 0 && !o.noCounter) { P.counter = 0; k *= 1.5 }
+  if (e.stagger > 0) k *= 1.5;
+  if (e.boss) k = Math.min(k, 3); // stacked bonuses reached ~8x on a cracked Golem: cap at x3, still multiplicative below it
+  const d = Math.max(1, Math.round(st.atk * mult * ((o.mag ?? P.casting) ? st.mag : st.mel) * rand(.9, 1.1) * k)); // dmgMul: boss armour (Golem), stuck or cracked bosses take more
   const heavy = crit || (o.stop ?? 0) >= .08;
   e.hp -= d; e.flash = heavy ? .16 : .12; me.ult = Math.min(100, me.ult + (o.ultGain ?? 2.5));
   if (e.boss && window.NET) NET.dmg(e, d); // multiplayer: the other players in this fight take it off their copy too
