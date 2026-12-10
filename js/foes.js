@@ -89,7 +89,7 @@ function killFoe(e) {
   // Drops and XP: js/craft.js econ.foeKilled(e) (gold, ore); RPG wraps killFoe for XP from e.xp, e.lv. e.ore names the province ore.
   if (!e.minion) { if (typeof econ !== "undefined" && econ && typeof econ.foeKilled === "function") econ.foeKilled(e); else dropLoot(e.x, e.y, e.gold) }
   if (e.home && e.home.foes.every(f => f.dead)) { e.home.alive = 0; e.home.back = T + CAMP_BACK; e.home.foes = [] } // camp wiped: back in 2 minutes
-  window.AUDIO ? AUDIO.foe(e, "die") : snd("enemy-die"); shake(.1);
+  window.AUDIO && AUDIO.foe ? AUDIO.foe(e, "die") : snd("enemy-die"); shake(.1);
 }
 function updFoes(dt) {
   updCamps(dt);
@@ -136,7 +136,7 @@ function foeAI(e, dt) {
     if (home && dist(e.x, e.y, home[0], home[1]) > 50) return steer(e, home[0], home[1], d.sp * (e.home.kind === "pack" ? .8 : .5), dt);
     if (e.t <= 0) { e.t = rand(1.5, 3); e.wa = rand(0, 6.28); e.wm = Math.random() < .6 } if (e.wm) steer(e, e.x + Math.cos(e.wa) * 50, e.y + Math.sin(e.wa) * 50, d.sp * .4, dt); return
   }
-  if (e.st === "idle") { e.st = "chase"; part({ x: e.x, y: e.y - e.h - 16, vy: -30, life: .6, size: 12, col: "#ffe27a", kind: "txt", s: "!" }); if (window.AUDIO) AUDIO.foe(e, "alert"); if (d.ai === "burrow") { e.under = 1; e.ut = 0 } }
+  if (e.st === "idle") { e.st = "chase"; part({ x: e.x, y: e.y - e.h - 16, vy: -30, life: .6, size: 12, col: "#ffe27a", kind: "txt", s: "!" }); if (window.AUDIO && AUDIO.foe) AUDIO.foe(e, "alert"); if (d.ai === "burrow") { e.under = 1; e.ut = 0 } }
   const ang = Math.atan2(P.y - e.y, P.x - e.x);
   const want = { hop: 0, shoot: 210, lunge: 150, melee: 50, lob: 230, charge: 240, spike: 100, slam: 64, bomb: 0, burrow: 0, swoop: 170, heal: 260, aim: 300 }[d.ai];
   if (e.st === "chase") {
