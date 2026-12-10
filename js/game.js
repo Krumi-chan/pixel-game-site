@@ -751,7 +751,7 @@ function castSpell(id, o = {}) {
   if (P.dead || P.cuts || !SPELLS[id]) return false;
   const pw = o.power || 1, st = stats(), k = pw * (st.spellK || 1), a = o.aim ?? P.aim, tx = o.x ?? P.mx ?? P.x + Math.cos(a) * 160, ty = o.y ?? P.my ?? P.y + Math.sin(a) * 160;
   const ta = Math.atan2(ty - P.y, tx - P.x), sp = SPELLS[id], C = { fire: FIRE, frost: ICE, storm: STORM, shadow: ["#e0c8ff", "#8a5ad8", "#2a1a3e"], earth: SAND }[sp.el];
-  P.castAt = T; P.casting = 1; heroPose("cast", .3); relay({ k: "sk", id: wid(), a: +a.toFixed(2) });
+  P.castAt = T; P.casting = 1; heroPose("cast", .3); relay({ k: "sp", id, a: +a.toFixed(2) });
   popText(P.x, P.y - 86, sp.n, C[1], true); glow(P.x, P.y - 30, 40, "rgba(255,255,255,.5)", .15);
   try { (SPELLFX[id])(k, a, tx, ty, ta, C) } finally { P.casting = 0 }
   return true;
@@ -786,6 +786,7 @@ function peerFx(p, f) {
   if (f.k === "sw" && /^gs-[a-z]+-[lhc]$/.test(f.n)) { if (FX.smear) FX.smear(f.n, x, y, a, clamp(+f.s || 2, 1, 4.5), !!f.fl); else slashFx(x, y, a, 70, 2.4, w.accent, .2, 11) }
   else if (f.k === "sk" || f.k === "ul") { const big = f.k === "ul"; ring(x, y, 8, big ? 200 : 90, w.accent, .45, big ? 7 : 5); glow(x, y, big ? 160 : 80, "rgba(255,255,255,.6)", .3); burst(x, y, big ? 30 : 14, ["#ffffff", w.accent], 260, .5, 5);
     fxPlay("charge-release", x, y, { ang: a, scale: big ? 3 : 2 }); popText(x, y - 60, (big ? w.ult : w.skill).n, w.accent, big) }
+  else if (f.k === "sp" && SPELLS[f.id]) { const col = { fire: "#ff8a3a", frost: "#bfe6ff", storm: "#9fe3ff", shadow: "#8a5ad8", earth: "#ffcf5a" }[SPELLS[f.id].el]; ring(x, y, 8, 80, col, .4, 5); glow(x, y, 60, "rgba(255,255,255,.5)", .25); popText(x, y - 60, SPELLS[f.id].n, col, true) }
 }
 function updSkills(dt, st) { P.casting = 1; updSkillsBody(dt, st); P.casting = 0 }
 function updSkillsBody(dt, st) {
