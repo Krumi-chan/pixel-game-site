@@ -22,7 +22,7 @@
    A fight nobody has been in for 30 s starts again from full HP.
    A boss fight is run by one player, its owner: the first to start it. When the owner stops fighting or leaves,
    another player in that fight takes over, so the fight goes on. */
-const RESPAWN = 180000, SHRINK = 10000, CREDIT = .04, CHAT_N = 30, CHAT_LEN = 200;
+const RESPAWN = 180000, SHRINK = 10000, CREDIT = .04;
 const mult = n => Math.pow(Math.max(1, Math.min(8, n)), .8);
 export class World {
   constructor(ctx) {
@@ -150,6 +150,8 @@ export class World {
     this.cast({ t: "kill", k, cr: [...cr], ms: RESPAWN });
   }
 }
+
+const CHAT_N = 30, CHAT_LEN = 200; // chat: lines kept for players who join, characters per line
 
 // Only the game site reaches the world, through its Durable Object binding; this Worker has no public address (wrangler.toml).
 export default { fetch: () => new Response("Not found", { status: 404 }) };
