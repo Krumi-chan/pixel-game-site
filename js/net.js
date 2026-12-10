@@ -52,11 +52,13 @@ const NET = {
       this.on = true; this.wait = 2; this.id = m.id; this.own = m.own || {}; this.lastSt = "";
       for (const q of m.ps) this.peer(q.id, q.n, q.st);
       for (const [k, ms] of Object.entries(m.down || {})) this.setDown(k, ms, true);
+      if (window.CHAT) CHAT.history(m.ch); // the last lines said (js/chat.js)
       UI.toast(m.ps.length ? `You're in the shared world with ${m.ps.length} other player${m.ps.length > 1 ? "s" : ""}.` : "You're in the shared world. Nobody else is online yet.");
       return;
     }
-    if (m.t === "jn") { this.peer(m.f, m.n, null); UI.toast(m.n + " joined the world"); return }
-    if (m.t === "bye") { if (p) { p.gone = true; this.peers.delete(m.f); UI.toast(this.name(p) + " left the world") } return }
+    if (m.t === "jn") { this.peer(m.f, m.n, null); UI.toast(m.n + " joined the world"); if (window.CHAT) CHAT.sys(m.n + " joined the world"); return }
+    if (m.t === "bye") { if (p) { p.gone = true; this.peers.delete(m.f); UI.toast(this.name(p) + " left the world"); if (window.CHAT) { CHAT.sys(this.name(p) + " left the world"); CHAT.bub.delete(m.f) } } return }
+    if (m.t === "ch") { if (window.CHAT) CHAT.got(m); return }
     if (m.t === "st") { if (p) this.peerState(p, m); else this.peer(m.f, m.f, m); return }
     if (m.t === "own") { if (m.id) this.own[m.k] = m.id; else delete this.own[m.k]; return }
     const k = m.k; if (typeof k !== "string") return;
@@ -218,6 +220,7 @@ const NET = {
   drawables(list, vx, vy, vw, vh) {
     if (!this.on || !HERO.im) return;
     for (const p of this.peers.values()) if (p.has && p.x > vx - 80 && p.x < vx + vw + 80 && p.y > vy - 40 && p.y < vy + vh + 120) list.push({ y: p.y, d: () => this.drawPeer(p) });
+    if (window.CHAT && CHAT.bub.has("me")) list.push({ y: P.y + .5, d: () => CHAT.drawBubble("me", P.x, P.y - P.z - 68) }); // what I said, over my head
   },
   drawPeer(p) {
     const c = CLS[p.ci], a = p.dead ? "death-down" : HERO.j.anims[p.a] ? p.a : "idle-down", A = HERO.j.anims[a];
@@ -227,6 +230,7 @@ const NET = {
     drawHero(cx, p.x, p.y - p.z, SPRS, { a, i: p.dead ? A.frames - 1 : heroLoop(a), flip: p.fl, wpn: p.w }, wp.id, wp.accent || c.ac, { eq });
     cx.globalAlpha = 1;
     txt(this.name(p), p.x, p.y - p.z - 66, 12, p.dead ? "#c8c0d8" : c.ac, "center");
+    if (window.CHAT) CHAT.drawBubble(p.id, p.x, p.y - p.z - 80);
   },
   // Other players on a map: dots in their class colour. k: map px per world px, (ox, oy): where world 0,0 lands.
   dots(ox, oy, k, r) {
