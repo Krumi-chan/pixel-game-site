@@ -23,6 +23,7 @@ const bK = id => (BATL[id] && BATL[id].k) || 1;
 for (const [id, f] of Object.entries(BFILE)) bLoad1(id, f, 1); // a failed load (flaky network) is retried once
 // Stand-in rows for moves whose art is not drawn yet (see the GPT art brief in the vault).
 const BALIAS = {
+  dragon: { "atk-fireball": "atk-spit", "atk-stare": "atk-gust", "atk-nova": "atk-dive" },
   wraith: { "atk-cage": "atk-volley", "atk-decoy": "cast" },
 };
 BALIAS.boar = { "atk-scrape": "atk-charge", "atk-stuck": "stagger", "atk-flip": "stagger", "fx-piglet": "fx-dust" };
@@ -299,30 +300,58 @@ const BCFG = {
         rise: b => { b.crackT = Math.min(b.crackT, .1) } }
     }
   },
-  // Signature: LEAP AND GRAB. Its shadow follows the hero, then stops 0.6 s before it lands; caught = pinned, mash to escape.
-  // Enraged: BURNING SKY. Lava rings the arena edge, the sky dive comes twice as often and every dive chains into a grab.
+  // v2 (Design/Boss-Movesets-v2.md 3.2), Lv 15 showcase. Signature: FURNACE HEAT. Every fire move heats the chest furnace (it
+  // glows brighter; HEAT 50 / FULL pop up). At full heat in phase 3 it flies up for SUPERNOVA: a 3-2-1 countdown, then the whole
+  // arena burns. Dashing does not help: only cover behind a cooled obsidian rock does (three fall as it rises, and every fireball
+  // you parry back into it vents heat, staggers it and cools into another rock).
+  //   Breath fan, then beam: the fan's fire stays on the floor 2 s, then a thin beam fires along a line that follows you late.
+  //   Grab leap: the shadow follows until 0.2 s before it lands; a miss leaves it open 1.5 s. Tail spin (enraged: twice).
+  //   Phase 2: triple fireball (the 3rd is white: parry it), furnace stare (a front cone: SCORCHED, burning 4 s), ember trail.
+  //   Phase 3: sky dive x3 (each lane follows you until 0.4 s before the dive), supernova.
+  //   Anti-air weapons hit it 50 % harder while it is in the air.
   dragon: {
-    scale: 2, r: 60, h: 150, wcol: "rgba(255,170,110,.9)", hw: 38, hh: 14, spd: 78, phases: [.66, .33], pace: 1.3, idle: [1.0, .85, .7], poise: .14,
-    ms: { dormant: 650, idle: 200, move: 140 }, enrageSeq: "atk-transform", // true-pixel art (tools/bosses/grid-dragon.json)
-    dmgMul: (b, o) => o.refl ? .45 : 1, // its own fire barely burns it: returned fireballs still help, but the kill comes from the blade
+    scale: 2, r: 60, h: 150, wcol: "rgba(255,170,110,.9)", hw: 38, hh: 14, spd: 78, phases: [.66, .33], pace: 1.3, idle: [.9, .75, .6], poise: .14,
+    ms: { dormant: 650, idle: 200, move: 140 }, enrageSeq: "atk-transform", punish: ["tail", "beam"], // true-pixel art (tools/bosses/grid-dragon.json)
+    vs: { "anti-air": b => b.z > 20 || (b.act && b.act.k === "dive") ? 1.5 : 1 },
+    dmgMul: (b, o) => { if (o.refl) { if (!o.peek) dragonVent(b); return .6 } return 1 }, // its own fire barely burns it, but a returned fireball vents the furnace
+    always: (b, dt) => dragonHeat(b, dt),
     atk: {
-      grab: { seq: "atk-grab", rng: [120, 650], cd: 4.5, w: 3, stages: () => [{ f: 0, d: .4, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "grabUp" }, { f: 2, d: 1.2, ev: "strike", tick: grabAir }, { f: 3, d: .15, ev: "grabLand" }, { f: 3, d: 9, ev: "grabHold", tick: grabHoldTick }, { f: [4, 5], d: 1.1, rec: 1 }] },
-      // Breath sweep: the cone swings from one side to the other; roll through it or get behind the head.
-      sweep: { seq: "atk-sweep", eseq: "atk-esweep", rng: [0, 340], cd: 4, w: 3, stages: () => [{ f: 0, d: .5, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .35, tell: 1, ev: "hold" }, { f: 2, d: 1.1, ev: "strike", tick: sweepTick }, { f: 3, d: .2 }, { f: [4, 5], d: 1.0, rec: 1 }],
+      grab: { seq: "atk-grab", rng: [120, 650], cd: 4.5, w: 3, held: 0, stages: () => [{ f: 0, d: .4, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "grabUp" }, { f: 2, d: 1.2, ev: "strike", tick: grabAir }, { f: 3, d: .15, ev: "grabLand" }, { f: 3, d: 9, ev: "grabHold", tick: grabHoldTick }, { f: [4, 5], d: 1.1, rec: 1 }] },
+      // Breath fan: the cone swings across; the fire it leaves on the floor burns 2 s. Then the beam.
+      sweep: { seq: "atk-sweep", eseq: "atk-esweep", rng: [0, 340], cd: 4, w: 3, next: b => b.phase > 1 || Math.random() < .5 ? "beam" : null, stages: () => [{ f: 0, d: .5, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .35, tell: 1, ev: "hold" }, { f: 2, d: 1.1, ev: "strike", tick: sweepTick }, { f: 3, d: .2 }, { f: [4, 5], d: 1.0, rec: 1 }],
         tell: (b, a) => { const m = bFront(b, a.seq, 2), base = b.face > 0 ? 0 : Math.PI; a.dir = pick([-1, 1]); a.a0 = base + clamp(angDiff(towardP(b, m.x, m.y), base), -.6, .6) - a.dir * .8; a.a1 = a.a0 + a.dir * 1.6; a.ang = a.a0; a.cone = 1; snd("fire-breath", { rate: .6, vol: .4 }) },
-        strike: () => snd("fire-breath", { vol: 1.2 }) },
-      // Tail spin: a full circle; roll out of reach.
-      tail: { seq: "atk-tail", eseq: "atk-etail", t: [.4, .35, .2, .2, .9], rng: [0, 170], cd: 3, w: 3, tell: b => tele(b, b.act, b.x, b.y, 135),
+        strike: b => { snd("fire-breath", { vol: 1.2 }); heatUp(b, 20) } },
+      // Beam: a thin fire beam along a line that follows you until 0.2 s before it fires (live 0.35 s).
+      beam: { seq: "atk-sweep", rng: [0, 0], can: () => false, cd: 2, w: 0, stages: (b, a) => stdA(b, a, .3, .3, .1, .3, .9), multi: 1,
+        tg: (b, a) => { const m = bFront(b, a.seq, 2, .95); return { shape: "line", x: m.x, y: m.y + 40, ang: aimAt(a, () => Math.atan2(BT.y - m.y - 40, BT.x - m.x)), len: 600, w: 30, col: "255,150,60" } },
+        strike: (b, a) => { const m = bFront(b, a.seq, 2, .95), q = aimAt(a, () => Math.atan2(BT.y - m.y - 40, BT.x - m.x)), x1 = m.x + Math.cos(q) * 600, y1 = m.y + 40 + Math.sin(q) * 600; snd("fire-breath", { rate: 1.6, vol: 1 }); heatUp(b, 15); shake(.3);
+          for (let k = 0; k <= 12; k++) { const x = lerp(m.x, x1, k / 12), y = lerp(m.y + 40, y1, k / 12); bfx(b, "fx-breath", x, y - 40, { ms: 50, s: .7, rot: b.face > 0 ? q : q - Math.PI }) }
+          linger(b, .35, () => segHit(b, m.x, m.y + 40, x1, y1, 22, 1.1)) } },
+      // Tail spin: a full circle; roll out of reach. Enraged: a second spin after a short pause.
+      tail: { seq: "atk-tail", eseq: "atk-etail", stages: (b, a) => stdA(b, a, .4, .35, .2, .2, .9), rng: [0, 170], cd: 3, w: 3, tell: b => tele(b, b.act, b.x, b.y, 135),
+        next: b => { if (b.enraged && !b.tail2) { b.tail2 = 1; return "tail" } b.tail2 = 0; return null },
         strike: b => { shake(.45); snd("swing-heavy", { rate: .5 }); areaHit(b, b.x, b.y, 135, 1.1); for (let i = 0; i < 24; i++) { const q = i / 24 * 6.283; part({ x: b.x + Math.cos(q) * 120, y: b.y - 20 + Math.sin(q) * 70, vx: -Math.sin(q) * 260, vy: Math.cos(q) * 160, life: .35, size: 6, col: pick(["#ffb86a", "#ff7a3a", "#ffffff"]), add: 1 }) } } },
       // Wing gust: wind shoves the hero away and fireballs ride it.
       gust: { seq: "atk-gust", rng: [0, 520], cd: 6, w: 2, stages: () => [{ f: 0, d: .4, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "hold" }, { f: [2, 3], d: 1.4, ev: "strike", tick: gustTick }, { f: [4, 5], d: .9, rec: 1 }],
         multi: 1, tg: (b, a) => { const m = bFront(b, "atk-gust", 2); return { shape: "cone", x: m.x, y: m.y + 40, ang: aimAt(a, () => towardP(b, m.x, m.y)), half: .55, r: 520 } },
-        strike: (b, a) => { snd("boss-roar", { rate: 1.8, vol: .4 }); const m = bFront(b, "atk-gust", 2); bfx(b, "fx-gust", m.x + b.face * 60, m.y, { ms: 90 }); const n = nPh(b, [4, 5, 6]) + (b.enraged ? 2 : 0), q = aimAt(a, () => towardP(b, m.x, m.y)); for (let i = 0; i < n; i++) bq(b, .15 + i * .22, () => bshot(b, "fx-fireball", m.x, m.y, q + rand(-.45, .45), 150, { r: 12, acc: 200, vmax: 400, curve: rand(-.3, .3), curveT: 1 })) } },
-      // Ember trail (phase 2): fire falls along your path, one burst every 0.22 s; keep moving and turn.
+        strike: (b, a) => { snd("boss-roar", { rate: 1.8, vol: .4 }); heatUp(b, 10); const m = bFront(b, "atk-gust", 2); bfx(b, "fx-gust", m.x + b.face * 60, m.y, { ms: 90 }); const n = nPh(b, [4, 5, 6]) + (b.enraged ? 2 : 0), q = aimAt(a, () => towardP(b, m.x, m.y)); for (let i = 0; i < n; i++) bq(b, .15 + i * .22, () => bshot(b, "fx-fireball", m.x, m.y, q + rand(-.45, .45), 150, { r: 12, acc: 200, vmax: 400, curve: rand(-.3, .3), curveT: 1, reflect: false })) } },
+      // Triple fireball (phase 2): hops back, three fireballs at you; the third is white: parry it back into the furnace.
+      fireball: { seq: "atk-fireball", ph: 2, rng: [100, 700], cd: 5, w: 3, stages: (b, a) => stdA(b, a, .35, .35, .1, .2, .9),
+        hold: b => { const g = angTo(b.x, b.y) + Math.PI, q = { x: b.x + Math.cos(g) * 130, y: b.y + Math.sin(g) * 90 }; if (walkable(q.x, q.y)) bjump(b, q.x, q.y, .3, 50, null, true); snd("jump", { rate: .6 }) },
+        strike: (b, a) => { heatUp(b, 15); snd("fireball-cast", { rate: .8 }); for (let i = 0; i < 3 + coop(b); i++) bq(b, i * .3, () => { const m = bFront(b, a.seq, 2, .9), last = i === 2; bshot(b, "fx-fireball", m.x, m.y, leadAng(m.x, m.y, 330, last ? .3 : .8), 330, { r: 13, arm: .22, dmgMult: 1.4, life: 3, reflect: last, col: last ? "#ffffff" : "#ff7a3a", bfx: { rot: "dir" } }) }) } },
+      // Furnace stare (phase 2): the chest glows for a second over a front cone; standing in it at the end = SCORCHED (burns 4 s).
+      stare: { seq: "atk-stare", ph: 2, rng: [0, 520], cd: 9, w: 1.5, multi: 1, stages: (b, a) => stdA(b, a, .5, .55, .1, .2, .9),
+        tg: (b, a) => { const m = bFront(b, a.seq, 2, .6); return { shape: "cone", x: m.x, y: m.y + 60, ang: aimAt(a, () => towardP(b, m.x, m.y)), half: .5, r: 440, col: "255,150,60" } },
+        hold: b => { glow(b.x, b.y - b.h * .5, 90, "rgba(255,160,60,.9)", .5); snd("fire-breath", { rate: .4, vol: .6 }) },
+        strike: (b, a) => { heatUp(b, 15); const m = bFront(b, a.seq, 2, .6), q = aimAt(a, () => towardP(b, m.x, m.y)); flash(.15, "#ff9a3a"); if (!P.dead && dist(m.x, m.y + 60, P.x, P.y) < 440 && Math.abs(angDiff(Math.atan2(P.y - m.y - 60, P.x - m.x), q)) < .5 && P.iframes <= 0) { P.scorchT = 4; P.scorchK = b.atk * .07; popText(P.x, P.y - 90, "SCORCHED!", "#ff9a3a", true) } } },
+      // Ember trail (phase 2): fire falls along your path, one burst every 0.2 s; keep moving and turn.
       rain: { seq: "atk-spit", ph: 2, stages: () => [{ f: 0, d: .25, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .25, tell: 1, face: 1, ev: "hold" }, { f: [2, 3], d: .3, ev: "strike" }, { f: [4, 5], d: 1.9, rec: 1, ev: "recover" }], rng: [0, 900], cd: 7, w: 2, multi: 1, tg: b => ({ x: b.x, y: b.y, r: 120, glint: 0 }),
-        strike: b => { snd("boss-roar", { rate: 1.4, vol: .6 }); const n = nPh(b, [0, 8, 11]); for (let i = 0; i < n; i++) bq(b, i * .2, () => { const q = ahead(.55, .75, 20); if (walkable(q.x, q.y)) bmark(b, q.x, q.y, 58, .8, () => { areaHit(b, q.x, q.y, 58, .8); explode(q.x, q.y, 58, 0, ["#ffd27a", "#ff7a3a", "#ffffff"], false); snd("fireball-explode", { rate: 1.2, vol: .4 }) }, "rgba(255,70,70,.5)") }) } },
-      // Sky dive (phase 3): flies off-screen, then dives across the arena three times along shadowed lanes.
-      dive: { seq: "atk-dive", ph: 3, rng: [0, 900], cd: 9, w: 2, next: b => b.enraged ? "grab" : null, stages: () => { const s = [{ f: 0, d: .45, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, ev: "skyUp" }, { hide: 1, d: .4 }]; for (let i = 0; i < 3; i++) s.push({ hide: 1, d: .75, ev: "diveWarn" }, { f: 3, d: .32, ev: "diveGo", tick: diveTick }); s.push({ f: 4, d: .2, ev: "diveLand" }, { f: [4, 5], d: 1.3, rec: 1 }); return s } }
+        strike: b => { snd("boss-roar", { rate: 1.4, vol: .6 }); heatUp(b, 20); const n = nPh(b, [0, 8, 11]); for (let i = 0; i < n; i++) bq(b, i * .2, () => { const q = ahead(.55, .75, 20); if (walkable(q.x, q.y)) bmark(b, q.x, q.y, 58, .8, () => { areaHit(b, q.x, q.y, 58, .8); explode(q.x, q.y, 58, 0, ["#ffd27a", "#ff7a3a", "#ffffff"], false); snd("fireball-explode", { rate: 1.2, vol: .4 }) }, "rgba(255,70,70,.5)") }) } },
+      // Sky dive (phase 3): flies off-screen, then dives across the arena three times along shadowed lanes that follow you.
+      dive: { seq: "atk-dive", ph: 3, rng: [0, 900], cd: 9, w: 2, held: 0, next: b => b.enraged ? "grab" : null, stages: () => { const s = [{ f: 0, d: .45, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, ev: "skyUp" }, { hide: 1, d: .4 }]; for (let i = 0; i < 3; i++) s.push({ hide: 1, d: .85, ev: "diveWarn" }, { f: 3, d: .32, ev: "diveGo", tick: diveTick }); s.push({ f: 4, d: .2, ev: "diveLand" }, { f: [4, 5], d: 1.3, rec: 1 }); return s } },
+      // Supernova (phase 3, full heat): never picked by weight alone; see dragonHeat.
+      nova: { seq: "atk-nova", ph: 3, rng: [0, 3000], cd: 0, w: 99, held: 0, quick: 1, can: b => (b.heat || 0) >= 100,
+        stages: (b, a) => [{ f: 0, d: .5, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, ev: "novaUp" }, { hide: 1, d: 3 * a.spd, ev: "novaCount" } /* real seconds: the 3-2-1 */, { hide: 1, d: .2, ev: "novaBoom" }, { f: 4, d: .3, ev: "novaLand" }, { f: [4, 5], d: 2, rec: 1 }] }
     },
     onEnrage: b => { b.cds.dive = 0; toastMsg("BURNING SKY: lava rings the arena!"); for (let i = 0; i < 10; i++) { const q = i / 10 * 6.283, x = b.hx + Math.cos(q) * 470, y = b.hy + Math.sin(q) * 320; if (walkable(x, y)) bpool(b, x, y, "fx-meteor-hit", 60, 120, b.atk * .4, { fill: "rgba(255,110,50,.4)", cols: ["#ffb86a", "#ff7a3a"], bfx: null, lava: 1 }) } },
     onPhase: (b, n) => { if (n === 3) for (let i = 0; i < 4; i++) { const q = i * 1.57 + .4; bpool(b, b.hx + Math.cos(q) * 200, b.hy + Math.sin(q) * 130, "fx-meteor-hit", 56, 60, b.atk * .4, { fill: "rgba(255,110,50,.4)", cols: ["#ffb86a", "#ff7a3a"], bfx: null, lava: 1 }) } }
@@ -596,7 +625,7 @@ BEV.hop = (b, a) => { const q = ahead(.4, rand(0, 1), 25), tx = q.x, ty = q.y; s
 BEV.grabUp = (b, a) => { snd("jump", { rate: .5 }); a.sx = b.x; a.sy = b.y; a.tx = BT.x; a.ty = BT.y; a.air = 0; a.mark = bmark(b, BT.x, BT.y, 64, 1.2 / a.spd, null, "rgba(255,90,40,.5)"); burst(b.x, b.y, 16, ["#ffb86a", "#6d5466"], 220, .5, 6) };
 function grabAir(b, a, dt) { // the shadow (mark) chases the hero until 0.6 s before landing, then locks
   const D = 1.2 / a.spd; a.air += dt; const k = Math.min(1, a.air / D);
-  if (D - a.air > .6) { const f = 1 - Math.exp(-6 * dt); a.tx = lerp(a.tx, BT.x, f); a.ty = lerp(a.ty, BT.y, f) }
+  if (D - a.air > lockT(b) + .05) { const f = 1 - Math.exp(-6 * dt); /* v2: follows until 0.2-0.25 s before it lands */ a.tx = lerp(a.tx, BT.x, f); a.ty = lerp(a.ty, BT.y, f) }
   a.mark.x = a.tx; a.mark.y = a.ty; b.x = lerp(a.sx, a.tx, k); b.y = lerp(a.sy, a.ty, k); b.z = Math.sin(Math.PI * k) * 210; b.face = a.tx < a.sx ? -1 : 1;
 }
 BEV.grabLand = (b, a) => {
@@ -606,7 +635,7 @@ BEV.grabLand = (b, a) => {
     pinHero(b, { dur: 1.5, need: 9, escape: () => { b.stagger = .8; tossHero(angTo(b.x, b.y), 60, 120) }, done: () => grabFinish(b) });
   } else { a.miss = 1; if (b.phase > 1) bwave(b, b.x, b.y, "fx-meteor-hit", { sp: 280, dmg: b.atk * .7, bfx: null }) }
 };
-BEV.grabHold = (b, a) => { if (a.miss) jumpStage(b, a, a.si + 1) };
+BEV.grabHold = (b, a) => { if (a.miss) { a.stages[a.si + 1] = Object.assign({}, a.stages[a.si + 1], { d: 1.5 * a.rspd }); jumpStage(b, a, a.si + 1) } }; // a miss: open for 1.5 s
 function grabHoldTick(b, a) { if (!P.pin || P.pinS.b !== b) jumpStage(b, a, a.si + 1) }
 function grabFinish(b) {
   holdHit(b, 2); snd("swing-heavy", { rate: .5 }); shake(.6);
@@ -617,6 +646,7 @@ function grabFinish(b) {
 }
 function sweepTick(b, a, dt) { // fire stream swings from a0 to a1: sprites for the eye, a cone check for damage
   const m = bFront(b, a.seq, 2, .95), k = clamp(a.st / (1.1 / a.spd), 0, 1); a.ang = lerp(a.a0, a.a1, k);
+  if ((a.fp = (a.fp || 0) - dt) <= 0) { a.fp = .14; const x = m.x + Math.cos(a.ang) * 210, y = m.y + 40 + Math.sin(a.ang) * 150; if (walkable(x, y)) bpool(b, x, y, null, 36, 2, b.atk * .35, { fill: "rgba(255,120,40,.45)", cols: ["#ffb86a", "#ff5a2a"], bfx: null, delay: .25 }) } // the fan's fire stays on the floor 2 s
   if ((a.fx = (a.fx || 0) - dt) <= 0) { a.fx = .06; const v = 380; bfx(b, "fx-breath", m.x, m.y, { ms: 60, loop: 1, life: .55, vx: Math.cos(a.ang) * v, vy: Math.sin(a.ang) * v, rot: b.face > 0 ? a.ang : a.ang - Math.PI, s: 1.1, fade: .2 }) }
   if ((a.tk = (a.tk || 0) - dt) <= 0 && dist(m.x, m.y, P.x, P.y - 20) < 260 && Math.abs(angDiff(Math.atan2(P.y - 20 - m.y, P.x - m.x), a.ang)) < .22) { a.tk = .3; hurtPlayer(b.atk * .7, { x: m.x, y: m.y, noJump: 1 }, "unparryable") }
 }
@@ -625,10 +655,9 @@ function gustTick(b, a, dt) {
   if (Math.random() < .8) { const q = angTo(b.x, b.y) + rand(-.5, .5); part({ x: b.x + Math.cos(q) * rand(40, 300), y: b.y - rand(10, 80) + Math.sin(q) * rand(40, 200), vx: Math.cos(q) * 520, vy: Math.sin(q) * 520, life: .3, size: 3, col: "#fff2e0", kind: "spark", add: 1 }) }
 }
 BEV.skyUp = b => { snd("boss-roar", { rate: 1.1, vol: .7 }); shake(.4); burst(b.x, b.y, 24, ["#ffb86a", "#6d5466"], 300, .6, 7) };
-BEV.diveWarn = (b, a) => { // a shadowed lane across the arena through where the hero is heading
-  const q = ahead(.6, .8), g = rand(0, 6.283), c = Math.cos(g), s = Math.sin(g) * .75, life = .75 / a.spd;
-  a.l0 = { x: q.x - c * 440, y: q.y - s * 440 }; a.l1 = { x: q.x + c * 440, y: q.y + s * 440 }; a.hitD = 0;
-  telegraph(b, { shape: "line", x: a.l0.x, y: a.l0.y, x1: a.l1.x, y1: a.l1.y, w: 130, t: life, glint: 0 });
+BEV.diveWarn = (b, a) => { // a shadowed lane across the arena through the hero; it follows the hero until 0.4 s before the dive
+  const g = rand(0, 6.283), c = Math.cos(g), s = Math.sin(g) * .75, life = .85 / a.spd, set = q => { a.l0 = { x: q.x - c * 440, y: q.y - s * 440 }; a.l1 = { x: q.x + c * 440, y: q.y + s * 440 } }; set(ahead(.4, .6)); a.hitD = 0;
+  telegraph(b, { shape: "line", x: a.l0.x, y: a.l0.y, x1: a.l1.x, y1: a.l1.y, w: 130, t: life, glint: 0, at: h => { if (h.life - h.t > .4) { set(ahead(.3, .5)); Object.assign(h, { x: a.l0.x, y: a.l0.y, x1: a.l1.x, y1: a.l1.y }) } } });
 };
 BEV.diveGo = (b, a) => { b.x = a.l0.x; b.y = a.l0.y; b.z = 60; b.face = a.l1.x < a.l0.x ? -1 : 1; snd("fire-breath", { rate: 1.4, vol: .7 }) };
 function diveTick(b, a) {
@@ -637,6 +666,22 @@ function diveTick(b, a) {
   if (!a.hitD && !P.dead && dist(b.x, b.y, P.x, P.y) < 72) { a.hitD = 1; hurtPlayer(b.atk * 1.3, { x: b.x, y: b.y, noJump: 1 }, "unparryable") }
 }
 BEV.diveLand = b => { b.z = 0; if (!walkable(b.x, b.y)) { b.x = b.hx; b.y = b.hy } shake(.6); snd("boss-slam"); areaHit(b, b.x, b.y, 80, 1); bImpact(b, b.x, b.y, 1.4, ["#ffb86a", "#6d5466", "#3a2a30"]); bfx(b, "fx-divehit", b.x, b.y - 30, { ms: 90 }); burst(b.x, b.y, 20, ["#ffb86a", "#6d5466"], 260, .5, 6) };
+// Furnace heat: fire moves heat the chest; full heat in phase 3 forces the supernova. Scorched heroes burn here too.
+function heatUp(b, n) { const h0 = b.heat || 0; b.heat = Math.min(100, h0 + n); if (h0 < 50 && b.heat >= 50) popText(b.x, b.y - b.h - 20, "FURNACE HEAT 50%", "#ffb86a", true); if (h0 < 100 && b.heat >= 100) popText(b.x, b.y - b.h - 20, b.phase > 2 ? "FURNACE FULL! FIND COVER" : "FURNACE FULL", "#ff5a2a", true) }
+function dragonVent(b) { b.heat = Math.max(0, (b.heat || 0) - 25); b.stagger = Math.max(b.stagger || 0, 1.2); popText(b.x, b.y - b.h - 20, "VENTED!", "#cfd8e0", true); snd("fire-breath", { rate: .5, vol: .6 }); if (b.state === "fight") obsidian(b, spotNear(b.hx, b.hy, 160, 320)) }
+function obsidian(b, q) { if (!q) return; b.props ||= []; if (b.props.filter(o => o.kind === "obsidian" && !o.gone).length >= 6) return; b.props.push({ x: q.x, y: q.y, r: 30, kind: "obsidian", seed: rand(0, 6), draw: drawObsidian }); bImpact(b, q.x, q.y, .6, ["#3a2a30", "#6d5466", "#ff7a3a"]) }
+function drawObsidian(b, o) { shadow(o.x, o.y, 34, .35); const x = Math.round(o.x), y = Math.round(o.y), R = (c, a, q, w, h) => { cx.fillStyle = c; cx.fillRect(x + a, y + q, w, h) }; R("#1e1418", -28, -34, 56, 34); R("#3a2a30", -22, -46, 40, 16); R("#5a4450", -16, -44, 12, 6); R("#ff7a3a", -4, -10, 8, 2) }
+function dragonHeat(b, dt) {
+  b.cfg.filter = b.heat >= 50 && b.state === "fight" ? `brightness(${1 + (b.heat - 50) / 250})` : undefined; propsBlock(b);
+  if (b.heat >= 100 && b.phase > 2 && b.state === "fight" && !b.act && b.mode === "idle" && !b.follow && !(b.stagger > 0)) b.nextK = "nova";
+  if (P.scorchT > 0 && (P.scorchT -= dt) > 0 && !P.dead && (P.scorchTk = (P.scorchTk || 0) - dt) <= 0) { P.scorchTk = .5; const d = Math.max(1, Math.round(P.scorchK || 3)); me.hp -= d; popText(P.x, P.y - 70, "-" + d, "#ff9a3a"); part({ x: P.x, y: P.y - 40, vy: -80, life: .4, size: 5, col: "#ff9a3a", add: 1 }); if (me.hp <= 0) playerDie() }
+}
+BEV.novaUp = b => { snd("boss-roar", { rate: .6, vol: 1.2 }); shake(.6); b.heat = 0; for (let i = 0; i < 3; i++) obsidian(b, spotNear(b.hx, b.hy, 170, 340)); toastMsg("SUPERNOVA: hide behind the obsidian!") };
+BEV.novaCount = b => { for (const k of [0, 1, 2]) bq(b, k, () => { popText(b.hx, b.hy - 200, String(3 - k), "#ff5a2a", true); snd("telegraph", { rate: 1 - k * .15, vol: 1 }); shake(.2) }); telegraph(b, { x: b.hx, y: b.hy, r: 900, t: 3, snd: 0, col: "255,120,40" }) };
+BEV.novaBoom = b => { flash(.6, "#ffb86a"); shake(1); hitstop(.1); snd("fireball-explode", { rate: .5, vol: 1.4 }); ring(b.hx, b.hy, 30, 900, "#ffd27a", .7, 10);
+  const covered = (b.props || []).some(o => o.kind === "obsidian" && !o.gone && dist(o.x, o.y, b.hx, b.hy) < dist(P.x, P.y, b.hx, b.hy) && segDist(o.x, o.y, b.hx, b.hy, P.x, P.y) < o.r + 8);
+  if (!P.dead && !covered && dist(P.x, P.y, b.hx, b.hy) < 1100) { P.iframes = 0; hurtPlayer(stats().mhp * .65 * (50 + stats().def) / 50, { x: b.hx, y: b.hy, noJump: 1 }, "unparryable") } };
+BEV.novaLand = b => { b.x = b.hx; b.y = b.hy; b.z = 0; bImpact(b, b.x, b.y, 1.4) };
 function drawLane(h) { const k = h.t / h.life; cx.save(); cx.strokeStyle = `rgba(40,10,30,${.25 + .35 * k})`; cx.lineWidth = h.w; cx.beginPath(); cx.moveTo(h.x0, h.y0); cx.lineTo(h.x1, h.y1); cx.stroke(); cx.strokeStyle = "rgba(255,90,60,.7)"; cx.lineWidth = 3; cx.setLineDash([14, 10]); cx.stroke(); cx.restore() }
 
 /* ---------- Boar ---------- */
