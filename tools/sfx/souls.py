@@ -475,6 +475,39 @@ add(sound('foe_die_spirit', 'magic', 'Spirit foe fades: a sighing exhale into co
     noise(0, 0.8, 'white', env=env([0, 1], [0.8, 0]), filt={'type': 'bandpass', 'cutoff': [[0, 3500], [0.8, 600]], 'q': 3}, gain=-4),
     bell(0, 1.0, 660, gain=-14, ratio=2.76)], chain=CAVERN, variants=2, vary={'pitch_cents': 150}, trim_db=-3))
 
+add(sound('foe_squelch', 'impact', 'Slime foe moves or notices you: a wet squelch.', [
+    noise(0, 0.18, 'pink', env=env([0, 0], [0.02, 1], [0.18, 0]), filt={'type': 'bandpass', 'cutoff': [[0, 500], [0.08, 1400], [0.18, 700]], 'q': 3}, gain=-2),
+    tone(0, 0.14, [[0, 160], [0.14, 260]], 'sine', env=decay(0.14, 0.01), gain=-8)], variants=3, vary={'pitch_cents': 200}, trim_db=-5))
+add(sound('foe_die_slime', 'impact', 'Slime foe bursts: a wet splat.', [
+    thump(0, 180, 70, 0.15, gain=-4), noise(0, 0.3, 'pink', env=decay(0.3, 0.003), filt={'type': 'bandpass', 'cutoff': [[0, 1800], [0.3, 400]], 'q': 1.5}, gain=-2),
+    *[tone(t, 0.06, [[0, 300 + t * 900], [0.06, 600 + t * 900]], 'sine', env=decay(0.06, 0.005), gain=-14) for t in (0.08, 0.15, 0.24)]],
+    chain=CRUNCH, variants=3, vary=V_HIT, trim_db=-2))
+add(sound('foe_creak', 'impact', 'Plant foe (sproutlings, cactlings) wakes: woody creak and rustle.', [
+    tone(0, 0.3, [[0, 140], [0.3, 190]], 'saw', env=env([0, 0], [0.04, 1], [0.3, 0]), filt=bp(600, 4), tremolo={'rate_hz': 26, 'depth': 0.7}, gain=-4),
+    noise(0, 0.25, 'pink', env=decay(0.25, 0.02), filt=bp(3000, 1), gain=-12)], variants=3, vary={'pitch_cents': 200}, trim_db=-5))
+add(sound('foe_die_plant', 'impact', 'Plant foe dies: wood snapping, leaves falling.', [
+    crack(0, gain=-2, cutoff=1800, length=0.01), modal(0, 0.25, 320, 25, modes=5, hardness=0.4, gain=-4), thump(0, 140, 60, 0.15, gain=-6),
+    noise(0.05, 0.5, 'pink', env=decay(0.5, 0.05), filt=bp(3500, 1), gain=-14)], chain=CRUNCH, variants=3, vary=V_HIT, trim_db=-2))
+add(sound('foe_grunt', 'impact', 'Human foe (poachers, cultists, flamecallers) spots you: a short hostile grunt.', [
+    tone(0, 0.22, [[0, 150], [0.05, 175], [0.22, 120]], 'saw', env=env([0, 0], [0.02, 1], [0.22, 0]), filt=lp(900), gain=-2),
+    noise(0, 0.2, 'pink', env=decay(0.2, 0.02), filt=bp(700, 2.5), gain=-6)], variants=3, vary={'pitch_cents': 250}, trim_db=-5))
+add(sound('foe_die_human', 'impact', 'Human foe falls: a choked cry and a body dropping.', [
+    tone(0, 0.3, [[0, 220], [0.3, 120]], 'saw', env=decay(0.3, 0.01), filt=lp(1000), gain=-4), noise(0, 0.25, 'pink', env=decay(0.25, 0.01), filt=bp(800, 2.5), gain=-8),
+    thump(0.22, 110, 45, 0.25, gain=-2), noise(0.22, 0.3, 'pink', env=decay(0.3, 0.01), filt=lp(700), gain=-10)], chain=CRUNCH, variants=3, vary={'pitch_cents': 200}, trim_db=-2))
+add(sound('foe_rattle', 'impact', 'Bone foe (skeletons, tomb husks) stirs: dry bones rattling.', [
+    *[modal(round(t * 0.03, 3), 0.06, 900 + (t * 137) % 700, 14, modes=4, hardness=0.6, gain=-4 - (t % 3) * 2) for t in range(10)]],
+    variants=3, vary={'pitch_cents': 200, 'time_pct': 15}, trim_db=-6))
+add(sound('foe_die_bone', 'impact', 'Bone foe collapses: a heap of bones clattering down.', [
+    crack(0, gain=-2, cutoff=2500, length=0.006), thump(0, 150, 70, 0.15, gain=-6), *debris(0.02, 10, 151, 700, 1800, 0.45, gain=-6)],
+    chain=CRUNCH, variants=3, vary=V_HIT, trim_db=-2))
+add(sound('heal', 'magic', 'A foe heals (Sun Cultist): a warm hum and a soft rising chime.', [
+    swellv(0, 0.6, 196, gain=-10, cutoff=900), bell(0.1, 0.8, 587, gain=-8, ratio=2.0, index=1.5), bell(0.25, 0.7, 784, gain=-12, ratio=2.0, index=1.5)],
+    chain=HALL, variants=1, trim_db=-4))
+add(sound('bomb_fuse', 'impact', 'Ash Bomber lights up: a hissing fuse rising in pitch.', [
+    noise(0, 0.8, 'white', env=env([0, 0], [0.05, 1], [0.8, 1]), filt={'type': 'bandpass', 'cutoff': [[0, 2500], [0.8, 6000]], 'q': 3}, gain=-6),
+    tone(0, 0.8, [[0, 400], [0.8, 1200]], 'square', env=env([0, 0], [0.05, 0.4], [0.8, 1]), filt=lp(2500), tremolo={'rate_hz': 12, 'depth': 0.6}, gain=-16)],
+    variants=2, vary={'pitch_cents': 80}, trim_db=-4))
+
 # ================= Ambience: one quiet stereo loop per province =================
 AMB = 16.0
 add(sound('amb_meadows', 'ambience', 'Whisperleaf Meadows: soft wind through long grass, a few slow distant crickets.', [

@@ -19505,6 +19505,1649 @@
    "trim_db": -3
   },
   {
+   "id": "foe_squelch",
+   "category": "impact",
+   "notes": "Slime foe moves or notices you: a wet squelch.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.18,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.02,
+       1
+      ],
+      [
+       0.18,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        500
+       ],
+       [
+        0.08,
+        1400
+       ],
+       [
+        0.18,
+        700
+       ]
+      ],
+      "q": 3
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.14,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.14,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": [
+      [
+       0,
+       160
+      ],
+      [
+       0.14,
+       260
+      ]
+     ]
+    }
+   ],
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 200
+   },
+   "trim_db": -5
+  },
+  {
+   "id": "foe_die_slime",
+   "category": "impact",
+   "notes": "Slime foe bursts: a wet splat.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.15,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.15,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": [
+      [
+       0,
+       180,
+       "exp"
+      ],
+      [
+       0.08,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        1800
+       ],
+       [
+        0.3,
+        400
+       ]
+      ],
+      "q": 1.5
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.08,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.005,
+       1,
+       "db"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "pitch": [
+      [
+       0,
+       372.0
+      ],
+      [
+       0.06,
+       672.0
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.15,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.005,
+       1,
+       "db"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "pitch": [
+      [
+       0,
+       435.0
+      ],
+      [
+       0.06,
+       735.0
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.24,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.005,
+       1,
+       "db"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "pitch": [
+      [
+       0,
+       516.0
+      ],
+      [
+       0.06,
+       816.0
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.6,
+     "mix": 0.7
+    },
+    "compressor": {
+     "threshold_db": -16,
+     "ratio": 4,
+     "attack_ms": 8,
+     "release_ms": 80
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 160,
+    "gain_db": 1.5,
+    "cutoff_cents": 200
+   },
+   "trim_db": -2
+  },
+  {
+   "id": "foe_creak",
+   "category": "impact",
+   "notes": "Plant foe (sproutlings, cactlings) wakes: woody creak and rustle.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.04,
+       1
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 600,
+      "q": 4
+     },
+     "tremolo": {
+      "rate_hz": 26,
+      "depth": 0.7
+     },
+     "pitch": [
+      [
+       0,
+       140
+      ],
+      [
+       0.3,
+       190
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.25,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.02,
+       1,
+       "db"
+      ],
+      [
+       0.25,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 3000,
+      "q": 1
+     }
+    }
+   ],
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 200
+   },
+   "trim_db": -5
+  },
+  {
+   "id": "foe_die_plant",
+   "category": "impact",
+   "notes": "Plant foe dies: wood snapping, leaves falling.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.01,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.01,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 1800,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 25,
+      "hardness": 0.4,
+      "detune_cents": 15.0,
+      "modes": 5
+     },
+     "start": 0.0,
+     "length": 0.25,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.175,
+       1,
+       "cos"
+      ],
+      [
+       0.25,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 320
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.15,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.15,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": [
+      [
+       0,
+       140,
+       "exp"
+      ],
+      [
+       0.08,
+       60
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.05,
+     "length": 0.5,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.05,
+       1,
+       "db"
+      ],
+      [
+       0.5,
+       0
+      ]
+     ],
+     "gain_db": -14,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 3500,
+      "q": 1
+     }
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.6,
+     "mix": 0.7
+    },
+    "compressor": {
+     "threshold_db": -16,
+     "ratio": 4,
+     "attack_ms": 8,
+     "release_ms": 80
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 160,
+    "gain_db": 1.5,
+    "cutoff_cents": 200
+   },
+   "trim_db": -2
+  },
+  {
+   "id": "foe_grunt",
+   "category": "impact",
+   "notes": "Human foe (poachers, cultists, flamecallers) spots you: a short hostile grunt.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 0.22,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.02,
+       1
+      ],
+      [
+       0.22,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     },
+     "pitch": [
+      [
+       0,
+       150
+      ],
+      [
+       0.05,
+       175
+      ],
+      [
+       0.22,
+       120
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.02,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 700,
+      "q": 2.5
+     }
+    }
+   ],
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 250
+   },
+   "trim_db": -5
+  },
+  {
+   "id": "foe_die_human",
+   "category": "impact",
+   "notes": "Human foe falls: a choked cry and a body dropping.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 1000,
+      "q": 0.7071
+     },
+     "pitch": [
+      [
+       0,
+       220
+      ],
+      [
+       0.3,
+       120
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.25,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.25,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": 800,
+      "q": 2.5
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.22,
+     "length": 0.25,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.25,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "pitch": [
+      [
+       0,
+       110,
+       "exp"
+      ],
+      [
+       0.08,
+       45
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.22,
+     "length": 0.3,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.01,
+       1,
+       "db"
+      ],
+      [
+       0.3,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 700,
+      "q": 0.7071
+     }
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.6,
+     "mix": 0.7
+    },
+    "compressor": {
+     "threshold_db": -16,
+     "ratio": 4,
+     "attack_ms": 8,
+     "release_ms": 80
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 200
+   },
+   "trim_db": -2
+  },
+  {
+   "id": "foe_rattle",
+   "category": "impact",
+   "notes": "Bone foe (skeletons, tomb husks) stirs: dry bones rattling.",
+   "layers": [
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.0,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 900
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.03,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": 1037
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.06,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": 1174
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.09,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 1311
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.12,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": 1448
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.15,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": 1585
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.18,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 1022
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.21,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": 1159
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.24,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": 1296
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 14,
+      "hardness": 0.6,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.27,
+     "length": 0.06,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.041999999999999996,
+       1,
+       "cos"
+      ],
+      [
+       0.06,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": 1433
+    }
+   ],
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 200,
+    "time_pct": 15
+   },
+   "trim_db": -6
+  },
+  {
+   "id": "foe_die_bone",
+   "category": "impact",
+   "notes": "Bone foe collapses: a heap of bones clattering down.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.006,
+     "env": [
+      [
+       0,
+       1,
+       "db"
+      ],
+      [
+       0.006,
+       0
+      ]
+     ],
+     "gain_db": -2,
+     "filter": {
+      "type": "highpass",
+      "cutoff": 2500,
+      "q": 0.7071
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.15,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.15,
+       0
+      ]
+     ],
+     "gain_db": -6,
+     "pitch": [
+      [
+       0,
+       150,
+       "exp"
+      ],
+      [
+       0.08,
+       70
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.338,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -6.196857311962427,
+     "pitch": 1631
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.3048,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -6.106704196863255,
+     "pitch": 925
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.4331,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -8.154592201428407,
+     "pitch": 1331
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.2776,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -6.773322808670327,
+     "pitch": 1203
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.347,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -7.68056171040177,
+     "pitch": 1435
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.2714,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -8.781692121369812,
+     "pitch": 847
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.0992,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -9.282493014985588,
+     "pitch": 1655
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.2085,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -8.223487016480872,
+     "pitch": 1072
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.1493,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -9.319079711275915,
+     "pitch": 1512
+    },
+    {
+     "source": {
+      "type": "modal",
+      "t_d": 18,
+      "hardness": 0.7,
+      "detune_cents": 15.0,
+      "modes": 4
+     },
+     "start": 0.3422,
+     "length": 0.12,
+     "env": [
+      [
+       0,
+       1,
+       "hold"
+      ],
+      [
+       0.08399999999999999,
+       1,
+       "cos"
+      ],
+      [
+       0.12,
+       0
+      ]
+     ],
+     "gain_db": -7.3257895866550236,
+     "pitch": 1792
+    }
+   ],
+   "chain": {
+    "saturation": {
+     "drive": 0.6,
+     "mix": 0.7
+    },
+    "compressor": {
+     "threshold_db": -16,
+     "ratio": 4,
+     "attack_ms": 8,
+     "release_ms": 80
+    }
+   },
+   "variants": 3,
+   "vary": {
+    "pitch_cents": 160,
+    "gain_db": 1.5,
+    "cutoff_cents": 200
+   },
+   "trim_db": -2
+  },
+  {
+   "id": "heal",
+   "category": "magic",
+   "notes": "A foe heals (Sun Cultist): a warm hum and a soft rising chime.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 0.6,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.48,
+       1,
+       "cos"
+      ],
+      [
+       0.6,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 900,
+      "q": 0.7071
+     },
+     "pitch": 196
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2.0,
+      "index": [
+       [
+        0,
+        1.5,
+        "db"
+       ],
+       [
+        0.8,
+        0.2
+       ]
+      ]
+     },
+     "start": 0.1,
+     "length": 0.8,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.8,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": 587
+    },
+    {
+     "source": {
+      "type": "fm",
+      "ratio": 2.0,
+      "index": [
+       [
+        0,
+        1.5,
+        "db"
+       ],
+       [
+        0.7,
+        0.2
+       ]
+      ]
+     },
+     "start": 0.25,
+     "length": 0.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.002,
+       1,
+       "db"
+      ],
+      [
+       0.7,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "pitch": 784
+    }
+   ],
+   "chain": {
+    "room": {
+     "size": 1.2,
+     "decay": 1.1,
+     "mix": 0.14
+    }
+   },
+   "variants": 1,
+   "trim_db": -4
+  },
+  {
+   "id": "bomb_fuse",
+   "category": "impact",
+   "notes": "Ash Bomber lights up: a hissing fuse rising in pitch.",
+   "layers": [
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.8,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.05,
+       1
+      ],
+      [
+       0.8,
+       1
+      ]
+     ],
+     "gain_db": -6,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        2500
+       ],
+       [
+        0.8,
+        6000
+       ]
+      ],
+      "q": 3
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "square"
+     },
+     "start": 0.0,
+     "length": 0.8,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.05,
+       0.4
+      ],
+      [
+       0.8,
+       1
+      ]
+     ],
+     "gain_db": -16,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 2500,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 12,
+      "depth": 0.6
+     },
+     "pitch": [
+      [
+       0,
+       400
+      ],
+      [
+       0.8,
+       1200
+      ]
+     ]
+    }
+   ],
+   "variants": 2,
+   "vary": {
+    "pitch_cents": 80
+   },
+   "trim_db": -4
+  },
+  {
    "id": "amb_meadows",
    "category": "ambience",
    "notes": "Whisperleaf Meadows: soft wind through long grass, a few slow distant crickets.",
