@@ -37,7 +37,7 @@ const UI = {
     if (!upT) upT = setTimeout(pushSave, 15000);
   },
   load() { const d = ACCT.save; return d && d.v === SAVE_V ? d : null }, // older saves start a fresh hero (the account and its name stay)
-  death() { const g = me.grave; $("#deathMsg").textContent = (g ? `Your ${g.gold} gold and ${g.xp} XP stay where you fell. Touch your Remnant to take them back; fall again first and they are gone. ` : "") + "You wake at " + ((RPG.homes().find(h => h.id === me.home) || {}).n || "Aurelia") + "."; $("#death").hidden = false; snd("ui-open") },
+  death() { const g = me.grave; $("#deathMsg").textContent = (g ? `Your ${[g.gold && g.gold + " gold", g.xp && g.xp + " XP"].filter(Boolean).join(" and ")} ${g.gold && g.xp ? "stay" : "stays"} where you fell. Touch your Remnant to take them back; fall again first and they are gone. ` : "") + "You wake at " + ((RPG.homes().find(h => h.id === me.home) || {}).n || "Aurelia") + "."; $("#death").hidden = false; snd("ui-open") },
   openMenu: t => openMenu(t)
 };
 window.UI = UI;
