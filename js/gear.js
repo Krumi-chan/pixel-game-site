@@ -70,7 +70,7 @@ const GEAR = (() => {
     "inferno-greatsword": ["Scorched Path", "Charged swings leave a burning trail; a full charge also sends a wave of fire forward.", ["burn", "aoe", "ranged"]],
     "lockbreaker": ["Breach", "Finishers and full charges breach a boss for 5 s: it takes 25% more damage. Breaks shields.", ["stagger", "shield-break", "expose"]],
     "wanderer-spear": ["Long Reach", "12% more reach; thrusts that land with the tip deal 35% more.", ["reach"]],
-    "dragonfang-spear": ["Dragoon", "Jump attacks become a diving strike (2.5x, fire ring); 40% more damage against flying or airborne foes.", ["anti-air", "reach", "burn"]],
+    "dragonfang-spear": ["Dragoon", "Jump attacks become a diving strike (1.75x a plunge, fire ring); 40% more damage against flying or airborne foes.", ["anti-air", "reach", "burn"]],
     "storm-spear": ["Static Charge", "Every 4th hit on a foe discharges lightning: it arcs to others, stuns normal foes, breaks boss poise; 25% more vs flyers.", ["shock", "anti-air", "reach"]],
     "pharaoh-scythe": ["Reap", "Hits make foes bleed; the 5th bleed stack haemorrhages for a heavy burst.", ["bleed", "aoe"]],
     "wraith-scythe": ["Soul Harvest", "Steals 8% of the damage dealt as HP; every 8th hit and every kill restore 10 MP; hits chill normal foes.", ["lifesteal", "mana", "freeze"]],

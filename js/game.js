@@ -333,7 +333,7 @@ function land() {
     snd("boss-slam", { vol: .6, rate: 1.4 });
     const dragoon = wid() === "dragonfang-spear"; // Dragoon: the plunge is a diving strike
     if (dragoon) { ring(P.x, P.y, 8, 140, "#ff9a4a", .45, 6); burst(P.x, P.y - 6, 24, FIRE, 300, .5, 6, -60); fxPlay("explode", P.x, P.y - 10, { scale: 1.6 }); snd("fireball-explode", { vol: .6 }); FX.zoom = Math.max(FX.zoom, lowFx() ? 0 : .05) }
-    for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < (dragoon ? 130 : 100) + (e.r || 16)) { dealDmg(e, dragoon ? 5 : 2, { kb: 120, stop: dragoon ? .08 : 0, melee: 1 }); if (dragoon) inflict(e, "burn", 3) }
+    for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < (dragoon ? 130 : 100) + (e.r || 16)) { dealDmg(e, dragoon ? 3.5 : 2, { kb: 120, stop: dragoon ? .08 : 0, melee: 1 }); if (dragoon) inflict(e, "burn", 3) }
     P.atkCd = .3;
   }
 }
