@@ -122,7 +122,7 @@ const STORY = (() => {
   }
   function advance() {
     const q = step(); if (!q) return; const s = S();
-    s.main++; snd("level-up", { rate: 1.25, vol: .7 }); reward(q.reward, "Quest complete");
+    s.main++; snd("quest"); reward(q.reward, "Quest complete");
     const nx = step();
     const go = () => { if (nx) { UI.banner(nx.title, "#8affd0", nx.obj); if (nx.start) cut(nx.start) } else UI.banner("To be continued…", "#5ae0ff", "The ship waits for a key that fits") };
     if (q.end) cut(q.end, go); else go();

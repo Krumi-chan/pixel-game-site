@@ -167,7 +167,7 @@ const RPG = (() => {
     if (!ok) return false;
     me.mp -= s.mp; cdUntil[id] = T + s.cd * (att === "g" ? .7 : 1); me.cnt.casts++;
     if (att === "b") { B.shield = Math.max(B.shield, stats().mhp * .12); B.shieldT = T + 4 }
-    if (typeof P !== "undefined") { P.castAt = T } snd("magic-cast"); glow(P.x, P.y - 30, 50, "rgba(200,160,255,.6)", .3);
+    if (typeof P !== "undefined") { P.castAt = T } snd("magic-cast"); snd("spell-" + (CID[id] || id)); glow(P.x, P.y - 30, 50, "rgba(200,160,255,.6)", .3);
     emit("cast", id); return true;
   }
   // Spells this file runs itself (buffs on the hero).
@@ -215,12 +215,12 @@ const RPG = (() => {
     const b = typeof BOSSES !== "undefined" && BOSSES.find(q => !q.sidekick && dist(P.x, P.y, q.hx, q.hy) < 600);
     if (b) { const a = Math.atan2(SPAWN.y - b.hy, SPAWN.x - b.hx); x = b.hx + Math.cos(a) * 640; y = b.hy + Math.sin(a) * 640; if (boxHits(x, y, 10, 8)) { x = P.x; y = P.y } }
     me.grave = me.lv >= 3 && (gold > 0 || me.xp > 0) ? { x: Math.round(x), y: Math.round(y), gold, xp: me.xp } : null; // no Remnant before level 3
-    if (me.grave) { me.gold -= gold; me.xp = 0 } emit("die");
+    if (me.grave) { me.gold -= gold; me.xp = 0; snd("souls-drop") } emit("die");
   }
   function takeGrave() {
     const g = me.grave; me.grave = null; me.gold += g.gold; me.xp += g.xp; me.cnt.recover++;
     while (me.lv < CAP && me.xp >= need(me.lv)) { me.xp -= need(me.lv); levelUp() }
-    snd("loot-rare"); flash(.3, "#c8a0ff"); ring(g.x, g.y - 20, 6, 120, "#c8a0ff", .6, 6); burst(g.x, g.y - 30, 30, ["#c8a0ff", "#ffffff"], 260, .8, 4);
+    snd("souls-recover"); flash(.3, "#c8a0ff"); ring(g.x, g.y - 20, 6, 120, "#c8a0ff", .6, 6); burst(g.x, g.y - 30, 30, ["#c8a0ff", "#ffffff"], 260, .8, 4);
     UI.banner("Remnant recovered", "#c8a0ff", `+${g.gold} gold · +${g.xp} XP`); UI.save(); emit("recover");
   }
   function drawGrave() {
@@ -335,7 +335,7 @@ const RPG = (() => {
       init(); const c = canon(lead), lv = bossLv(lead), first = c && !(c in me.shards); gainXp(bossXp(lv, first) * gapK(lv, me.lv), P.x, P.y - 40);
       if (c && !(c in me.shards)) {
         me.shards[c] = ""; if (SPELLS[c] && !me.spells.includes(c)) { me.spells.push(c); const free = me.load.findIndex((v, i) => !v && i < slotsAt(me.lv)); if (free >= 0) me.load[free] = c }
-        setTimeout(() => { UI.banner("Shard of " + bossName(c), "#5ae0ff", (SPELLS[c] ? "New spell: " + SPELLS[c].n + " · " : "") + "attune it in the Skills tab"); snd("loot-rare") }, 3200);
+        setTimeout(() => { UI.banner("Shard of " + bossName(c), "#5ae0ff", (SPELLS[c] ? "New spell: " + SPELLS[c].n + " · " : "") + "attune it in the Skills tab"); snd("shard") }, 3200);
       }
       emit("boss", c); UI.save();
     } catch (e) { console.error(e) }
