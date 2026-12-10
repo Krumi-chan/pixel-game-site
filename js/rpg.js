@@ -15,12 +15,14 @@
    spells [ids], load [4 ids or null], grave {x y gold xp} | null, home (waystone/outpost id), best {foeType: kills},
    cnt {kills deaths parries casts recover lost}, feats {id: 1}. */
 const RPG = (() => {
-  const CAP = 25, PTS = 3;
-  // XP from level L to L+1. Foes give foeXp(their level); guardians 15x. A foe 4+ levels under you gives less (D2-style).
-  const need = L => L >= CAP ? Infinity : Math.round(40 * L ** 1.85 + 20);
-  const foeXp = lv => Math.round(5 * Math.max(1, lv) ** 1.55);
-  const bossXp = lv => foeXp(lv) * 15;
-  const gapK = (lv, me) => { const g = me - lv; return g <= 3 ? 1 : Math.max(.05, 1 - .2 * (g - 3)) };
+  // Numbers from the research note (vault References/V2-Research/06-RPG-Numbers.md): cap in about 5.4 h of casual play.
+  const CAP = 25, PTS = 5;
+  const XP_NEXT = [120, 250, 310, 380, 470, 590, 730, 900, 1100, 1400, 1700, 2150, 2650, 3300, 4050, 5050, 6250, 7750, 9600, 11900, 14800, 18300, 22700, 28200]; // [0] = L1 to L2
+  const need = L => L >= CAP ? Infinity : XP_NEXT[L - 1];
+  const foeXp = lv => Math.round(10 * 1.18 ** (Math.max(1, lv) - 1)); // elites (camp leaders) 4x
+  const bossXp = (lv, first) => foeXp(lv) * (first ? 12 : 4); // a guardian's first fall 12x, a repeat 4x
+  // Enemy level minus hero level to an XP share (5-level bands, so D2's table is squeezed).
+  const gapK = (lv, hero) => { const d = lv - hero; return d >= 8 ? .1 : d === 7 ? .3 : d === 6 ? .5 : d === 5 ? .7 : d === 4 ? .85 : d >= -2 ? 1 : d === -3 ? .8 : d === -4 ? .6 : d === -5 ? .4 : d === -6 ? .2 : .05 };
   // Guardian levels by id (map plan); new guardians use their own lv, mapped to a placeholder id by level.
   const BLV = { boar: 2, stag: 3, mushroom: 4, goose: 5, scarab: 7, sandworm: 8, widow: 9, pharaoh: 10, golem: 12, ashknight: 13, forge: 14, dragon: 15, yeti: 17, wraith: 18, hierophant: 19, keys: 20 };
   const ALIAS = { boar2: "boar", boar3: "boar", scarabking: "scarab", wraithclone: "wraith" };
@@ -44,7 +46,7 @@ const RPG = (() => {
   /* ---------- Stats ---------- */
   const STAT = {
     str: { n: "Strength", d: "+1.5% weapon damage per point" },
-    dex: { n: "Dexterity", d: "+0.4% critical chance and +1% stamina per point" },
+    dex: { n: "Dexterity", d: "+0.2% critical chance and +1% stamina per point (stamina up to 30 points)" },
     vit: { n: "Vitality", d: "+4 max HP per point" },
     ene: { n: "Energy", d: "+2 max MP and +1.5% spell power per point" }
   };
@@ -82,11 +84,15 @@ const RPG = (() => {
     ["yeti", "Glacial Spikes", 35, 9, "A line of ice spikes that freezes foes.", ["#ffffff", "#bfe6ff", "#8fd0ff"]],
     ["wraith", "Phase", 25, 14, "Turn to mist: untouchable and faster for 1.2 s.", ["#bcd8f0", "#8fd0ff", "#ffffff"]],
     ["hierophant", "Blizzard", 45, 12, "A blizzard that batters foes in an area for 5 s.", ["#ffffff", "#dff4ff", "#8fd0ff"]],
-    ["keys", "Rewind Tape", 40, 25, "Go back to where you were 3 s ago, with the HP you had. Be kind, rewind.", ["#5ae0ff", "#ffd45c", "#ffffff"]]
+    ["keys", "Rewind Tape", 40, 25, "Go back to where you were 3 s ago, with the HP you had. Be kind, rewind.", ["#5ae0ff", "#ffd45c", "#ffffff"]],
+    ["void", "Void Orb", 30, 8, "A slow orb of darkness that pulls foes in. Learned at level 6.", ["#e0c8ff", "#8a5ad8", "#2a1a3e"]],
+    ["drain", "Soul Drain", 25, 10, "Drain the life of the nearest foe. Learned at level 11.", ["#e0c8ff", "#8a5ad8", "#ff6a7a"]]
   ];
+  const TAUGHT = { 6: "void", 11: "drain" }; // spells the hero learns by level, not from a Shard
+  const CID = { goose: "meadow5", widow: "dune9", ashknight: "volcano13", hierophant: "frost19" }; // COMBAT's castSpell ids for the new guardians
   const SPELLS = Object.fromEntries(SP.map(([id, n, mp, cd, d, cols]) => [id, { id, n, mp, cd, d, cols }]));
   const SLOTKEYS = ["KeyZ", "KeyX", "KeyC", "KeyV"], SLOTN = ["Z", "X", "C", "V"];
-  const slotsAt = lv => lv >= 15 ? 4 : lv >= 8 ? 3 : 2;
+  const slotsAt = lv => lv >= 14 ? 4 : lv >= 8 ? 3 : 2;
 
   /* ---------- Save fields ---------- */
   function init() {
@@ -94,6 +100,7 @@ const RPG = (() => {
     m.lv = m.lv || 1; m.xp = m.xp || 0; m.sp = Object.assign({ str: 0, dex: 0, vit: 0, ene: 0 }, m.sp); m.pts = m.pts || 0; m.skp = m.skp || 0;
     m.tree = m.tree || {}; m.shards = m.shards || {}; m.spells = m.spells || ["mend"]; if (!m.spells.includes("mend")) m.spells.unshift("mend");
     m.load = Array.isArray(m.load) ? m.load.slice(0, 4) : ["mend"]; while (m.load.length < 4) m.load.push(null);
+    for (const [l, id] of Object.entries(TAUGHT)) if (m.lv >= +l && !m.spells.includes(id)) m.spells.push(id);
     m.grave = m.grave || null; m.home = m.home || "plaza"; m.best = m.best || {}; m.cnt = Object.assign({ kills: 0, deaths: 0, parries: 0, casts: 0, recover: 0, lost: 0 }, m.cnt); m.feats = m.feats || {};
   }
   const rank = id => (me.tree && me.tree[id]) || 0;
@@ -108,11 +115,11 @@ const RPG = (() => {
     const s = me.sp || {}, lowHp = me.hp / Math.max(1, mhpSeen) < .4, now = T;
     return {
       atk: (1 + .015 * s.str + .05 * rank("keen") + .02 * attuned("w")) * (lowHp ? 1 + .12 * rank("fury") : 1) * (now < B.edge ? 1.3 : 1),
-      crit: .004 * s.dex + .03 * rank("cruel") + (now < B.opp ? .15 : 0),
-      mhp: 5 * ((me.lv || 1) - 1) + 4 * s.vit, mhpK: 1 + .05 * rank("hide"), mmp: 2 * ((me.lv || 1) - 1) + 2 * s.ene,
+      crit: .002 * s.dex + .03 * rank("cruel") + (now < B.opp ? .15 : 0),
+      mhp: 6 * ((me.lv || 1) - 1) + 4 * s.vit, mhpK: 1 + .05 * rank("hide"), mmp: 2 * ((me.lv || 1) - 1) + 2 * s.ene,
       def: 6 * rank("steady"), spd: (1 + .03 * rank("swift") + .02 * attuned("g")) * (now < B.tail ? 1.2 : 1) * (now < B.phase ? 1.35 : 1),
       dr: 1 - (1 - .05 * rank("will")) * (1 - .02 * attuned("b")) * (now < B.stone ? .5 : 1),
-      steal: .02 * rank("thirst"), mpHit: .6 * rank("flow"), stamK: 1 + .01 * s.dex, stamRegenK: 1 + .12 * rank("wind"), dashCostK: 1 - .1 * rank("light"),
+      steal: .02 * rank("thirst"), mpHit: .6 * rank("flow"), stamK: 1 + .01 * Math.min(30, s.dex), stamRegenK: 1 + .12 * rank("wind"), dashCostK: 1 - .1 * rank("light"),
       spellK: 1 + .015 * s.ene
     };
   }
@@ -131,7 +138,8 @@ const RPG = (() => {
     const st = stats(); me.hp = st.mhp; me.mp = st.mmp;
     snd("level-up"); flash(.35, "#c8a0ff"); ring(P.x, P.y - 20, 10, 160, "#c8a0ff", .7, 8); ring(P.x, P.y - 20, 6, 110, "#ffffff", .5, 4); burst(P.x, P.y - 30, 40, ["#c8a0ff", "#ffffff", "#ffe27a"], 300, 1, 4, -120);
     for (let i = 0; i < 16; i++) part({ x: P.x + rand(-24, 24), y: P.y, vy: -rand(120, 240), life: 1.2, size: 4, col: pick(["#c8a0ff", "#ffffff"]), add: 1 });
-    const more = slotsAt(me.lv) > slotsAt(me.lv - 1) ? " · new spell slot" : "";
+    const more = (slotsAt(me.lv) > slotsAt(me.lv - 1) ? " · new spell slot" : "") + (TAUGHT[me.lv] ? " · new spell: " + SPELLS[TAUGHT[me.lv]].n : "");
+    if (TAUGHT[me.lv] && !me.spells.includes(TAUGHT[me.lv])) me.spells.push(TAUGHT[me.lv]);
     if (window.UI) { UI.banner("LEVEL " + me.lv, "#c8a0ff", `+${PTS} stat points · +1 skill point${more} · ${TOUCH.on ? "☰" : "Esc"} to spend`); UI.levelT = 6; UI.save() }
     emit("level", me.lv);
   }
@@ -152,10 +160,10 @@ const RPG = (() => {
     const left = (cdUntil[id] || 0) - T; if (left > 0) { snd("error"); return false }
     if (me.mp < s.mp) { UI.toast("Not enough mana."); snd("error"); return false }
     const att = me.shards[id], m = mods(), [x, y] = aimPoint();
-    const o = { power: m.spellK * (att === "w" ? 1.25 : 1), x, y, aim: Math.atan2(y - P.y, x - P.x), cols: s.cols };
+    const o = { power: att === "w" ? 1.25 : 1, x, y, aim: Math.atan2(y - P.y, x - P.x), cols: s.cols }; // COMBAT applies stats().spellK itself
     let ok = false;
-    if (!SELF[id] && typeof castSpell === "function") { try { ok = !!castSpell(id, o) } catch (e) { console.error(e) } }
-    if (!ok) { const f = SELF[id] || FALL[id]; ok = f ? f(o) !== false : false }
+    if (!SELF[id] && typeof castSpell === "function") { try { ok = !!castSpell(CID[id] || id, o) } catch (e) { console.error(e) } }
+    if (!ok) { const f = SELF[id] || FALL[id]; o.power *= m.spellK; ok = f ? f(o) !== false : false }
     if (!ok) return false;
     me.mp -= s.mp; cdUntil[id] = T + s.cd * (att === "g" ? .7 : 1); me.cnt.casts++;
     if (att === "b") { B.shield = Math.max(B.shield, stats().mhp * .12); B.shieldT = T + 4 }
@@ -191,7 +199,10 @@ const RPG = (() => {
     ashknight: o => has(explode) ? explode(P.x, P.y, 170, 2.2 * o.power) : blast(P.x, P.y, 170, 2.2 * o.power, o.cols),
     dragon: o => { for (let i = 1; i <= 5; i++) { const r = 40 * i, x = P.x + Math.cos(o.aim) * r, y = P.y + Math.sin(o.aim) * r; later(i * .06, () => blast(x, y, 26 + i * 10, .6 * o.power, o.cols, { hit: e => e.burn = Math.max(e.burn || 0, 2.5) })) } },
     yeti: o => line(o, 6, 52, 40, .8, { hit: e => { if (!e.boss) e.frozen = Math.max(e.frozen || 0, 2) } }),
-    hierophant: o => zone({ x: o.x, y: o.y, r: 150, life: 5, every: .5, m: .3 * o.power, cols: o.cols })
+    hierophant: o => zone({ x: o.x, y: o.y, r: 150, life: 5, every: .5, m: .3 * o.power, cols: o.cols }),
+    void: o => zone({ x: o.x, y: o.y, r: 90, life: 3, every: .35, m: .3 * o.power, pull: 110, cols: o.cols }),
+    drain: o => { const e = (typeof allFoes === "function" ? allFoes() : []).filter(f => !f.dead && dist(P.x, P.y, f.x, f.y) < 320).sort((a, b) => dist(P.x, P.y, a.x, a.y) - dist(P.x, P.y, b.x, b.y))[0]; if (!e) return false;
+      for (let i = 0; i < 5; i++) later(i * .3, () => { if (e.dead) return; bolt(e.x, e.y - 20, P.x, P.y - 30, "#c8a0ff"); const d = dealDmg(e, .45 * o.power, { kb: 0, stop: 0, cols: o.cols }); me.hp = Math.min(stats().mhp, me.hp + d * .5) }) }
   };
   for (const k of Object.keys(FALL)) { const f = FALL[k]; FALL[k] = o => { try { if (!has(blast) || !has(later) || !has(zone)) return false; return f(o) } catch (e) { console.error(e); return false } } }
 
@@ -199,8 +210,12 @@ const RPG = (() => {
   function dropGrave() {
     init(); me.cnt.deaths++;
     if (me.grave) { me.cnt.lost++; RPG.lostMsg = `Your old Remnant faded: ${me.grave.gold} gold and ${me.grave.xp} XP are gone.` }
-    me.grave = me.gold > 0 || me.xp > 0 ? { x: Math.round(P.x), y: Math.round(P.y), gold: me.gold, xp: me.xp } : null;
-    me.gold = 0; me.xp = 0; emit("die");
+    const gold = Math.floor(me.gold / 2); let x = P.x, y = P.y;
+    // Fell in a guardian's clearing: the Remnant waits at its edge, toward Aurelia, so you never have to win to get it back.
+    const b = typeof BOSSES !== "undefined" && BOSSES.find(q => !q.sidekick && dist(P.x, P.y, q.hx, q.hy) < 600);
+    if (b) { const a = Math.atan2(SPAWN.y - b.hy, SPAWN.x - b.hx); x = b.hx + Math.cos(a) * 640; y = b.hy + Math.sin(a) * 640; if (boxHits(x, y, 10, 8)) { x = P.x; y = P.y } }
+    me.grave = me.lv >= 3 && (gold > 0 || me.xp > 0) ? { x: Math.round(x), y: Math.round(y), gold, xp: me.xp } : null; // no Remnant before level 3
+    if (me.grave) { me.gold -= gold; me.xp = 0 } emit("die");
   }
   function takeGrave() {
     const g = me.grave; me.grave = null; me.gold += g.gold; me.xp += g.xp; me.cnt.recover++;
@@ -264,7 +279,7 @@ const RPG = (() => {
     if (B.mend && T < B.mend.until && !P.dead) { me.hp = Math.min(st.mhp, me.hp + B.mend.per * dt); if (Math.random() < .3) part({ x: P.x + rand(-12, 12), y: P.y - rand(0, 40), vy: -40, life: .6, size: 3, col: "#8affd0", add: 1 }) }
     if (B.shield > 0 && T > B.shieldT) B.shield = 0;
     if (P.dash > 0 && rank("opp")) B.opp = T + 1.5;
-    if (me.grave && !P.dead && dist(P.x, P.y, me.grave.x, me.grave.y) < 46) takeGrave();
+    if (me.grave && !P.dead && dist(P.x, P.y, me.grave.x, me.grave.y) < 40) takeGrave();
     if (!P.dead) for (const h of homes()) if (me.home !== h.id && dist(P.x, P.y, h.x, h.y) < 130) { me.home = h.id; UI.toast("You will wake here: " + h.n) }
     if ((histT -= dt) <= 0) { histT = .1; hist.unshift({ t: T, x: P.x, y: P.y, hp: me.hp }); if (hist.length > 40) hist.pop() }
     if ((featT -= dt) <= 0) { featT = 1; featTick() }
@@ -307,7 +322,7 @@ const RPG = (() => {
     const was = e && e.dead, r = base.apply(this, arguments);
     if (e && !e.boss && !e.minion && !was && e.dead && !e._xp && me.sp) {
       e._xp = 1; me.cnt.kills++; me.best[e.type] = (me.best[e.type] || 0) + 1; const lv = foeLv(e);
-      gainXp(foeXp(lv) * gapK(lv, me.lv), e.x, e.y);
+      gainXp(foeXp(lv) * (e.elite || e.leader ? 4 : 1) * gapK(lv, me.lv), e.x, e.y);
       if (rank("reaper")) { const st = stats(); me.hp = Math.min(st.mhp, me.hp + st.mhp * .05); me.mp = Math.min(st.mmp, me.mp + st.mmp * .05) }
       if (rank("tail")) { B.tail = T + 3; for (const k in cdUntil) cdUntil[k] -= 2 }
       emit("kill", e);
@@ -317,7 +332,7 @@ const RPG = (() => {
   wrap("bossWin", base => function (lead) {
     const r = base.apply(this, arguments);
     try {
-      init(); const c = canon(lead), lv = bossLv(lead); gainXp(bossXp(lv) * gapK(lv, me.lv), P.x, P.y - 40);
+      init(); const c = canon(lead), lv = bossLv(lead), first = c && !(c in me.shards); gainXp(bossXp(lv, first) * gapK(lv, me.lv), P.x, P.y - 40);
       if (c && !(c in me.shards)) {
         me.shards[c] = ""; if (SPELLS[c] && !me.spells.includes(c)) { me.spells.push(c); const free = me.load.findIndex((v, i) => !v && i < slotsAt(me.lv)); if (free >= 0) me.load[free] = c }
         setTimeout(() => { UI.banner("Shard of " + bossName(c), "#5ae0ff", (SPELLS[c] ? "New spell: " + SPELLS[c].n + " · " : "") + "attune it in the Skills tab"); snd("loot-rare") }, 3200);
@@ -328,12 +343,14 @@ const RPG = (() => {
   });
   // Keep the Ultimate-ready glow etc. out of it: the HUD reads RPG.slots().
   function slots() { init(); const n = slotsAt(me.lv); return me.load.map((id, i) => { const s = SPELLS[id]; return { i, key: SLOTN[i], open: i < n, id, n: s ? s.n : "", mp: s ? s.mp : 0, cd: s ? Math.max(0, (cdUntil[id] || 0) - T) / (s.cd * (me.shards[id] === "g" ? .7 : 1)) : 0, ready: !!s && (cdUntil[id] || 0) <= T && me.mp >= s.mp, cols: s ? s.cols : null } }) }
-  // Respec at any time for gold: 60 gold per level.
-  const respecCost = () => 60 * me.lv;
-  function respec() {
-    if (me.gold < respecCost()) { snd("error"); return false }
-    me.gold -= respecCost(); me.pts += Object.values(me.sp).reduce((a, b) => a + b, 0); me.sp = { str: 0, dex: 0, vit: 0, ene: 0 };
-    me.skp += Object.values(me.tree).reduce((a, b) => a + b, 0); me.tree = {}; const st = stats(); me.hp = Math.min(me.hp, st.mhp); me.mp = Math.min(me.mp, st.mmp); snd("craft"); UI.save(); return true;
+  // Respec: skills free at any time outside a guardian fight; attributes free the first time, then 100 gold per level.
+  const inFight = () => typeof activeBoss !== "undefined" && activeBoss && (activeBoss.state === "fight" || activeBoss.state === "intro");
+  const respecCost = () => me.cnt.respec ? 100 * me.lv : 0;
+  function respec(kind) {
+    if (inFight()) { UI.toast("Not during a guardian fight."); snd("error"); return false }
+    if (kind === "skills") { me.skp += Object.values(me.tree).reduce((a, b) => a + b, 0); me.tree = {} }
+    else { if (me.gold < respecCost()) { snd("error"); return false } me.gold -= respecCost(); me.cnt.respec = (me.cnt.respec || 0) + 1; me.pts += Object.values(me.sp).reduce((a, b) => a + b, 0); me.sp = { str: 0, dex: 0, vit: 0, ene: 0 } }
+    const st = stats(); me.hp = Math.min(me.hp, st.mhp); me.mp = Math.min(me.mp, st.mmp); snd("craft"); UI.save(); return true;
   }
   function addStat(k) { init(); if (me.pts < 1 || !STAT[k]) return false; me.pts--; me.sp[k]++; snd("ui-click"); UI.save(); return true }
   function learn(id) { init(); const n = NODE[id]; if (!n || me.skp < 1 || rank(id) >= n.max || !nodeOpen(n)) { snd("error"); return false } me.skp--; me.tree[id] = rank(id) + 1; snd("level-up", { rate: 1.4, vol: .6 }); UI.save(); return true }

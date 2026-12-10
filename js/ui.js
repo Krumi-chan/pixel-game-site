@@ -166,11 +166,11 @@ function heroHtml() {
     + Object.entries(RPG.STAT).map(([k, v]) => `<div class="row"><span><b>${v.n}</b> ${me.sp[k]}<br><small class="dim">${v.d}</small></span><button class="btn small" data-st="${k}" ${me.pts ? "" : "disabled"}>+</button></div>`).join("")
     + `<h4>Totals</h4><div class="row"><span>HP</span><b>${Math.ceil(me.hp)} / ${st.mhp}</b></div><div class="row"><span>MP</span><b>${Math.floor(me.mp)} / ${st.mmp}</b></div>`
     + `<div class="row"><span>Attack</span><b>${Math.round(st.atk)}</b></div><div class="row"><span>Critical chance</span><b>${pct(st.crit)}</b></div><div class="row"><span>Spell power</span><b>×${(st.spellK || 1).toFixed(2)}</b></div>`
-    + `<div class="row"><span>Skill points</span><b>${me.skp}</b></div><div class="row"><span>Reset attributes and skills</span><button class="btn small ghost" id="bRespec" ${me.gold >= RPG.respecCost() ? "" : "disabled"}>🪙 ${RPG.respecCost()}</button></div>`;
+    + `<div class="row"><span>Skill points</span><b>${me.skp}</b></div><div class="row"><span>Reset attributes <small class="dim">(the first time is free)</small></span><button class="btn small ghost" id="bRespec" ${me.gold >= RPG.respecCost() ? "" : "disabled"}>${RPG.respecCost() ? "🪙 " + RPG.respecCost() : "Free"}</button></div>`;
 }
 function heroWire(m) {
   m.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { if (RPG.addStat(b.dataset.st)) tab("Hero") });
-  const r = $("#bRespec"); if (r) r.onclick = () => { if (RPG.respec()) { UI.toast("Your points are yours to spend again."); tab("Hero") } };
+  const r = $("#bRespec"); if (r) r.onclick = () => { if (RPG.respec("stats")) { UI.toast("Your attribute points are yours to spend again."); tab("Hero") } };
 }
 function skillsTab(m) {
   RPG.init();
@@ -178,11 +178,12 @@ function skillsTab(m) {
     + RPG.NODES.filter(n => n.t === t).map(n => { const r = RPG.rank(n.id), open = RPG.nodeOpen(n), maxed = r >= n.max;
       return `<button class="node${r ? " own" : ""}${open ? "" : " lock"}" data-n="${n.id}" ${open && !maxed && me.skp ? "" : "disabled"} title="${open ? "" : "Needs " + n.row * 2 + " points in " + T0.n}"><b>${n.n}</b> <i>${r}/${n.max}</i><br><small>${n.d}${n.max > 1 ? " per rank" : ""}</small>${open ? "" : `<br><small class="dim">🔒 ${n.row * 2} pts in ${T0.n}</small>`}</button>` }).join("") + `</div>` };
   const ids = Object.keys(me.shards);
-  m.innerHTML = `<p>Skill points: <b>${me.skp}</b> <small class="dim">· one per level · a node opens once its tree holds enough points</small></p><div class="trees">${["w", "g", "b"].map(tree).join("")}</div>`
+  m.innerHTML = `<div class="shead"><p>Skill points: <b>${me.skp}</b> <small class="dim">· one per level · a node opens once its tree holds enough points</small></p><button class="btn small ghost" id="bSkReset">Reset (free)</button></div><div class="trees">${["w", "g", "b"].map(tree).join("")}</div>`
     + `<h4>Shards <small class="dim">· one from each guardian's first fall</small></h4><p class="dim bonus">Attune a Shard to a tree: Wrath makes its spell hit 25% harder, Gale cuts its cooldown by 30%, Bulwark shields you when you cast it. Each Shard also strengthens its tree a little (+2% damage, speed or protection).</p>`
     + (ids.length ? ids.map(id => { const sp = RPG.SPELLS[id]; return `<div class="row"><span><b style="color:#5ae0ff">Shard of ${RPG.bossName(id)}</b><br><small class="dim">${sp ? "Spell: " + sp.n + " — " + sp.d : ""}</small></span><span class="att">${["w", "g", "b"].map(t => `<button class="btn small ${me.shards[id] === t ? "" : "ghost"}" data-at="${id}" data-t="${t}">${RPG.TREES[t].n}</button>`).join("")}</span></div>` }).join("") : `<p class="dim">No Shards yet. Fell a guardian.</p>`);
   m.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (RPG.learn(b.dataset.n)) tab("Skills") });
   m.querySelectorAll("[data-at]").forEach(b => b.onclick = () => { RPG.attune(b.dataset.at, b.dataset.t); tab("Skills") });
+  $("#bSkReset").onclick = () => { if (RPG.respec("skills")) tab("Skills") };
 }
 let spellPick = 0;
 function spellsTab(m) {
@@ -323,7 +324,7 @@ function smithy(npc, box, draw) {
 const stepN = l => l === 0 ? "Forge" : "Upgrade to +" + l;
 function needText(c) { // what is still missing, shortest first
   const m = c.rows.filter(r => r.have < r.n).map(r => `${r.n - r.have} ${r.seen ? CRAFT.mats[r.id].n : "?"}`);
-  if (me.gold < c.gold) m.push(`${c.gold - me.gold} gold`); if (!c.parentOk) m.unshift(econ.nameOf(c.parent) + " +1"); return m.join(", ");
+  if (me.gold < c.gold) m.push(`${c.gold - me.gold} gold`); if (!c.parentOk) m.unshift(econ.nameOf(c.parent) + " +2"); return m.join(", ");
 }
 function srow(id, sub, badge) { return `<button class="srow${SM.sel === id ? " sel" : ""}" data-sel="${id}">${ICO(id)}<span><b>${econ.nameOf(id)}</b><br><small class="dim">${sub}</small></span>${badge || ""}</button>` }
 function smithList(all) {
@@ -355,7 +356,7 @@ function smithDetail(id) {
   if (a) { const key = b => b.set + b.pieces, cb = cur.bonuses.map(key), nb = cand.bonuses.map(key);
     h += cand.bonuses.filter(b => !cb.includes(key(b))).map(b => `<p class="ok">+ ${GEAR.sets[b.set].n} ${b.pieces}-piece: ${b.d}</p>`).join("") + cur.bonuses.filter(b => !nb.includes(key(b))).map(b => `<p class="no">− ${GEAR.sets[b.set].n} ${b.pieces}-piece: ${b.d}</p>`).join("") }
   if (c) h += `<h4>${stepN(nx)}</h4>` + c.rows.map(r => `<div class="mrow" data-mat="${r.id}">${ICO(r.seen ? r.id : "?", 24)}<span>${r.seen ? `<b style="color:${CRAFT.RAR[CRAFT.mats[r.id].r].col}">${CRAFT.mats[r.id].n}</b>` : "<b>?</b>"}<br><small class="dim">${r.seen ? CRAFT.source(r.id) : "Not found yet · " + CRAFT.mats[r.id].from}</small></span><b class="${r.have >= r.n ? "ok" : "no"}">${r.have}/${r.n}</b></div>`).join("")
-    + (c.parent ? `<div class="mrow">${ICO(c.parent, 24)}<span>Grows from <b>${econ.nameOf(c.parent)} +1</b><br><small class="dim">You keep it</small></span><b class="${c.parentOk ? "ok" : "no"}">${c.parentOk ? "✔" : "✘"}</b></div>` : "")
+    + (c.parent ? `<div class="mrow">${ICO(c.parent, 24)}<span>Grows from <b>${econ.nameOf(c.parent)} +2</b><br><small class="dim">You keep it</small></span><b class="${c.parentOk ? "ok" : "no"}">${c.parentOk ? "✔" : "✘"}</b></div>` : "")
     + `<div class="mrow"><span class="gico">🪙</span><span>Gold fee</span><b class="${me.gold >= c.gold ? "ok" : "no"}">${me.gold}/${c.gold}</b></div>`;
   else h += `<p class="dim">${w ? "Fully upgraded." : "You own this piece."}</p>`;
   h += `<div class="dbtn">${c ? `<button class="btn" id="sCraft" ${c.ok ? "" : "disabled"}>${nx ? "Upgrade to +" + nx : "Forge"} · 🪙 ${c.gold}</button>` : ""}${have >= 0 ? me.eq[slot] === id ? `<small class="ok">Equipped</small>` : `<button class="btn ghost" id="sEquip">Equip</button>` : ""}</div>`;
@@ -520,9 +521,10 @@ function drawHUD(dt) {
   { const ac = (GEAR.weapons[me.eq && me.eq.weapon] || {}).accent || c.ac; rr(px + 10, py + 10, 56, 56, 10, ac + "55", ac, 3); if (HERO.im) drawHero(cx, px + 38, py + 62, 2, { a: "idle-down", i: heroLoop("idle-down"), wpn: 1 }, me.eq ? me.eq.weapon : CLS[me.ci].w, ac, { eq: gear.eq() }) } // the hero in its gear
   txt(me.name, px + 78, py + 26, 16, "#ffffff"); { const w = GEAR.weapons[me.eq && me.eq.weapon]; txt(w ? w.n + lvTag(econ.lvl(w.id)) : c.n, px + 290, py + 26, 12, w ? w.accent : c.ac, "right") } // the weapon in hand
   hpGhost.v = Math.max(me.hp / st.mhp, hpGhost.v - dt * .5);
-  bar(px + 76, py + 34, 214, 16, me.hp / st.mhp, "#e0566b", hpGhost.v); txt(Math.ceil(Math.max(0, me.hp)) + "/" + st.mhp, px + 183, py + 47, 12, "#fff", "center");
-  bar(px + 76, py + 54, 214, 12, me.mp / st.mmp, "#5a8ae0");
-  { const full = me.lv >= RPG.CAP, k = full ? 1 : me.xp / RPG.need(me.lv); rr(px + 76, py + 70, 214, 7, 3, "#1a1230cc"); cx.fillStyle = "#c8a0ff"; cx.fillRect(px + 77, py + 71, 212 * clamp(k, 0, 1), 5) // XP toward the next level
+  bar(px + 76, py + 32, 214, 16, me.hp / st.mhp, "#e0566b", hpGhost.v); txt(Math.ceil(Math.max(0, me.hp)) + "/" + st.mhp, px + 183, py + 45, 12, "#fff", "center");
+  bar(px + 76, py + 50, 214, 10, me.mp / st.mmp, "#5a8ae0");
+  if (P.staMax) { UI.staG = Math.max(P.sta / P.staMax, (UI.staG || 0) - dt * .6); bar(px + 76, py + 62, 214, 9, Math.max(0, P.sta) / P.staMax, P.staOut ? (Math.sin(T * 16) > 0 ? "#e0566b" : "#8a6a3a") : "#7ac86a", UI.staG) } // stamina (js/game.js): red when winded
+  { const full = me.lv >= RPG.CAP, k = full ? 1 : me.xp / RPG.need(me.lv); rr(px + 76, py + 73, 214, 6, 3, "#1a1230cc"); cx.fillStyle = "#c8a0ff"; cx.fillRect(px + 77, py + 74, 212 * clamp(k, 0, 1), 4) // XP toward the next level
     rr(px + 8, py + 58, 36, 18, 6, "#1a1230", "#c8a0ff", 2); txt("Lv" + me.lv, px + 26, py + 72, 12, "#c8a0ff", "center") }
   txt("🪙 " + me.gold, px + 78, py + 92, 14, "#ffe27a");
   if (me.pts || me.skp) { const a = .6 + .4 * Math.sin(T * 5); cx.globalAlpha = a; txt(`✦ ${me.pts ? me.pts + " stat" : ""}${me.pts && me.skp ? " · " : ""}${me.skp ? me.skp + " skill" : ""} (${TOUCH.on ? "☰" : "Esc"})`, px + 160, py + 92, 12, "#c8a0ff"); cx.globalAlpha = 1 }
