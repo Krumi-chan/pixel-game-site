@@ -1,19 +1,16 @@
 // World extras: waystones (fast travel) and the plaza training dummy (owned by the ECONOMY side). Hooks: extrasDraw(out), extrasUpdate(dt), called from js/foes.js.
 
 /* ---------- Waystones ---------- */
-// One in the plaza and one near each boss arena, 520-760 px from the boss home (outside its 420 px wake range), on
-// walkable ground that a walk from the boss home reaches and that is connected to the hub, with room to walk 80 px three or four
-// ways from the arrival spot (found with stepOk/boxHits/REACH in headless Chrome).
-const WAYS = [
-  { id: "plaza", x: 3783, y: 3539 },
-  { id: "golem", x: 5048, y: 3827 }, { id: "forge", x: 6877, y: 5135 }, { id: "dragon", x: 6669, y: 2798 },
-  { id: "boar", x: 3039, y: 3787 }, { id: "stag", x: 1023, y: 4991 }, { id: "mushroom", x: 1426, y: 2951 },
-  { id: "scarab", x: 3932, y: 4849 }, { id: "sandworm", x: 4098, y: 5952 }, { id: "pharaoh", x: 4706, y: 6639 },
-  { id: "yeti", x: 1791, y: 990 }, { id: "wraith", x: 3363, y: 928 }, { id: "keys", x: 4142, y: 815 }
-];
+// One in Aurelia, one at every outpost, one 620-900 px from every boss home on the side facing the city (outside its
+// wake range), on open ground with room round it. Found once by walking within 120 px.
+const BOSS_NAMES = { goose: "The Honk Lord", widow: "The Glass Widow", ashknight: "The Penitent Ashknight", hierophant: "The Pale Hierophant" };
+function wayNear(x, y) { for (let r = 0; r < 200; r += 16) for (let a = 0; a < 6.28; a += .52) { const qx = Math.round(x + Math.cos(a) * r), qy = Math.round(y + Math.sin(a) * r); if (!boxHits(qx, qy, 40, 30) && !boxHits(qx, qy + 50, 20, 10)) return { x: qx, y: qy } } return { x, y } }
+const WAYS = [Object.assign({ id: "plaza" }, wayNear(WG.L.city.x - 260, WG.L.city.y + 130))]
+  .concat(WG.L.outposts.map(o => Object.assign({ id: o.id, out: o }, wayNear(WG.FIRES[o.id].x + 40, WG.FIRES[o.id].y + 130))))
+  .concat(Object.keys(BOSS_HOMES).map(id => { const h = BOSS_HOMES[id], a = Math.atan2(WG.L.city.y - h.y, WG.L.city.x - h.x); let q = null; for (let r = 620; r <= 900 && !q; r += 40) { const x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r; if (!boxHits(x, y, 40, 30) && !boxHits(x, y + 50, 20, 10)) q = { x: Math.round(x), y: Math.round(y) } } return Object.assign({ id }, q || wayNear(h.x + Math.cos(a) * 700, h.y + Math.sin(a) * 700)) }));
 const WAY_FEE = 10, WAY_COL = "#5ff5e0";
 WAYS.forEach(w => RECTS.push({ x: w.x - 12, y: w.y - 10, w: 24, h: 12 })); // the pillar's foot is solid
-const wayName = w => { if (w.id === "plaza") return "Aurelia Plaza"; const b = BOSSES.find(x => x.id === w.id); return (b.base ? b.base.n : b.n).replace(/^Empowered /, "") };
+const wayName = w => { if (w.id === "plaza") return "Aurelia"; if (w.out) return w.out.n; const b = BOSSES.find(x => x.id === w.id); return b ? (b.base ? b.base.n : b.n).replace(/^Empowered /, "") : BOSS_NAMES[w.id] || w.id };
 const wayOn = w => !!(me.ways || {})[w.id];
 // No travel while a guardian fights you.
 const wayBlocked = () => !!(activeBoss && (activeBoss.state === "fight" || activeBoss.state === "intro")) || P.dead;
@@ -59,7 +56,7 @@ function drawWay(w) {
 /* ---------- Training dummy (plaza) ---------- */
 // A FOES entry so every weapon, skill, burn and projectile hits it like a foe. Its hp is a property that never drops:
 // each hit is recorded instead, and knockback is ignored. It never attacks or dies and gives no gold, kills or quest.
-const DUMMY_AT = { x: 3742, y: 4140 }, DUMMY_HP = 1e9;
+const DUMMY_AT = { x: WG.L.city.x - 160, y: WG.L.city.y + 640 }, DUMMY_HP = 1e9;
 EDEF.dummy = { n: "Training Dummy", hp: DUMMY_HP, atk: 0, sp: 0, r: 18, h: 64, gold: 0, ai: "dummy", col: "#c9a46a", col2: "#6a4a30", parry: false, think: e => { e.x = DUMMY_AT.x; e.y = DUMMY_AT.y }, draw: drawDummy };
 const DUMMY = { hits: [], last: 0, lastT: 0, wob: 0 };
 function makeDummy() {
@@ -92,6 +89,13 @@ function drawDummy(e) {
   txt(on ? "Last hit " + DUMMY.last : "Hit me!", x, y + 42, 11, on ? "#ffe27a" : "#a89ab8", "center");
 }
 
+function restAt(id, dt) {
+  const st = stats(); if (me.hp < st.mhp || me.mp < st.mmp) { me.hp = Math.min(st.mhp, me.hp + st.mhp * .2 * dt); me.mp = Math.min(st.mmp, me.mp + st.mmp * .2 * dt); if (Math.random() < dt * 8) part({ x: P.x + rand(-14, 14), y: P.y - rand(10, 50), vy: -40, life: .6, size: 2, col: "#ffd27a", add: 1 }) }
+  if (me.home !== id) { me.home = id; if (id !== "plaza") UI.toast("You rest by the fire. You will wake here if you fall.") }
+}
+// Where the hero wakes after a fall: the last outpost fire it rested at, else Aurelia. RPG's respawn() calls this.
+function respawnPoint() { const o = OUTPOSTS.find(o => o.id === me.home); return o ? { x: o.fire.x, y: o.fire.y + 70 } : { x: SPAWN.x, y: SPAWN.y } }
+
 /* ---------- Hooks (js/foes.js) ---------- */
 function extrasDraw(out) {
   for (const w of WAYS) if (Math.abs(w.x - CAM.x) < 1400 && Math.abs(w.y - CAM.y) < 1000) out.push({ y: w.y, d: () => drawWay(w) });
@@ -100,9 +104,12 @@ function extrasUpdate(dt) {
   if (!me.ways) me.ways = { plaza: 1 };
   if (!extrasUpdate.placed) { extrasUpdate.placed = 1; placeBosses() } // boss homes from the v2 layout (js/foes.js)
   DUMMY.wob = Math.max(0, DUMMY.wob - dt * 3);
-  // the spawner drops far foes and a respawn clears them all: put the dummy back when the hero is near the plaza
+  // a respawn clears all foes: put the dummy back when the hero is near the plaza
   if (dist(P.x, P.y, DUMMY_AT.x, DUMMY_AT.y) < 1500 && !FOES.some(e => e.dummy)) FOES.push(makeDummy());
   if (P.dead) return;
+  // Bonfires at the outposts (and Aurelia's fountain) heal fast and become where you wake after a fall.
+  for (const o of OUTPOSTS) if (dist(P.x, P.y, o.fire.x, o.fire.y) < 110) { restAt(o.id, dt); break }
+  if (dist(P.x, P.y, SPAWN.x, SPAWN.y - 60) < 140) restAt("plaza", dt);
   for (const w of WAYS) if (!me.ways[w.id] && dist(P.x, P.y, w.x, w.y) < 120) {
     me.ways[w.id] = 1; snd("loot"); UI.toast("Waystone found: " + wayName(w) + ". Use any waystone or the map (M) to travel.");
     ring(w.x, w.y - 50, 8, 90, WAY_COL, .5, 4); burst(w.x, w.y - 70, 26, [WAY_COL, "#ffffff"], 260, .7, 4); UI.save();

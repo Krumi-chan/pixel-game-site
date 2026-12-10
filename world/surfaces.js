@@ -153,6 +153,10 @@ const WG = (() => {
   const WPRI = [0, 2, 4, 1, 5, 3]; // walkable kind priority (index = kind): floor < plaza < floor2 < cave < path < bridge
   // Kind at a world point (2 px block). Uses blockedAt for the walk/block split, then the 4 nearest cells for which ground.
   function kindAt(x, y) {
+    if (x >= 0 && y >= 0 && x < S && y < S) { // fast path: all four nearest cells alike
+      const qx = x - x % 2, qy = y - y % 2, i = Math.floor((qx + 1) / C - .5), j = Math.floor((qy + 1) / C - .5);
+      if (i >= 0 && j >= 0 && i < N - 1 && j < N - 1) { const k = j * N + i, a = CELL[k]; if (a === CELL[k + 1] && a === CELL[k + N] && a === CELL[k + N + 1]) return a }
+    }
     const bl = blockedAt(x, y); x = x - x % 2; y = y - y % 2;
     const gx = (x + 1) / C - .5, gy = (y + 1) / C - .5, i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j;
     const cs = [[i, j, (1 - fx) * (1 - fy)], [i + 1, j, fx * (1 - fy)], [i, j + 1, (1 - fx) * fy], [i + 1, j + 1, fx * fy]];

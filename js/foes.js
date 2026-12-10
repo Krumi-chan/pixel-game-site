@@ -175,9 +175,9 @@ function foeAI(e, dt) {
       case "hop": { e.vz = 300; e.z = .1; e.t = .7; const a = Math.atan2(P.y - e.y, P.x - e.x); e.hv = [Math.cos(a) * Math.min(220, dp * 1.3), Math.sin(a) * Math.min(220, dp * 1.3)]; e.onLand = () => { burst(e.x, e.y, 6, [d.col, "#ffffff"], 100, .3, 4); ring(e.x, e.y, 4, 40, d.col, .3, 3); if (dist(e.x, e.y, P.x, P.y) < e.r + 22 && P.z < 10) hurtPlayer(e.atk, e); e.st = "rec"; e.t = .3; e.cd = rand(.8, 1.4) }; snd("jump", { rate: 1.5, vol: .4 }); break }
       case "shoot": { const a = Math.atan2(P.y - 28 - (e.y - e.h / 2), P.x - e.x), n = d.proj === "ice" ? 3 : 1; for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * .22; PROJ.push({ x: e.x, y: e.y - e.h / 2 - e.z, vx: Math.cos(b) * 270, vy: Math.sin(b) * 270, kind: d.proj, r: 7, life: 2.4, dmg: e.atk, reflect: true, from: e, col: d.proj === "ice" ? "#cfeeff" : "#9a6a4a", hits: new Set() }) } snd("arrow-shoot", { rate: 1.4, vol: .5 }); e.st = "rec"; e.t = .5; e.cd = rand(1.8, 2.6); break }
       case "aim": { PROJ.push({ x: e.x, y: e.y - e.h / 2, vx: Math.cos(e.ta) * 560, vy: Math.sin(e.ta) * 560, kind: d.bolt || "arrow", r: 6, life: 1.2, dmg: e.atk * 1.2, reflect: true, from: e, col: d.bolt ? "#ffb347" : "#e8d8b8", tint: d.bolt ? "#ff8a3a" : null, hits: new Set() }); snd(d.bolt ? "fireball-cast" : "arrow-shoot", { rate: 1.2, vol: .55 }); e.st = "rec"; e.t = .7; e.cd = rand(2.2, 3); break }
-      case "lunge": e.t = .32; e.lv = [Math.cos(e.ta) * 560, Math.sin(e.ta) * 560]; e.hitDone = false; snd("dash", { rate: 1.3, vol: .5 }); break;
-      case "charge": e.t = .5; e.lv = [Math.cos(e.ta) * 620, Math.sin(e.ta) * 620]; e.hitDone = false; snd("dash", { rate: .8, vol: .6 }); break;
-      case "swoop": e.t = .5; e.lv = [Math.cos(e.ta) * 720, Math.sin(e.ta) * 720]; e.hitDone = false; e.dive = 0; snd("dash", { rate: 1.5, vol: .45 }); break;
+      case "lunge": e.t = .32; e.mv = [Math.cos(e.ta) * 560, Math.sin(e.ta) * 560]; e.hitDone = false; snd("dash", { rate: 1.3, vol: .5 }); break;
+      case "charge": e.t = .5; e.mv = [Math.cos(e.ta) * 620, Math.sin(e.ta) * 620]; e.hitDone = false; snd("dash", { rate: .8, vol: .6 }); break;
+      case "swoop": e.t = .5; e.mv = [Math.cos(e.ta) * 720, Math.sin(e.ta) * 720]; e.hitDone = false; e.dive = 0; snd("dash", { rate: 1.5, vol: .45 }); break;
       case "melee": e.t = .14; e.hitDone = false; slashFx(e.x, e.y - 26, e.ta, 60, 1.8, "rgba(255,200,200,.9)", .2, 8); snd("swing", { rate: .8, vol: .6 }); break;
       case "slam": { const R = 96 + e.r; shake(.12); ring(e.x, e.y, 10, R, d.col2, .4, 5); burst(e.x, e.y, 16, [d.col2, d.col, "#ffffff"], 220, .4, 4); snd("boss-slam", { rate: 1.4, vol: .5 }); if (dp < R && P.z < 12) hurtPlayer(e.atk * 1.3, e, "area"); e.st = "rec"; e.t = 1; e.cd = rand(2.2, 3); break } // long recovery: hit it now
       case "burrow": { e.under = 0; shake(.1); burst(e.x, e.y, 18, [d.col, d.col2, "#ffffff"], 240, .5, 4, 300); snd("boss-slam", { rate: 1.7, vol: .45 }); if (dist(e.x, e.y, P.x, P.y) < 62 && P.z < 12) hurtPlayer(e.atk * 1.2, e, "area"); e.st = "rec"; e.t = 1.8; e.cd = 0; break } // up and open for 1.8 s
@@ -191,7 +191,7 @@ function foeAI(e, dt) {
   if (e.st === "act") {
     if (d.ai === "hop") { if (e.z > 0) moveEnt(e, e.hv[0] * dt, e.hv[1] * dt, true, 0); return }
     if (d.ai === "lunge" || d.ai === "charge" || d.ai === "swoop") {
-      const bump = moveEnt(e, e.lv[0] * dt, e.lv[1] * dt); if (Math.random() < .6) part({ x: e.x, y: e.y - e.z, vx: -e.lv[0] * .1, vy: -20, life: .3, size: 4, col: d.col2 });
+      const bump = moveEnt(e, e.mv[0] * dt, e.mv[1] * dt); if (Math.random() < .6) part({ x: e.x, y: e.y - e.z, vx: -e.mv[0] * .1, vy: -20, life: .3, size: 4, col: d.col2 });
       if (!e.hitDone && dist(e.x, e.y, P.x, P.y) < e.r + 18) { e.hitDone = true; const r = hurtPlayer(e.atk, e); if (r === "parry") { e.st = "rec"; e.t = 1.2; return } }
       if (bump && d.ai === "charge") { e.st = "rec"; e.t = .9; e.stagger = .6; shake(.1); burst(e.x, e.y, 8, [d.col2], 120, .3, 4); return }
       if (e.t <= 0) { e.st = "rec"; e.t = d.ai === "swoop" ? .8 : .5; e.cd = rand(1.6, 2.4) }

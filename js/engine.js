@@ -1,6 +1,6 @@
 /* Eternal Realms engine: map drawing, animated liquids, collision, camera, input, particles and sprites.
    Classic script. Shares top-level names with js/game.js and js/ui.js, so never declare a name twice.
-   v2 world: the map is grown by world/surfaces.js (WG) from world/terrain.js and painted here into cached 512 px chunks near
+   v2 world: the map is grown by world/surfaces.js (WG) from world/terrain.js and painted here into cached 256 px chunks near
    the camera, from the tile art in assets/tiles/ (FORMAT.md) or code placeholders while that art is missing. */
 const TS = 32, MW = WG.S, MH = WG.S, KS = 8192 / 1254; // KS: the v1 map's source-px scale, kept only so older code still loads
 const $ = s => document.querySelector(s);
@@ -164,10 +164,10 @@ MISC.bridge = [makeTex("planks", ["#170f0a", "#2e2015", "#3d2b1c", "#4d3824", "#
 MISC.cave = [makeTex("cave", ["#0b0a0d", "#121015", "#19161d"], 602)];
 const FOAM = { water: { city: hexU("#5f7896"), meadows: hexU("#557587"), dunes: hexU("#62908a"), frost: hexU("#7f95aa"), volcano: hexU("#ffd27a") }, lava: hexU("#ffd27a") };
 
-/* ---------- Chunks: 512 x 512 px canvases painted on demand near the camera ---------- */
-const CH = 512, CHN = MW / CH, CHUNKS = new Map(), CH_MAX = innerWidth * innerHeight < 900000 ? 30 : 44;
+/* ---------- Chunks: 256 x 256 px canvases painted on demand near the camera ---------- */
+const CH = 256, CHN = MW / CH, CHUNKS = new Map(), CH_MAX = innerWidth * innerHeight < 900000 ? 100 : 150;
 const K = WG.K, ROLE = ["floor", "floor2", "path", "floor", null, null];
-let chunkUse = 0;
+let chunkUse = 0, chunkNeed = 0; // chunkNeed: the view plus its prefetch ring, so the cache never evicts what it is about to draw
 // Props binned by chunk (anchor), for drawing (tall) and baking (flat).
 const PBIN = new Map(); for (const p of WG.PROPS) { const k = Math.floor(p.y / CH) * CHN + Math.floor(p.x / CH); let a = PBIN.get(k); if (!a) PBIN.set(k, a = []); a.push(p) }
 function renderChunk(ci, cj) {
@@ -230,7 +230,7 @@ const WPRI_E = [0, 2, 4, 1, 5, 3]; // same priority as world/surfaces.js
 let chunkEdges = { l: new Set(), w: new Set() };
 function getChunk(ci, cj) {
   const key = cj * CHN + ci; let ch = CHUNKS.get(key);
-  if (!ch) { chunkEdges = { l: new Set(), w: new Set() }; ch = renderChunk(ci, cj); const cell = k => [k % TN, Math.floor(k / TN)]; ch.edgesL = [...chunkEdges.l].map(cell); ch.edgesW = [...chunkEdges.w].map(cell); CHUNKS.set(key, ch); if (CHUNKS.size > CH_MAX) { let old = null; for (const c of CHUNKS.values()) if (!old || c.used < old.used) old = c; CHUNKS.delete(old.cj * CHN + old.ci) } }
+  if (!ch) { chunkEdges = { l: new Set(), w: new Set() }; ch = renderChunk(ci, cj); const cell = k => [k % TN, Math.floor(k / TN)]; ch.edgesL = [...chunkEdges.l].map(cell); ch.edgesW = [...chunkEdges.w].map(cell); ch.used = ++chunkUse; CHUNKS.set(key, ch); if (CHUNKS.size > Math.max(CH_MAX, chunkNeed)) { let old = null; for (const c of CHUNKS.values()) if (!old || c.used < old.used) old = c; CHUNKS.delete(old.cj * CHN + old.ci) } }
   ch.used = ++chunkUse; return ch;
 }
 // Repaints every chunk (after tile art arrives).
@@ -241,7 +241,7 @@ function drawMap(cx0, cy0, vw, vh) {
   const c0 = Math.max(0, Math.floor(cx0 / CH)), c1 = Math.min(CHN - 1, Math.floor((cx0 + vw) / CH)), r0 = Math.max(0, Math.floor(cy0 / CH)), r1 = Math.min(CHN - 1, Math.floor((cy0 + vh) / CH));
   // Snap chunk edges to whole screen pixels so no seam shows at fractional zoom.
   const m = cx.getTransform(), X = v => Math.round(m.a * v + m.e), Y = v => Math.round(m.d * v + m.f);
-  VIS = [];
+  VIS = []; chunkNeed = (c1 - c0 + 3) * (r1 - r0 + 3) + 4;
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const ch = getChunk(c, r), x = X(c * CH), y = Y(r * CH); cx.drawImage(ch.cv, x, y, X(c * CH + CH) - x, Y(r * CH + CH) - y); VIS.push(ch) }
   cx.restore();
