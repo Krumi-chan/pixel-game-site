@@ -194,8 +194,8 @@ const STORY = (() => {
   }
 
   /* ---------- HUD: objective tracker and guide arrow ---------- */
-  function goal() { // what the arrow points at: the Remnant first, then the main quest
-    if (me.grave) return { x: me.grave.x, y: me.grave.y, n: "Your Remnant", col: "#c8a0ff" };
+  function goal(main) { // what the arrow points at: the Remnant first, then the main quest (main: the quest target only)
+    if (me.grave && !main) return { x: me.grave.x, y: me.grave.y, n: "Your Remnant", col: "#c8a0ff" };
     const t = target(step()); return t ? Object.assign(t, { col: "#8affd0" }) : null;
   }
   function hud(s, W, H, top) {

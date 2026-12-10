@@ -593,8 +593,10 @@ function drawBigMap() {
   for (const ch of CHESTS) if (!me.chests.includes(ch.id)) { cx.fillStyle = "#ffe27a"; cx.fillRect(x0 + ch.x * k - 3, y0 + ch.y * k - 3, 6, 6) }
   txt("Aurelia Plaza", x0 + SPAWN.x * k, y0 + (SPAWN.y + 200) * k, 14, "#ffe9c4", "center"); NET.dots(x0, y0, k, 4);
   for (const w of WAYS) wayMark(x0 + w.x * k, y0 + w.y * k, 6, wayOn(w)); // waystones: teal found, dark not yet
+  if (me.grave) { const gx = x0 + me.grave.x * k, gy = y0 + me.grave.y * k; txt("✦", gx, gy + 7, 20, "#c8a0ff", "center"); txt("Remnant", gx, gy + 22, 12, "#c8a0ff", "center") }
+  const gl = STORY.goal(true); if (gl) { const gx = x0 + gl.x * k, gy = y0 + gl.y * k, r = 9 + Math.sin(T * 5) * 3; cx.strokeStyle = gl.col || "#ffe27a"; cx.lineWidth = 3; cx.beginPath(); cx.arc(gx, gy, r, 0, 7); cx.stroke(); txt(gl.n, gx, gy - 16, 12, gl.col || "#ffe27a", "center") }
   cx.save(); cx.translate(x0 + P.x * k, y0 + P.y * k); cx.rotate(P.aim); cx.fillStyle = "#fff"; cx.strokeStyle = "#1a1230"; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(12, 0); cx.lineTo(-8, -8); cx.lineTo(-4, 0); cx.lineTo(-8, 8); cx.closePath(); cx.fill(); cx.stroke(); cx.restore();
-  txt("M to close · F or click: travel · ◆ waystones · gold squares are chests · ☠ guardians (red awake, gold in a fight, grey returning)", W / 2, y0 + S + 30, 14, "#ffe9c4", "center");
+  txt("M to close · F or click: travel · ◆ waystones · gold squares are chests · ☠ guardians (red awake, gold in a fight, grey returning) · ◯ quest goal · ✦ your Remnant", W / 2, y0 + S + 30, 14, "#ffe9c4", "center");
 }
 
 /* ---------- Title background: a slow pan across the living map ---------- */
@@ -632,7 +634,7 @@ function frameBody(now) {
       me.playT += dt;
       if (gdt > 0) { if (!CINE) { updPlayer(gdt); updFoes(gdt) } updBosses(gdt); updProj(gdt); updHaz(gdt); updLoot(gdt); updParts(gdt) } else bufferOnly();
       const r = regAt(P.x, P.y);
-      if (r !== P.zone) { const was = P.zone; P.zone = r; zoneCard = Object.assign({ t: 0 }, REGION[r]); if (was) UI.music(); if (window.AUDIO) { AUDIO.amb("amb-lava", r === "v" ? .5 : 0); AUDIO.amb("amb-wind", r === "s" ? .5 : r === "d" ? .35 : 0); AUDIO.amb("amb-water", r === "g" || r === "h" ? .35 : 0) } }
+      if (r !== P.zone) { const was = P.zone; P.zone = r; zoneCard = Object.assign({ t: 0 }, REGION[r]); if (was) UI.music(); }
       if (activeBoss && activeBoss.state === "fight" && !UI.bossMusic) { UI.bossMusic = 1 } else if (!activeBoss && UI.bossMusic) { UI.bossMusic = 0 }
       hintTick(dt); journalTick(); RPG.tick(dt); saveT += dt; if (saveT > 20 && !activeBoss) { saveT = 0; UI.save() }
     } else if (NET.on && gdt > 0) { updFoes(gdt); updBosses(gdt); updProj(gdt); updHaz(gdt); updParts(gdt) } // online the world goes on behind menus; only your hero waits

@@ -64,10 +64,8 @@ const CRAFT = (() => {
   // line takes about 4-5 kills of its guardian plus foe ore, a weapon and its armour set about 6. A boss weapon grows from a
   // parent weapon of the same type you own at +2 (PARENT: branching trees per type; the parent stays yours).
   // Gold fees are multiplied by the guardian's province: Meadows x1, Dunes x2.2, Volcano x4.5, Frost x9.
-  // Gold fees by gear tier (GEAR tiers: wanderer 0, cinder 1, inferno 2, storm 3, pharaoh 4, wraith 5, keybearer 6).
   const FEE = { forge: 180, up1: 150, up2: 300, helm: 120, chest: 160, legs: 120 };
   const PROV_MULT = { g: 1, d: 2.2, v: 4.5, s: 9 }, r10 = v => Math.round(v / 10) * 10;
-  const tierOf = id => (GEAR.weapons[id] || GEAR.armor[id] || {}).tier || 0;
   // Recipes: R[itemId] = [level 0 (forge), level 1, level 2]; each { mats: {id: n}, gold }. Armour has only level 0.
   const R = {};
   const WANDER = { "wanderer-sword": ["ash-ore", "wild-leather"], "wanderer-hammer": ["ash-ore", "wild-leather"], "wanderer-spear": ["wild-leather", "ash-ore"], "wanderer-daggers": ["wild-leather", "ash-ore"] };
@@ -97,7 +95,7 @@ const CRAFT = (() => {
   const DROP = { u: .45, extra: .3, rare: .1, pityStep: .08, pityMax: 5, foeOre: .15, minorPart: .5 };
   const BOSS_GOLD = { g: [300, 150], d: [600, 300], v: [1200, 600], s: [2400, 1200] };
   const GOLD_BONUS = { g: 0, d: .5, v: 1, s: 1.5 };
-  // Weapon trees: forging a weapon needs its parent owned at +1. Weapons COMBAT adds later grow from the best lower-tier
+  // Weapon trees: forging a weapon needs its parent owned at +2. Weapons COMBAT adds later grow from the best lower-tier
   // weapon of the same type.
   const PARENT = { "cinder-blade": "wanderer-sword", "keyblade": "cinder-blade", "frost-blade": "wanderer-sword",
     "cinder-hammer": "wanderer-hammer", "lockbreaker": "cinder-hammer", "inferno-greatsword": "wanderer-hammer",
