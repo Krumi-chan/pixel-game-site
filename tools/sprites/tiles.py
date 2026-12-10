@@ -220,6 +220,12 @@ def build(cfg_path):
         for t in ts:
             for k in range(h // T): cells.append((t.crop((0, k * T, T, k * T + T)), col, k))
             js["face"][role]["cells"].append([col, 0]); col += 1
+    if cfg.get("dim"):  # darken toward the bible's value band; shadows drift cooler (blue/plum)
+        k = cfg["dim"]
+        for i, (t, c, r) in enumerate(cells):
+            a = np.asarray(t).astype(float); rgb = a[..., :3] * k
+            rgb[..., 2] += (1 - k) * 18; rgb[..., 1] -= (1 - k) * 4
+            a[..., :3] = np.clip(rgb, 0, 255); cells[i] = (Image.fromarray(a.astype(np.uint8)), c, r)
     W = max(c for _, c, _ in cells) + 1; H = max(r for _, _, r in cells) + 1
     sheet = Image.new("RGBA", (W * T, H * T))
     for t, c, r in cells: sheet.paste(t, (c * T, r * T))

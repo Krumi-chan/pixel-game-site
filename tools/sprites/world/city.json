@@ -1,8 +1,31 @@
-{"area": "city", "src": "~/er-local/art-raw/v2/world/city", "seed": 1,
+{
+ "area": "city",
+ "src": "~/er-local/art-raw/v2/world/city",
+ "seed": 1,
  "ground": {
-  "floor":  {"file": "city-ground-px.png", "box": 0},
-  "floor2": {"file": "city-ground-px.png", "box": 1},
-  "path":   {"file": "city-ground-px.png", "box": 2},
-  "garden": {"file": "city-ground-px.png", "box": 4}},
- "anim": {"water": {"file": "city-ground-px.png", "box": 3, "ms": 180}}
+  "floor": {
+   "file": "city-ground-px.png",
+   "box": 0
+  },
+  "floor2": {
+   "file": "city-ground-px.png",
+   "box": 1
+  },
+  "path": {
+   "file": "city-ground-px.png",
+   "box": 2
+  },
+  "garden": {
+   "file": "city-ground-px.png",
+   "box": 4
+  }
+ },
+ "anim": {
+  "water": {
+   "file": "city-ground-px.png",
+   "box": 3,
+   "ms": 180
+  }
+ },
+ "dim": 0.8
 }
