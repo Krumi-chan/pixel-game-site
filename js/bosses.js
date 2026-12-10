@@ -24,7 +24,7 @@ for (const [id, f] of Object.entries(BFILE)) bLoad1(id, f, 1); // a failed load 
 // Stand-in rows for moves whose art is not drawn yet (see the GPT art brief in the vault).
 const BALIAS = {
   dragon: { "atk-fireball": "atk-spit", "atk-stare": "atk-gust", "atk-nova": "atk-dive" },
-  wraith: { "atk-cage": "atk-volley", "atk-decoy": "cast" },
+  wraith: { "atk-cage": "atk-volley", "atk-decoy": "cast", "atk-upper": "atk-claw", "atk-drop": "atk-blink", "atk-fog": "atk-cage", "fx-fog": "fx-rune" },
 };
 BALIAS.boar = { "atk-scrape": "atk-charge", "atk-stuck": "stagger", "atk-flip": "stagger", "fx-piglet": "fx-dust" };
 BALIAS.boar2 = BALIAS.boar3 = BALIAS.boar; BALIAS.wraithclone = BALIAS.wraith; // extra bodies share the art
@@ -482,22 +482,38 @@ const BCFG = {
       gulp: { seq: "atk-gulp", rng: [0, 0], w: 0, can: () => false, stages: (b, a) => [{ f: 1, d: .15 * a.spd, ev: "dive" }, { hide: 1, d: 1.05 * a.spd }, { f: 3, d: .12, ev: "gulpBite" }, { f: 4, d: .15 }, { f: 5, d: 1.1 * a.rspd, rec: 1 }] }
     }
   },
-  // Signature: ALWAYS TELEPORTING. It never walks: between moves it blinks to a new spot every ~1.5 s (a frost puff marks it 0.3 s before).
-  // Enraged: TWIN WRAITH. It summons a clone (the wraithclone body) with its current HP that fights exactly like it.
+  // v2 (Design/Boss-Movesets-v2.md 3.10), Lv 18 showcase. ALWAYS TELEPORTING: it never walks; between moves it blinks round you.
+  //   Rend string: 1-4 teleport slashes on a fast beat, then a pause and an uppercut on a different beat (its own glint).
+  //   Shard cage: white shards can be parried (a parried shard that hits it staggers it 1.5 s), purple ones must be dodged.
+  //   Fake-out drop: blinks above you; the shadow follows until 0.25 s before the fall, and 1 time in 3 it stops, ticks and
+  //     re-aims once.
+  //   Phase 2 MIRROR ECHO: a frost phantom repeats every rend slash 0.5 s later on the far side of you (a frost mark shows where).
+  //     Glacial lances (each line live 0.3 s); decoys that burst into homing shards when their time runs out.
+  //   Phase 3: freezing fog (a breath cone leaves fog for 4 s; standing in it builds chill until you freeze for 1 s; dashing does
+  //     not clear it). Enraged: TWIN WRAITH, a clone with its current HP that fights exactly like it.
   wraith: {
-    scale: 2, r: 40, h: 160, wcol: "rgba(210,235,255,.9)", hw: 22, hh: 10, spd: 85, phases: [.66, .33], hover: 18, noHop: 1, noWalk: 1, pace: 1.35, idle: [.9, .8, .7],
-    ms: { dormant: 800, idle: 210, move: 160 }, enrageSeq: "atk-fury", eye: [.25, .94], // true-pixel art (tools/bosses/grid-wraith.json)
+    scale: 2, r: 40, h: 160, wcol: "rgba(210,235,255,.9)", hw: 22, hh: 10, spd: 85, phases: [.66, .33], hover: 18, noHop: 1, noWalk: 1, pace: 1.35, idle: [.8, .65, .55],
+    ms: { dormant: 800, idle: 210, move: 160 }, enrageSeq: "atk-fury", eye: [.25, .94], punish: ["drop", "rend"], // true-pixel art (tools/bosses/grid-wraith.json)
+    vs: { "anti-air": () => 1.2 }, // it floats
+    dmgMul: (b, o) => { if (o.refl && !o.peek) { b.stagger = Math.max(b.stagger || 0, 1.5); popText(b.x, b.y - b.h - 20, "SHATTERED!", "#dff4ff", true) } return 1 },
     idleTick: (b, dt) => wraithIdle(b, dt),
+    always: (b, dt) => wraithFog(b, dt),
     onEnrage: b => summonClone(b),
     atk: {
-      // The ice reaper: a string of teleport-slashes (see rendSt), then a long slump to punish.
-      rend: { stages: (b, a) => rendSt(b, a), quick: 1, rng: [0, 800], cd: 2.5, w: 4, hit: { r: 60, dmg: 1 } },
+      // The ice reaper: a string of teleport-slashes (see rendSt), the uppercut, then a long slump to punish.
+      rend: { stages: (b, a) => rendSt(b, a), quick: 1, held: 0, rng: [0, 800], cd: 2.5, w: 4, hit: { r: 60, dmg: 1 } },
       // Shard cage: shards appear all round you, then fly in. White ones can be parried, purple ones can't.
-      cage: { seq: "atk-cage", eseq: "atk-ecage", t: [.35, .35, .12, .12, .7], rng: [0, 700], cd: 3, w: 3, can: b => b.hist[0] !== "rend", strike: b => { snd("ice-shatter"); shardCage(b, nPh(b, [5, 6, 8]), .5) } },
+      cage: { seq: "atk-cage", eseq: "atk-ecage", stages: (b, a) => stdA(b, a, .35, .35, .12, .12, .7), rng: [0, 700], cd: 3, w: 3, can: b => b.hist[0] !== "rend", strike: b => { snd("ice-shatter"); shardCage(b, nPh(b, [5, 6, 8]) + 2 * coop(b), .5) } },
+      // Fake-out drop: blinks above you and falls on a shadow that follows you; sometimes it stops and re-aims once.
+      drop: { seq: "atk-drop", rng: [0, 900], cd: 4, w: 3, held: 0, stages: (b, a) => [{ seq: "atk-blink", f: 0, d: .1, face: 1, ev: "tpOut" }, { seq: "atk-blink", f: [1, 2], d: .14, inv: 1 }, { hide: 1, d: .85 * a.spd, ev: "dropAim", tick: dropTick }, { seq: "atk-blink", f: 3, d: .08, ev: "dropHit" }, { seq: "stagger", f: [0, 1], cyc: .3, d: 1, rec: 1 }] },
       // Glacial lances (phase 2): three ice lines cross at you and strike one after another; step off each line in time.
-      lances: { seq: "atk-cage", eseq: "atk-ecage", ph: 2, t: [.4, .35, .12, .12, .8], rng: [0, 900], cd: 6, w: 2, multi: 1, strike: b => glacialLances(b) },
-      // Mirror decoys (phase 2): two decoys that blink round you and really slash; two hits break one.
-      decoy: { seq: "atk-decoy", ph: 2, rng: [0, 900], cd: 12, w: 2, can: b => myFoes(b, "decoy").length === 0, stages: () => castSt(.6, .3, .6), strike: b => { snd("boss-teleport"); for (let i = 0; i < 2; i++) { const q = spotNear(BT.x, BT.y, 180, 260); if (q) { const e = bspawn(b, "decoy", q.x, q.y, 2); if (e) Object.assign(e, { life: 9, tpT: rand(.4, 1), fakeT: 0, swing: 0, atk: b.atk * .7, dmgMul: () => 0, face: BT.x < q.x ? -1 : 1 }) } } } }, // dmgMul 0: every hit does 1 of its 2 HP
+      lances: { seq: "atk-cage", eseq: "atk-ecage", ph: 2, stages: (b, a) => stdA(b, a, .4, .35, .12, .12, .8), rng: [0, 900], cd: 6, w: 2, multi: 1, strike: b => glacialLances(b) },
+      // Mirror decoys (phase 2): two decoys that blink round you and really slash; two hits break one. When their time runs out they burst into homing shards.
+      decoy: { seq: "atk-decoy", ph: 2, rng: [0, 900], cd: 12, w: 2, can: b => myFoes(b, "decoy").length === 0, stages: () => castSt(.6, .3, .6), strike: b => { snd("boss-teleport"); for (let i = 0; i < 2 + (coop(b) ? 1 : 0); i++) { const q = spotNear(BT.x, BT.y, 180, 260); if (q) { const e = bspawn(b, "decoy", q.x, q.y, 3); if (e) Object.assign(e, { life: 7, tpT: rand(.4, 1), fakeT: 0, swing: 0, atk: b.atk * .7, dmgMul: () => 0, shard: 1, face: BT.x < q.x ? -1 : 1 }) } } } }, // dmgMul 0: every hit does 1 of its 2 HP
+      // Freezing fog (phase 3): a slow breath cone; the fog stays 4 s.
+      fog: { seq: "atk-fog", ph: 3, rng: [0, 600], cd: 9, w: 2, multi: 1, stages: (b, a) => stdA(b, a, .45, .4, .15, .3, .8),
+        tg: (b, a) => ({ shape: "cone", x: b.x, y: b.y, ang: aimAt(a, () => angTo(b.x, b.y)), half: .45, r: 420, col: "200,230,255" }),
+        strike: (b, a) => { snd("fire-breath", { rate: .5, vol: .8 }); const q = aimAt(a, () => angTo(b.x, b.y)); for (let k = 0; k < 4; k++) for (let j = -1; j <= 1; j++) { const r = 110 + k * 95, g = q + j * .28, x = b.x + Math.cos(g) * r, y = b.y + Math.sin(g) * r * .75; if (walkable(x, y)) (b.fog ||= []).push({ x, y, r: 62, t: 0, life: 4 }) } } }
     }
   },
   // Signature: SHIFTING ARENA. Phase 1: icicles leave ice pillars that block you and shots. Phase 2: the floor cracks into
@@ -823,7 +839,8 @@ const rendSt = (b, a) => {
   const [lo, hi] = nPh(b, [[1, 2], [2, 3], [3, 4]]), tell = (b.phase > 2 ? rand(.45, .5) : rand(.5, .6)) * a.spd; a.reps = Math.round(rand(lo - .49, hi + .49));
   return [{ seq: "atk-blink", f: 0, d: .1, face: 1, ev: "tpOut" }, { seq: "atk-blink", f: [1, 2], d: .14, inv: 1 }, { hide: 1, d: .22, ev: "tpMark" }, { seq: "atk-blink", f: 3, d: .06, ev: "tpIn" },
     { seq: claw, f: [0, 1], d: tell, tell: 1, face: 1, ev: "rendTell" }, { seq: claw, f: 2, d: .07, live: 1, ev: "rendCut" }, { seq: claw, f: 3, d: .1, live: 1 },
-    { seq: claw, f: 3, d: .14, ev: "rendNext" }, { seq: "stagger", f: [0, 1], cyc: .3, d: 1.2 * a.rspd, rec: 1 }];
+    { seq: claw, f: 3, d: .14, ev: "rendNext" }, { seq: claw, f: 0, d: .3 * a.spd, ev: "upPause" }, /* the off beat */ { seq: "atk-upper", f: [0, 1], d: .42 * a.spd, ev: "upTell" }, { seq: "atk-upper", f: 2, d: .08, live: 1, ev: "upCut" }, { seq: "atk-upper", f: 3, d: .12, live: 1 },
+    { seq: "stagger", f: [0, 1], cyc: .3, d: 1.2 * a.rspd, rec: 1 }];
 };
 BEV.tpOut = b => { snd("boss-teleport"); bfx(b, "fx-blink", b.x, b.y - bLift(b) - 100, { ms: 45 }); burst(b.x, b.y - 60, 14, ["#ffffff", "#bfe6ff", "#8fd0ff"], 200, .4, 4) };
 BEV.tpMark = (b, a) => { // the spot: mostly behind the hero (or at its front side), level with where it is heading; a frost mark shows it while the boss is gone
@@ -833,7 +850,22 @@ BEV.tpMark = (b, a) => { // the spot: mostly behind the hero (or at its front si
 };
 BEV.tpIn = (b, a) => { b.x = a.tx; b.y = a.ty; b.face = BT.x < b.x ? -1 : 1; snd("boss-teleport"); bfx(b, "fx-blink", b.x, b.y - bLift(b) - 100, { ms: 40 }) };
 BEV.rendTell = b => { b.tellFlash = .12; snd("boss-tell"); glow(b.x, b.y - 70, 70, "rgba(190,230,255,.9)", .2) };
-BEV.rendCut = (b, a) => { const p = bFront(b, a.seq, 2, .8), x = p.x - b.face * 21, y = b.y - 40, g = b.face > 0 ? 0 : Math.PI; // an ice arc over the hit circle (wraith-fx.png has no smear)
+BEV.upPause = (b, a) => { a.hit = 0 };
+BEV.upTell = b => { b.tellFlash = .1; snd("boss-tell", { rate: .7 }); bq(b, .3, () => { b.glint = .1 }); glow(b.x, b.y - 70, 80, "rgba(190,230,255,.9)", .3) };
+BEV.upCut = (b, a) => { BEV.rendCut(b, a); shake(.3) };
+// Mirror echo (phase 2): a phantom repeats the slash 0.5 s later from the far side of the hero.
+function mirrorEcho(b) { const x = 2 * BT.x - b.x, y = 2 * BT.y - b.y, face = b.face; if (!walkable(x, y)) return; telegraph(b, { x, y, r: 64, t: .5, snd: 0, glint: 0, col: "170,220,255" });
+  bq(b, .5, () => { bfx(b, "fx-blink", x, y - 100, { ms: 40 }); slashFx(x - face * 30, y - 40, face > 0 ? Math.PI : 0, 60, 2.3, "rgba(170,225,255,.8)", .2, 12); snd("swing-heavy", { rate: 1.5, vol: .6 }); areaHit(b, x, y, 64, .8) }) }
+BEV.dropAim = (b, a) => { a.fake = Math.random() < 1 / 3; a.faked = 0; a.dx = BT.x; a.dy = BT.y; a.mk = bmark(b, a.dx, a.dy, 70, .85, null, "rgba(170,220,255,.6)") };
+function dropTick(b, a, dt) { const left = .85 - a.st; if (left > .25 && !(a.fake && a.faked)) { a.dx = lerp(a.dx, BT.x, 1 - Math.exp(-8 * dt)); a.dy = lerp(a.dy, BT.y, 1 - Math.exp(-8 * dt)) }
+  if (a.fake && !a.faked && left < .5) { a.faked = 1; a.st -= .35; a.dx = BT.x; a.dy = BT.y; snd("telegraph", { rate: 1.6 }); popText(a.dx, a.dy - 90, "!", "#dff4ff", true) } // the shadow jumps once, with a tick
+  if (a.mk) { a.mk.x = a.dx; a.mk.y = a.dy; a.mk.t = clamp(a.st / .85, 0, .99) * a.mk.life } b.x = a.dx; b.y = a.dy }
+BEV.dropHit = (b, a) => { b.x = a.dx; b.y = a.dy; shake(.5); snd("ice-shatter", { rate: .8 }); bfx(b, "fx-blink", b.x, b.y - 100, { ms: 40 }); burst(b.x, b.y - 20, 18, ["#ffffff", "#bfe6ff", "#8fd0ff"], 260, .45, 5); areaHit(b, b.x, b.y, 70, 1.2) };
+// Freezing fog: slows; 1.2 s inside builds full chill and freezes the hero for 1 s (mash to break out sooner).
+function wraithFog(b, dt) { const F = b.fog; if (!F || !F.length) return; let inF = false;
+  for (let i = F.length - 1; i >= 0; i--) { const f = F[i]; if ((f.t += dt) > f.life || b.state !== "fight") { F.splice(i, 1); continue } if (Math.random() < .3) part({ x: f.x + rand(-f.r, f.r), y: f.y + rand(-f.r, f.r) * .6, vy: -rand(5, 20), life: 1, size: 8, col: "rgba(220,240,255,.5)", a: .5 }); if (!P.dead && P.z < 10 && edist(f.x, f.y, P.x, P.y) < f.r) inF = true }
+  if (inF) { P.mud = Math.min(P.mud, .6); if ((P.chill = (P.chill || 0) + dt) > 1.2 && !P.pin) { P.chill = 0; popText(P.x, P.y - 90, "FROZEN!", "#bfe6ff", true); snd("ice-shatter"); pinHero(b, { dur: 1, need: 6 }) } } else P.chill = Math.max(0, (P.chill || 0) - dt) }
+BEV.rendCut = (b, a) => { if (b.phase > 1 && a.k === "rend" && a.stages[a.si].ev === "rendCut") mirrorEcho(b); const p = bFront(b, a.seq, 2, .8), x = p.x - b.face * 21, y = b.y - 40, g = b.face > 0 ? 0 : Math.PI; // an ice arc over the hit circle (wraith-fx.png has no smear)
   slashFx(x, y, g, 62, 2.3, "rgba(170,225,255,.9)", .2, 14); slashFx(x, y, g, 54, 2.0, "rgba(255,255,255,.95)", .14, 5);
   if (!lowFx()) for (let i = 0; i < 6; i++) { const q = g + rand(-1, 1); part({ x: x + Math.cos(q) * 55, y: y + Math.sin(q) * 30, vx: Math.cos(q) * 140, vy: Math.sin(q) * 80 - 40, life: .35, size: 4, col: pick(["#ffffff", "#bfe6ff", "#8fd0ff"]), add: 1 }) }
   snd("swing-heavy", { rate: 1.3 }); snd("ice-shatter", { rate: 1.4, vol: .5 }) };
@@ -855,13 +887,13 @@ function glacialLances(b) {
   for (let i = 0; i < n; i++) { const q = q0 + i * Math.PI / n, c = Math.cos(q), s = Math.sin(q) * .75, L = 360, t = .75 + i * .28, x1 = x0 - c * L, y1 = y0 - s * L, x2 = x0 + c * L, y2 = y0 + s * L;
     telegraph(b, { shape: "line", x: x1, y: y1, x1: x2, y1: y2, w: 44, t, snd: 0, glint: i === 0 ? 1 : 0 });
     bq(b, t, () => { snd("ice-shatter", { rate: 1.3, vol: .6 }); shake(.25); for (let k = 0; k <= 10; k++) { const x = lerp(x1, x2, k / 10), y = lerp(y1, y2, k / 10); burst(x, y - 10, 3, ["#ffffff", "#bfe6ff", "#8fd0ff"], 160, .35, 4) }
-      if (!P.dead && segDist(P.x, P.y, x1, y1, x2, y2) < 26) hurtPlayer(b.atk * .9, { x: P.x, y: P.y, noJump: 1 }, "area") });
+      linger(b, .3, () => segHit(b, x1, y1, x2, y2, 26, .9)) }); // live 0.3 s
   }
 }
 EDEF.decoy = { n: "Frost Wraith", hp: 2, atk: 0, sp: 0, r: 30, h: 140, gold: 0, ai: "decoy", col: "#bcd8f0", col2: "#8fd0ff", parry: false, think: decoyThink, draw: drawDecoy };
 function decoyThink(e, dt) { // blinks round the hero, flashes for 0.45 s, then slashes for real
   const t = e.minion && e.minion.tgtP && !e.minion.tgtP.gone ? e.minion.tgtP : P; // multiplayer: whom its Wraith is after; the slash still only checks this game's hero
-  if ((e.life -= dt) <= 0) { e.dead = true; e.deadT = 0; e.quiet = 1; burst(e.x, e.y - 60, 14, ["#ffffff", "#bfe6ff"], 200, .4, 4); return }
+  if ((e.life -= dt) <= 0) { e.dead = true; e.deadT = 0; e.quiet = 1; burst(e.x, e.y - 60, 14, ["#ffffff", "#bfe6ff"], 200, .4, 4); if (e.shard && e.minion && e.minion.state === "fight") { const o = BT; BT = t; try { bshot(e.minion, "fx-vshard", e.x, e.y - 60, towardP(e.minion, e.x, e.y - 60), 230, { arm: .35, r: 9, home: 1.6, homeT: 1.2, reflect: false, col: "#c58bff", bfx: { rot: "dir", s: 2 } }) } finally { BT = o } } return } // v2: it bursts into a homing shard
   e.face = t.x < e.x ? -1 : 1; e.swing -= dt;
   if (e.fakeT > 0 && (e.fakeT -= dt) <= 0) { e.swing = .18; snd("swing-heavy", { rate: 1.3, vol: .35 }); slashFx(e.x + e.face * 40, e.y - 60, e.face > 0 ? 0 : Math.PI, 60, 2, "rgba(200,235,255,.8)", .2, 8);
     if (!P.dead && dist(e.x + e.face * 40, e.y, P.x, P.y) < 70) hurtPlayer(e.atk, e) }
@@ -962,7 +994,7 @@ function resetBoss(b) {
   b.mhp0 = Math.round(b.base.mhp * (b.emp ? 1.3 : 1)); b.atk = Math.round(b.base.atk * (b.emp ? 1.15 : 1)); b.n = (b.emp ? "Empowered " : "") + b.base.n;
   Object.assign(b, { x: b.hx, y: b.hy, mhp: b.mhp0, hp: b.mhp0, lastHp: b.mhp0, glint: 0, srvHp: undefined, poise: 0, state: b.clone || bossDown(b) ? "gone" : "sleep", t: 0, cd: 1.5, act: null, face: -1, flash: 0, tellFlash: 0, stagger: 0, inv: false, z: 0, vz: 0, dead: false, boss: true, phase: 1, anim: 0,
     r: c.r, h: c.h, hw: c.hw, hh: c.hh, hide: false, step: 0, mode: "idle", modeT: 0, q: [], cds: {}, clock: 0, hist: [], nextK: null, jump: null, mound: null, moving: false, rot: 0,
-    props: null, mines: [], pits: [], bond: 0, flipped: 0, flipReq: 0, sinkT: 0, sandT: 2, holes: null, wall: null, royal: null, tp: null, blinkT: 1.4, crackT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false, nb: null }); // nb: state of the newer bosses (js/newbosses.js)
+    props: null, mines: [], pits: [], bond: 0, flipped: 0, flipReq: 0, fog: null, heat: 0, tail2: 0, sinkT: 0, sandT: 2, holes: null, wall: null, royal: null, tp: null, blinkT: 1.4, crackT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false, nb: null }); // nb: state of the newer bosses (js/newbosses.js)
   if (!walkable(b.x, b.y)) { const q = spotNear(b.x, b.y, 10, 120); if (q) { b.x = b.hx = q.x; b.y = b.hy = q.y } }
 }
 // Fights with more than one body: team is every body, mates the others, lead the one that wakes and names the fight.
