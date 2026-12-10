@@ -1,13 +1,9 @@
-# Map builders
+# World tools
 
-- `stitch.py` stitches the 64 redrawn sections of `map-redraw-calm-64/` into seamless `assets/map/R1C1.png`..`R8C8.png`.
-- `collide.py` builds `assets/map/liquid.png`, `world/surfaces.js` and `world/terrain.js` from that art. It also reads the `Eternal-Realms-8192-World` package's `data/gameplay/map.json` and `prior.png`, the previous collision.
-
-Both need Python 3 with numpy and Pillow:
+- `validate.js` runs the world generator (`world/terrain.js` + `world/surfaces.js`) in node and checks reachability, spacing, roads, province borders, camps, chests and caves. `--map out.ppm` writes an overview picture.
 
 ```
-python3 tools/terrain/stitch.py <map-redraw-calm-64 folder> [--debug]
-python3 tools/terrain/collide.py <Eternal-Realms-8192-World folder> [--debug]
+node tools/terrain/validate.js [--map out.ppm]
 ```
 
-`corrections.json` holds the plaza floor and wall, and `check.js` the browser tests. What each step does, and how to test, is in `WORLD.md`.
+How the world is grown and tested: `WORLD.md`.
