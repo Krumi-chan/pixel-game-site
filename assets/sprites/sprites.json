@@ -642,5 +642,79 @@
       16,
       38
     ]
+  },
+  "bramblehog": {
+    "file": "assets/sprites/bramblehog.png",
+    "fw": 53,
+    "fh": 35,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 220
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 110
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "ms": 90
+      },
+      "death": {
+        "row": 4,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      23,
+      34
+    ],
+    "px": 1
+  },
+  "tombhusk": {
+    "file": "assets/sprites/tombhusk.png",
+    "fw": 65,
+    "fh": 54,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 220
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 110
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "ms": 90
+      },
+      "death": {
+        "row": 4,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      34,
+      51
+    ],
+    "px": 1
   }
 }

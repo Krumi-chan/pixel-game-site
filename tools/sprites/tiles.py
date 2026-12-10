@@ -55,25 +55,34 @@ def edge_signal(a, axis):
     return d.sum(axis=0 if axis == 1 else 1).astype(float)
 
 
-def find_period(sig, lo, hi):
-    """Art-pixel size (float, searched in [lo, hi]) and offset along one axis: the colour should change only on grid
-    lines, so the best grid leaves the least change energy between lines (inside cells)."""
-    sig = sig / (sig.mean() or 1); n = len(sig); best = None
+def _period_scores(sig, p):
+    """Lowest change energy left inside cells for period p, and its offset."""
+    n = len(sig); best = None
+    for off in np.arange(0, p, 0.25):
+        on = np.zeros(n, bool)
+        pos = np.round(np.arange(off, n + 1, p)).astype(int) - 1
+        on[pos[(pos >= 0) & (pos < n)]] = True
+        sc = sig[~on].mean()
+        if best is None or sc < best[0]: best = (sc, off)
+    return best
+
+
+def find_period(sigx, sigy, lo, hi):
+    """One art-pixel size (float, searched in [lo, hi]) for both axes, plus an offset per axis: the colour should
+    change only on grid lines, so the best grid leaves the least change energy inside cells. Keep the range narrow
+    around the size asked of ChatGPT (2p and 3p also hit grid lines)."""
+    sigx = sigx / (sigx.mean() or 1); sigy = sigy / (sigy.mean() or 1); best = None
     for p in np.arange(lo, hi, 0.01):
-        for off in np.arange(0, p, 0.25):
-            on = np.zeros(n, bool)
-            pos = np.round(np.arange(off, n + 1, p)).astype(int) - 1
-            on[pos[(pos >= 0) & (pos < n)]] = True
-            sc = sig[~on].mean()
-            if best is None or sc < best[0]: best = (sc, p, off)
-    return best[1], best[2]
+        sx, ox = _period_scores(sigx, p); sy, oy = _period_scores(sigy, p)
+        if best is None or sx + sy < best[0]: best = (sx + sy, p, ox, oy)
+    return best[1:]
 
 
 def pixelate(raw, block=4, colors=0):
     a = np.asarray(Image.open(raw).convert("RGB"))
     # ChatGPT draws "4 x 4 blocks" at 3.9-4.1 px and drifts, so search a float size near the nominal one.
     nom = block or 4
-    px, ox = find_period(edge_signal(a, 1), nom * .9, nom * 1.1); py, oy = find_period(edge_signal(a, 0), nom * .9, nom * 1.1)
+    px, ox, oy = find_period(edge_signal(a, 1), edge_signal(a, 0), nom * .9, nom * 1.1); py = px
     h, w = a.shape[:2]; W, H = int((w - ox) // px), int((h - oy) // py)
     out = np.zeros((H, W, 4), np.uint8)
     xs = [(int(round(ox + i * px)), int(round(ox + (i + 1) * px))) for i in range(W)]
