@@ -27,6 +27,7 @@ const BALIAS = {
   dragon: { "atk-fireball": "atk-spit", "atk-stare": "atk-gust", "atk-nova": "atk-dive" },
   wraith: { "atk-cage": "atk-volley", "atk-decoy": "cast", "atk-upper": "atk-claw", "atk-drop": "atk-blink", "atk-fog": "atk-cage", "fx-fog": "fx-rune" },
 };
+BALIAS.mushroom = { "atk-spore": "atk-feast", "atk-plant": "atk-rally", "atk-hide": "atk-enrage", "fx-cap": "fx-sprout", "fx-sporebomb": "fx-spore-cloud" };
 BALIAS.sandworm = { "atk-breach": "atk-ambush", "atk-maw": "atk-gulp" };
 BALIAS.boar = { "atk-scrape": "atk-charge", "atk-stuck": "stagger", "atk-flip": "stagger", "fx-piglet": "fx-dust" };
 BALIAS.boar2 = BALIAS.boar3 = BALIAS.boar; BALIAS.wraithclone = BALIAS.wraith; // extra bodies share the art
@@ -401,22 +402,35 @@ const BCFG = {
     }
   },
   // Signature: SHROOMLING STREAM. A small mushroom pops out every 3 / 2 / 1.5 s (at most 6) to nip and pester you.
+  // v2 (Design/Boss-Movesets-v2.md 3.5), Lv 4. Signature: SPORE BOMB. A spore sticks to you for 3 s, then bursts into a
+  // cloud that stays 8 s; dashing does not shake it off, so carry it away from the fight and come back.
+  //   Feast race: three Shroomlings waddle to him along marked paths; each one that arrives is eaten (+5 % HP). Kill them on the way.
+  //   Variable hop: 2-3 hops whose landing ring follows you until 0.2 s before; each landing sends a low spore ring (jump it).
+  //     Run too far and he leaps high and comes down on you.
+  //   Phase 2: power caps (three big caps; while one stands Shroomlings come twice as fast; chopping one puffs spores),
+  //     cap spin with spore lanes (four lines of spores that stay 5 s, then a second spin crosses them).
+  //   Phase 3: hide in the court (smoke; he shrinks among six fake kings that walk like him; the real one glints every 2 s;
+  //     hitting a fake pops a spore cloud, hitting him ends it), rally in two waves 0.4 s apart.
   mushroom: {
-    scale: 2, r: 50, h: 135, enrageSeq: "atk-enrage", wcol: "rgba(255,200,215,.9)", hw: 32, hh: 12, spd: 68, phases: [.66, .33], pace: 1.1, idle: [1.4, 1.2, 1.0],
-    ms: { dormant: 750, idle: 220, move: 160 },
-    always: (b, dt) => shroomStream(b, dt),
+    scale: 2, r: 50, h: 135, enrageSeq: "atk-enrage", wcol: "rgba(255,200,215,.9)", hw: 32, hh: 12, spd: 68, phases: [.66, .33], pace: 1.1, idle: [1.1, .95, .8],
+    ms: { dormant: 750, idle: 220, move: 160 }, punish: ["hop", "spore"],
+    always: (b, dt) => { shroomStream(b, dt); sporeTick(b, dt); courtCheck(b) },
+    dmgMul: (b, o) => { const a = b.act; if (!o.peek && a && a.k === "court" && a.stages[a.si].ev === "courtGo") { popText(b.x, b.y - 90, "FOUND YOU!", "#ffe27a", true); jumpStage(b, a, a.si + 1) } return 1 },
     atk: {
-      // Feast: drags a nearby Shroomling in and eats it (+3 % HP). Kill them to stop it.
-      feast: { seq: "atk-feast", t: [.4, .5, .2, .2, .9], rng: [0, 900], cd: 7, w: 2, can: b => b.hp < b.mhp * .97 && !!nearShroom(b, 340),
-        tell: (b, a) => { a.food = nearShroom(b, 340); if (a.food) { a.food.stagger = 2; a.food.st = "rec"; a.food.t = 2; /* no bites while it is dragged in */ a.fx0 = a.food.x; a.fy0 = a.food.y; telegraph(b, { x: a.food.x, y: a.food.y, r: 40, t: .9, col: "125,255,176" }) } }, /* green ring: the mushroom it is about to eat (kill it first) */
-        tick: (b, a) => { const e = a.food; if (!e || e.dead || a.si > 1) return; const k = clamp(a.st / (a.stages[a.si].d / a.spd * a.tellK), 0, 1) * .5 + (a.si === 1 ? .5 : 0); e.x = lerp(a.fx0, b.x + b.face * 30, k); e.y = lerp(a.fy0, b.y, k); if (Math.random() < .5) part({ x: e.x, y: e.y - 14, life: .3, size: 4, col: "#ffd0e0", add: 1 }) },
-        strike: (b, a) => { const e = a.food; if (!e || e.dead) return; e.dead = true; e.deadT = 0; e.quiet = 1; const h = Math.round(b.mhp * .03); b.hp = Math.min(b.mhp, b.hp + h); b.lastHp = b.hp; if (window.NET) NET.heal(b, h); popText(b.x, b.y - b.h - 20, "+" + h, "#7dffb0", true); snd("spore-burst", { rate: .7 }); burst(b.x + b.face * 30, b.y - 60, 14, ["#ffd0e0", "#d85a6a", "#ffffff"], 200, .5, 5) } },
-      hop: { seq: "atk-hop", eseq: "atk-ehop", stages: (b, a) => bounceSt(nPh(b, [2, 3, 3]), a.hopK = Math.max(1, .8 * a.spd)), /* each landing mark shows at least 0.4 s, also enraged */ rng: [0, 520], cd: 4, w: 3 },
-      // Cap spin (phase 2): spins like a top around the arena, bouncing off walls, then is dizzy.
+      feast: { seq: "atk-feast", t: [.4, .5, .2, .2, .9], rng: [0, 900], cd: 9, w: 2, can: b => b.hp < b.mhp * .97, strike: b => feastRace(b) },
+      hop: { seq: "atk-hop", eseq: "atk-ehop", stages: (b, a) => hopSt(b, a, nPh(b, [2, 3, 3]), a.hopK = Math.max(1, .8 * a.spd)), rng: [0, 2000], cd: 4, w: 3 },
+      // Spore bomb: a lobbed spore; where it lands on you it sticks (see sporeTick), elsewhere it puffs a small cloud.
+      spore: { seq: "atk-spore", stages: (b, a) => stdA(b, a, .4, .35, .1, .2, 1.0), rng: [120, 750], cd: 7, w: 2, tg: b => ({ x: BT.x, y: BT.y, r: 46, at: h => { if (h.life - h.t > .2) { h.x = BT.x; h.y = BT.y } } }),
+        strike: (b, a) => { const p = bFront(b, a.seq, 6, .6), q = a.tgH && a.tgH[0] || BT; snd("spore-burst", { rate: .8 }); lobTo(b, p.x, p.y, q.x, q.y, .55, 120, "fx-sporebomb", l => sporeLand(b, l.tx, l.ty), "#d85a6a", 0) } },
+      caps: { seq: "atk-plant", ph: 2, stages: (b, a) => stdA(b, a, .45, .35, .1, .3, 1.0), rng: [0, 900], cd: 12, w: 2, can: b => myFoes(b, "powercap").length < 2, strike: b => plantCaps(b) },
+      // Cap spin (phase 2): spits four spore lanes, spins like a top bouncing off walls, then spins once more across the lanes.
       spin: { seq: "atk-spin", eseq: "atk-espin", ph: 2, rng: [0, 700], cd: 7, w: 2, stages: () => [{ f: [0, 1], d: .5, tell: 1, face: 1, ev: "tell" }, { f: [2, 3], cyc: .06, d: 2.5, ev: "spinGo", tick: capSpin }, { f: [4, 5], cyc: .25, d: 1.5, rec: 1, ev: "dizzy" }],
+        next: b => (b.spin2 = !b.spin2) ? "spin" : null,
         tg: (b, a) => ({ shape: "line", x: b.x, y: b.y, ang: aimAt(a, () => angTo(b.x, b.y)), len: 520, w: b.r * 1.6 }),
-        spinGo: (b, a) => { a.ang = aimAt(a, () => angTo(b.x, b.y)); a.sring = telegraph(b, { r: b.r + 22, t: a.stages[a.si].d / a.spd, snd: 0, glint: 0 }); /* follows the spinning cap (capSpin) */ snd("boss-roar", { rate: 1.7, vol: .4 }) }, dizzy: (b, a) => { if (a.sring) a.sring.t = a.sring.life; popText(b.x, b.y - b.h - 20, "DIZZY", "#ffe27a", true) } },
-      // Rally (phase 3): every Shroomling jumps at you at once.
+        spinGo: (b, a) => { if (!b.spin2) sporeLanes(b); a.ang = aimAt(a, () => angTo(b.x, b.y)); a.sring = telegraph(b, { r: b.r + 22, t: a.stages[a.si].d / a.spd, snd: 0, glint: 0 }); /* follows the spinning cap (capSpin) */ snd("boss-roar", { rate: 1.7, vol: .4 }) },
+        dizzy: (b, a) => { if (a.sring) a.sring.t = a.sring.life; if (!b.spin2) popText(b.x, b.y - b.h - 20, "DIZZY", "#ffe27a", true); else jumpStage(b, a, a.stages.length) } },
+      court: { seq: "atk-hide", ph: 3, rng: [0, 900], cd: 14, w: 2, stages: () => [{ f: 0, d: .4, tell: 1, face: 1, ev: "tell" }, { seq: "move", f: [0, 1, 2, 3, 4, 5], cyc: .16, d: 6, ev: "courtGo", tick: courtTick }, { f: [4, 5], d: .3, ev: "courtOut" }, { f: 5, d: .8, rec: 1 }] },
+      // Rally (phase 3): every Shroomling jumps at you, in two waves 0.4 s apart.
       rally: { seq: "atk-rally", ph: 3, t: [.5, .4, .2, .2, .9], rng: [0, 900], cd: 8, w: 2, can: b => myFoes(b, "shroomling").length >= 2, strike: b => rallyShrooms(b) }
     }
   },
@@ -779,7 +793,7 @@ function clodHop(b, x, y, n) {
 EDEF.shroomling = { n: "Shroomling", hp: 18, atk: 6, sp: 110, r: 11, h: 26, gold: 1, ai: "melee", col: "#d85a6a", col2: "#f2e6d0", parry: true };
 function shroomStream(b, dt) {
   if (b.mode === "phase") return;
-  if ((b.spawnT = (b.spawnT ?? 1.5) - dt) <= 0) { b.spawnT = nPh(b, [3, 2, 1.5]); const q = spotNear(b.x, b.y, 70, 120); if (q) { const e = bspawn(b, "shroomling", q.x, q.y, 6, "fx-sprout"); if (e) { e.cd = .8; e.onDie = x => { if (!x.quiet && b.phase > 1 && b.state === "fight") bpool(b, x.x, x.y, "fx-spore-cloud", 40, 2.5, b.atk * .25, { delay: .3, fx: { ms: 140, hold: [3, 4], end: 1, k: .9 } }) } } } }
+  if ((b.spawnT = (b.spawnT ?? 1.5) - dt) <= 0) { b.spawnT = nPh(b, [3, 2, 1.5]) * (myFoes(b, "powercap").length ? .5 : 1); const q = spotNear(b.x, b.y, 70, 120); if (q) { const e = bspawn(b, "shroomling", q.x, q.y, 6, "fx-sprout"); if (e) { e.cd = .8; e.onDie = x => { if (!x.quiet && b.phase > 1 && b.state === "fight") bpool(b, x.x, x.y, "fx-spore-cloud", 40, 2.5, b.atk * .25, { delay: .3, fx: { ms: 140, hold: [3, 4], end: 1, k: .9 } }) } } } }
   for (const e of myFoes(b, "shroomling")) if (e.rally) { const r = e.rally; r.t += dt; const k = Math.min(1, r.t / .7); e.x = lerp(r.sx, r.tx, k); e.y = lerp(r.sy, r.ty, k); e.z = Math.sin(Math.PI * k) * 70; e.vz = 0; if (k >= 1) { e.z = 0; e.rally = null; areaHit(b, r.tx, r.ty, 32, .5); burst(r.tx, r.ty, 6, ["#d85a6a", "#ffffff"], 120, .3, 4) } }
 }
 const nearShroom = (b, r) => myFoes(b, "shroomling").filter(e => dist(e.x, e.y, b.x, b.y) < r).sort((p, q) => dist(p.x, p.y, b.x, b.y) - dist(q.x, q.y, b.x, b.y))[0];
@@ -791,7 +805,54 @@ function capSpin(b, a, dt) {
   if ((a.hitT = (a.hitT || 0) - dt) <= 0 && edist(b.x, b.y, P.x, P.y) < b.r + 14) { a.hitT = .6; hurtPlayer(b.atk, b) }
   if (Math.random() < .5) part({ x: b.x + rand(-b.r, b.r), y: b.y - rand(10, 60), vx: rand(-80, 80), vy: -rand(20, 60), life: .4, size: 5, col: pick(["#ffd0e0", "#f2e6d0"]) });
 }
-function rallyShrooms(b) { snd("boss-roar", { rate: 1.8, vol: .5 }); for (const e of myFoes(b, "shroomling")) { const q = ahead(.6, rand(.5, 1), 40); bmark(b, q.x, q.y, 32, .7, null, "rgba(255,120,150,.45)"); e.rally = { sx: e.x, sy: e.y, tx: q.x, ty: q.y, t: 0 }; e.stagger = .9 } }
+function rallyShrooms(b) { snd("boss-roar", { rate: 1.8, vol: .5 }); myFoes(b, "shroomling").forEach((e, i) => { const go = () => { if (e.dead) return; const q = ahead(.6, rand(.5, 1), 40); bmark(b, q.x, q.y, 32, .7, null, "rgba(255,120,150,.45)"); e.rally = { sx: e.x, sy: e.y, tx: q.x, ty: q.y, t: 0 }; e.stagger = .9 }; if (i % 2) bq(b, .4, go); else go() }) } // two waves
+// Feast race: three Shroomlings walk to the king along marked paths; any that arrives is eaten (+5 % HP).
+function feastRace(b) { snd("boss-roar", { rate: 1.6, vol: .5 }); popText(b.x, b.y - b.h - 20, "FEAST!", "#7dffb0", true);
+  for (let i = 0; i < 3; i++) { const q = spotNear(b.x, b.y, 300, 400), e = q && bspawn(b, "shroomling", q.x, q.y, 99, "fx-sprout"); if (!e) continue; e.feast = 1;
+    telegraph(b, { shape: "line", x: e.x, y: e.y, ang: Math.atan2(b.y - e.y, b.x - e.x), len: dist(e.x, e.y, b.x, b.y), w: 22, t: 4, snd: 0, glint: 0, col: "125,255,176" }) } }
+function feastTick(b, dt) {
+  for (const e of myFoes(b, "shroomling")) { if (!e.feast) continue; e.stagger = .2; const g = dist(e.x, e.y, b.x, b.y);
+    if (g > b.r + 12) { moveEnt(e, (b.x - e.x) / g * 75 * dt, (b.y - e.y) / g * 75 * dt); e.face = b.x < e.x ? -1 : 1; continue }
+    e.dead = true; e.deadT = 0; e.quiet = 1; if (b.state !== "fight") continue; const h = Math.round(b.mhp * .05); b.hp = Math.min(b.mhp, b.hp + h); b.lastHp = b.hp; if (window.NET) NET.heal(b, h);
+    popText(b.x, b.y - b.h - 20, "+" + h, "#7dffb0", true); snd("spore-burst", { rate: .7 }); burst(b.x + b.face * 30, b.y - 60, 14, ["#ffd0e0", "#d85a6a", "#ffffff"], 200, .5, 5) } }
+// Variable hop: the landing ring follows you until 0.2 s before he lands; far away, the first hop is a high leap onto you.
+const hopSt = (b, a, n, k) => { a.far = dist(b.x, b.y, BT.x, BT.y) > 520; const s = [{ f: 0, d: .3, tell: 1, face: 1 }, { f: 1, d: .3, tell: 1, face: 1 }];
+  for (let i = 0; i < n; i++) s.push({ f: 2, d: (i || !a.far ? .55 : 1) * k, ev: "shHop", tick: hopTrack }, { f: 3, d: .14 }); s.push({ f: [4, 5], d: .9, rec: 1 }); return s };
+BEV.shHop = (b, a) => { const far = a.far && !a.hops, dur = (far ? 1 : .5) * (a.hopK || 1) / a.spd, q = far ? { x: BT.x, y: BT.y } : ahead(.4, rand(0, 1), 25); a.hops = (a.hops || 0) + 1;
+  if (!walkable(q.x, q.y)) { q.x = BT.x; q.y = BT.y } snd("jump", { rate: far ? .5 : .7 }); if (far) popText(b.x, b.y - b.h - 20, "HERE I COME!", "#ffd0e0", true);
+  a.hm = telegraph(b, { x: q.x, y: q.y, r: b.r * 1.4, t: dur }); bjump(b, q.x, q.y, dur, far ? 260 : 110, () => { shake(.45); snd("boss-slam", { rate: 1.3 }); bfx(b, "fx-stars", b.x, b.y - 20, { ms: 45 }); areaHit(b, b.x, b.y, b.r * 1.4 - 8, 1); bwave(b, b.x, b.y, "fx-shockwave", { sp: 260, low: 1 }) }, true) };
+function hopTrack(b, a, dt) { const j = b.jump; if (!j || j.dur - j.t <= lockT(b)) return; const g = dist(j.tx, j.ty, BT.x, BT.y), m = 260 * dt; if (g < 1) return;
+  const k = Math.min(1, m / g), x = j.tx + (BT.x - j.tx) * k, y = j.ty + (BT.y - j.ty) * k; if (!walkable(x, y)) return; j.tx = x; j.ty = y; if (a.hm) { a.hm.x = x; a.hm.y = y } }
+// SPORE BOMB: lands on you = sticks 3 s (dashing does not remove it), then an 8 s cloud where you stand.
+function sporeLand(b, x, y) { if (!P.dead && !P.pin && P.z < 10 && dist(P.x, P.y, x, y) < 50) { b.sporeT = 3; popText(P.x, P.y - 90, "SPORE BOMB! CARRY IT AWAY", "#ff9ab0", true); snd("spore-burst", { rate: 1.3 }) }
+  else bpool(b, x, y, "fx-spore-cloud", 40, 2.5, b.atk * .25, { delay: .2, fx: { ms: 140, hold: [3, 4], end: 1, k: .9 } }) }
+function sporeTick(b, dt) { feastTick(b, dt); if (!(b.sporeT > 0)) return; if (b.state !== "fight" || P.dead) { b.sporeT = 0; return }
+  b.sporeT -= dt; if (Math.random() < .4) part({ x: P.x + rand(-10, 10), y: P.y - rand(30, 60), vy: -rand(10, 40), life: .4, size: 4, col: pick(["#ff9ab0", "#d85a6a"]) });
+  if (b.sporeT <= 0) { snd("spore-burst", { rate: .6 }); burst(P.x, P.y - 30, 16, ["#ff9ab0", "#d85a6a", "#ffffff"], 220, .5, 5); bpool(b, P.x, P.y, "fx-spore-cloud", 80, 8, b.atk * .3, { delay: .15, fx: { ms: 140, hold: [3, 4], end: 1, k: 1.4 } }) } }
+// Spore lanes: four lines of spores from the king that stay 5 s.
+function sporeLanes(b) { const q0 = rand(0, 1.57); for (let i = 0; i < 4; i++) { const q = q0 + i * 1.571; telegraph(b, { shape: "line", x: b.x, y: b.y, ang: q, len: 420, w: 50, t: .6, snd: 0 });
+  for (let d = 70; d <= 420; d += 60) { const x = b.x + Math.cos(q) * d, y = b.y + Math.sin(q) * d * .75; if (walkable(x, y)) bpool(b, x, y, "fx-spore-cloud", 30, 5.6, b.atk * .25, { delay: .6, fx: { ms: 140, hold: [3, 4], end: 1, k: .7 } }) } } }
+// Power caps (phase 2): while one stands Shroomlings come twice as fast; a chopped cap puffs spores.
+EDEF.powercap = { n: "Power Cap", hp: 40, atk: 0, sp: 0, r: 18, h: 44, gold: 0, ai: "egg", col: "#d85a6a", col2: "#f2e6d0", parry: false, think: () => { }, draw: drawCap };
+function plantCaps(b) { snd("spore-burst", { rate: .5 }); for (let i = 0; i < 3; i++) { const q = spotNear(b.x, b.y, 140, 280), e = q && bspawn(b, "powercap", q.x, q.y, 3, "fx-sprout"); if (e) e.onDie = x => { if (!x.quiet) bpool(b, x.x, x.y, "fx-spore-cloud", 50, 1.5, b.atk * .25, { delay: .25, fx: { ms: 120, hold: [3, 4], end: 1, k: 1 } }) } } }
+function drawCap(e) { const k = e.dead ? Math.max(0, 1 - e.deadT / .45) : 1; if (k <= 0) return; shadow(e.x, e.y, 18, .3 * k); const q = e.minion;
+  cx.save(); cx.globalAlpha = k; cx.translate(Math.round(e.x), Math.round(e.y - e.z)); const f = e.flash > 0 ? { tint: "#ffffff", tintA: .6 } : {};
+  if (!(q && drawBFrame(q.id, "fx-cap", bCount(q.id, "fx-cap") - 1, 0, 0, bScale(q, "fx-cap") * 1.4, 1, f))) { cx.fillStyle = "#f2e6d0"; cx.fillRect(-5, -24, 10, 24); cx.fillStyle = e.flash > 0 ? "#ffffff" : "#d85a6a"; cx.beginPath(); cx.ellipse(0, -28, 20, 13, 0, 0, 6.283); cx.fill() }
+  cx.restore() }
+// Hide in the court (phase 3): he shrinks among six fake kings; the real one glints every 2 s. A hit on him ends it (dmgMul).
+EDEF.fakeking = { n: "Fake King", hp: 1, atk: 0, sp: 0, r: 24, h: 70, gold: 0, ai: "egg", col: "#d85a6a", col2: "#f2e6d0", parry: false, think: () => { }, draw: drawFakeKing };
+function drawFakeKing(e) { const k = e.dead ? Math.max(0, 1 - e.deadT / .3) : 1, q = e.minion; if (k <= 0 || !q) return; shadow(e.x, e.y, 26, .3 * k);
+  cx.save(); cx.globalAlpha = k; drawBFrame(q.id, "move", Math.floor(T * 1000 / 160) % bCount(q.id, "move"), e.x, e.y - e.z, 1.1 * seqK(q.id, "move"), e.face || 1, e.flash > 0 ? { tint: "#ffffff", tintA: .6 } : {}); cx.restore() }
+BEV.courtGo = b => { snd("spore-burst", { rate: .4, vol: 1 }); burst(b.x, b.y - 40, 30, ["#ffd0e0", "#f2e6d0", "#ffffff"], 260, .7, 8); b.cfg.scale0 ??= b.cfg.scale; b.cfg.scale = 1.1; b.glintT = 2;
+  for (let i = 0; i < 6; i++) { const q = spotNear(b.x, b.y, 60, 220), e = q && bspawn(b, "fakeking", q.x, q.y, 6); if (!e) continue; e.goal = q;
+    e.onDie = x => { if (x.quiet) return; popText(x.x, x.y - 70, "FAKE!", "#ff9ab0", true); bpool(b, x.x, x.y, "fx-spore-cloud", 55, 2.5, b.atk * .3, { delay: .15, fx: { ms: 140, hold: [3, 4], end: 1, k: 1 } }) } } };
+function courtTick(b, a, dt) { // everyone walks to new spots near you; the real king glints every 2 s
+  for (const e of [b, ...myFoes(b, "fakeking")]) { if (!e.goal || dist(e.x, e.y, e.goal.x, e.goal.y) < 20) e.goal = spotNear(BT.x, BT.y, 90, 260) || { x: e.x, y: e.y }; const g = dist(e.x, e.y, e.goal.x, e.goal.y);
+    if (g > 1) { moveEnt(e, (e.goal.x - e.x) / g * 95 * dt, (e.goal.y - e.y) / g * 95 * dt); e.face = e.goal.x < e.x ? -1 : 1 } }
+  if ((b.glintT -= dt) <= 0) { b.glintT = 2; b.glint = .15; snd("telegraph", { rate: 1.6, vol: .3 }) } }
+BEV.courtOut = b => courtEnd(b);
+function courtEnd(b) { if (b.cfg.scale0) { b.cfg.scale = b.cfg.scale0; b.cfg.scale0 = null } b.goal = null; for (const e of myFoes(b, "fakeking")) { e.dead = true; e.deadT = 0; e.quiet = 1; burst(e.x, e.y - 30, 8, ["#ffd0e0", "#ffffff"], 150, .4, 4) } }
+const courtCheck = b => { if (b.cfg.scale0 && !(b.act && b.act.k === "court")) courtEnd(b) }; // cancelled or died mid-hide
 
 /* ---------- Scarab Queen and King ---------- */
 EDEF.egg = { n: "Egg", hp: 1, atk: 0, sp: 0, r: 13, h: 24, gold: 0, ai: "egg", col: "#f2e6c8", col2: "#d8b878", parry: false, think: () => { }, draw: drawEgg };
