@@ -1,0 +1,122 @@
+{
+ "area": "meadows",
+ "src": "~/er-local/art-raw/v2/world/meadows",
+ "seed": 1,
+ "ground": {
+  "floor": {
+   "file": "meadows-ground-px.png",
+   "box": 0
+  },
+  "floor2": {
+   "file": "meadows-ground-px.png",
+   "box": 1
+  },
+  "path": {
+   "file": "meadows-ground-px.png",
+   "box": 2
+  },
+  "rock": {
+   "file": "meadows-ground-px.png",
+   "box": 3
+  },
+  "woods": {
+   "file": "meadows-ground-px.png",
+   "box": 4
+  }
+ },
+ "anim": {
+  "water": {
+   "file": "meadows-ground-px.png",
+   "box": 5,
+   "ms": 180
+  }
+ },
+ "props": [
+  {
+   "file": "meadows-props-1-px.png",
+   "min": 20,
+   "names": [
+    "tree-oak",
+    "tree-birch",
+    "tree-dead",
+    "bush",
+    "stump",
+    "log",
+    "mushrooms",
+    "flowers",
+    "grass-tuft"
+   ]
+  }
+ ],
+ "prop_info": {
+  "tree-oak": {
+   "foot": [
+    22,
+    10
+   ]
+  },
+  "tree-birch": {
+   "foot": [
+    12,
+    8
+   ]
+  },
+  "tree-dead": {
+   "foot": [
+    18,
+    8
+   ]
+  },
+  "bush": {
+   "foot": [
+    26,
+    8
+   ]
+  },
+  "stump": {
+   "foot": [
+    22,
+    8
+   ]
+  },
+  "log": {
+   "foot": [
+    56,
+    10
+   ]
+  },
+  "mushrooms": {
+   "flat": true
+  },
+  "flowers": {
+   "flat": true
+  },
+  "grass-tuft": {
+   "flat": true
+  }
+ },
+ "face": {
+  "cliff": {
+   "file": "meadows-faces-64-px.png",
+   "box": [
+    14,
+    63,
+    354,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  },
+  "woods": {
+   "file": "meadows-faces-64-px.png",
+   "box": [
+    14,
+    127,
+    354,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  }
+ }
+}
