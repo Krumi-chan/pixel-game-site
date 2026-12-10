@@ -124,7 +124,7 @@ const MOBILE = {
   ui() {
     const game = typeof mode !== "undefined" && mode === "game";
     if (game && this.on && !TOUCH.on) TOUCH.on = true; // ?mobile on a desktop, or a touch screen the game did not detect
-    this.el.hidden = !(game && this.on);
+    this.el.hidden = !(game && this.on); document.body.classList.toggle("mob", this.on); // body.mob: touch layout for other panels (chat)
     if (this.el.hidden) return;
     const shut = id => { const e = $(id); return e && !e.hidden };
     const busy = shut("#menu") || shut("#shop") || shut("#death") || (typeof CINE !== "undefined" && !!CINE) || (window.CHAT && CHAT.open) || (typeof P !== "undefined" && P.dead);

@@ -93,7 +93,7 @@ const NET = {
     if (!p.has || dist(p.x, p.y, m.x, m.y) > 400) { p.x = m.x; p.y = m.y } // first sight or a teleport: no slide
     const e = m.e || 0; if (e !== p.e) p.ek = T; // when it joined that fight: 2 s before the boss may target it
     if (m.eq && typeof m.eq === "object") { const q = {}; for (const k of ["weapon", ...GEAR.SLOTS]) if (typeof m.eq[k] === "string" && (GEAR.weapons[m.eq[k]] || GEAR.armor[m.eq[k]])) q[k] = m.eq[k]; if (typeof m.eq.dye === "string" && GEAR.DYES.some(d => d.id === m.eq.dye)) q.dye = m.eq.dye; p.eq = q } // their gear (sent when it changes and with the 2 s beat)
-    Object.assign(p, { tx: m.x, ty: m.y, z: ok(m.z) ? m.z : 0, vx: ok(m.vx) ? m.vx : 0, vy: ok(m.vy) ? m.vy : 0, aim: ok(m.aim) ? m.aim : 0, dead: !!m.d, a: String(m.a || "idle-down"), fl: !!m.fl, w: !!m.w, e, ci: 0, /* for now everyone is a Swordsman */ hn: String(m.n || "").slice(0, 14), has: true });
+    Object.assign(p, { tx: m.x, ty: m.y, z: ok(m.z) ? m.z : 0, vx: ok(m.vx) ? m.vx : 0, vy: ok(m.vy) ? m.vy : 0, aim: ok(m.aim) ? m.aim : 0, dead: !!m.d, a: String(m.a || "idle-down"), fl: !!m.fl, w: !!m.w, e, ci: 0, /* for now everyone is a Swordsman */ hn: String(m.n || "").slice(0, 14), lv: ok(m.lv) ? Math.max(1, Math.min(99, m.lv | 0)) : 0, has: true });
     if (Array.isArray(m.fx) && typeof peerFx === "function") for (const f of m.fx.slice(0, 8)) peerFx(p, f); // their swings and skills (js/game.js, COMBAT)
   },
   // The server's HP for one body: minus my own hits it has not counted yet. Max HP follows the number of fighters.
@@ -139,7 +139,7 @@ const NET = {
     if (this.sendT <= 0) {
       const fr = P.lastF || { a: "idle-down" }, e = Object.keys(this.eng).find(k => this.eng[k]) || 0;
       const eq = JSON.stringify(gear.eq()), sendEq = eq !== this.lastEq || this.beatT <= 0;
-      const st = { t: "st", x: Math.round(P.x), y: Math.round(P.y), z: Math.round(P.z), vx: Math.round(P.vx || 0), vy: Math.round(P.vy || 0), aim: +P.aim.toFixed(2), a: fr.a, fl: fr.flip ? 1 : 0, w: fr.wpn ? 1 : 0, ci: me.ci, n: me.name, d: P.dead ? 1 : 0, e }; if (sendEq) st.eq = gear.eq(); if (typeof FXOUT !== "undefined" && FXOUT.length) st.fx = FXOUT.splice(0, 8); /* my swings and skills, for the others (COMBAT) */ const s = JSON.stringify(st);
+      const st = { t: "st", x: Math.round(P.x), y: Math.round(P.y), z: Math.round(P.z), vx: Math.round(P.vx || 0), vy: Math.round(P.vy || 0), aim: +P.aim.toFixed(2), a: fr.a, fl: fr.flip ? 1 : 0, w: fr.wpn ? 1 : 0, ci: me.ci, n: me.name, d: P.dead ? 1 : 0, e }; if (window.RPG && RPG.lv) st.lv = RPG.lv; /* hero level, shown over my head in the other games (js/rpg.js) */ if (sendEq) st.eq = gear.eq(); if (typeof FXOUT !== "undefined" && FXOUT.length) st.fx = FXOUT.splice(0, 8); /* my swings and skills, for the others (COMBAT) */ const s = JSON.stringify(st);
       if (s !== this.lastSt || this.beatT <= 0) { this.ws.send(s); this.lastSt = s; this.sendT = .1; this.beatT = 2; if (sendEq) this.lastEq = eq }
     }
   },
@@ -227,9 +227,9 @@ const NET = {
     shadow(p.x, p.y, 13 * (1 - Math.min(.5, p.z / 120)), .3);
     if (p.dead) cx.globalAlpha = .5;
     const eq = Object.assign({}, GEAR.DEFAULT_EQ, p.eq), wp = GEAR.weapons[eq.weapon] || GEAR.weapons["wanderer-sword"]; // old clients send no gear: the wanderer look
-    drawHero(cx, p.x, p.y - p.z, SPRS, { a, i: p.dead ? A.frames - 1 : heroLoop(a), flip: p.fl, wpn: p.w }, wp.id, wp.accent || c.ac, { eq });
+    drawHero(cx, p.x, p.y - p.z, typeof heroPx === "function" ? heroPx() : SPRS, { a, i: p.dead ? A.frames - 1 : heroLoop(a), flip: p.fl, wpn: p.w }, wp.id, wp.accent || c.ac, { eq });
     cx.globalAlpha = 1;
-    txt(this.name(p), p.x, p.y - p.z - 66, 12, p.dead ? "#c8c0d8" : c.ac, "center");
+    txt((p.lv ? "Lv " + p.lv + " " : "") + this.name(p), p.x, p.y - p.z - 66, 12, p.dead ? "#c8c0d8" : c.ac, "center");
     if (window.CHAT) CHAT.drawBubble(p.id, p.x, p.y - p.z - 80);
   },
   // Other players on a map: dots in their class colour. k: map px per world px, (ox, oy): where world 0,0 lands.
