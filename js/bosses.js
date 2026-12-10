@@ -25,6 +25,7 @@ for (const [id, f] of Object.entries(BFILE)) bLoad1(id, f, 1); // a failed load 
 const BALIAS = {
   wraith: { "atk-cage": "atk-volley", "atk-decoy": "cast" },
 };
+BALIAS.boar = { "atk-scrape": "atk-charge", "atk-stuck": "stagger", "atk-flip": "stagger", "fx-piglet": "fx-dust" };
 BALIAS.boar2 = BALIAS.boar3 = BALIAS.boar; BALIAS.wraithclone = BALIAS.wraith; // extra bodies share the art
 Object.assign(BALIAS, NB.alias, typeof NB2 !== "undefined" ? NB2.alias : {});
 const bRes = (id, seq) => { const A = BATL[id]; return !A || A.j.seq[seq] ? seq : (BALIAS[id] || {})[seq] || seq };
@@ -326,29 +327,46 @@ const BCFG = {
     onEnrage: b => { b.cds.dive = 0; toastMsg("BURNING SKY: lava rings the arena!"); for (let i = 0; i < 10; i++) { const q = i / 10 * 6.283, x = b.hx + Math.cos(q) * 470, y = b.hy + Math.sin(q) * 320; if (walkable(x, y)) bpool(b, x, y, "fx-meteor-hit", 60, 120, b.atk * .4, { fill: "rgba(255,110,50,.4)", cols: ["#ffb86a", "#ff7a3a"], bfx: null, lava: 1 }) } },
     onPhase: (b, n) => { if (n === 3) for (let i = 0; i < 4; i++) { const q = i * 1.57 + .4; bpool(b, b.hx + Math.cos(q) * 200, b.hy + Math.sin(q) * 130, "fx-meteor-hit", 56, 60, b.atk * .4, { fill: "rgba(255,110,50,.4)", cols: ["#ffb86a", "#ff7a3a"], bfx: null, lava: 1 }) } }
   },
-  // Signature: BOAR PACK. Three boars (boar, boar2, boar3), each with its own HP, and pure brute force: nothing gets them
-  // stuck. At most two attack at once. A boar below a third of its HP is enraged: every charge it makes is a stampede that
-  // the other boars join, and it does nothing but charge.
+  // v2 (Design/Boss-Movesets-v2.md 3.4), Lv 2, the TUTORIAL boss: in phase 1 only one boar attacks at a time, rests are long and
+  // there are no held timings or dodge punishes. From phase 2 the full pack plays by the v2 rules.
+  //   Scrape-count charge: scrapes the ground 1-3 times (always 1 in phase 1), then charges along a lane that tracks until 0.2 s
+  //     before it runs. Enraged: one 35 degree turn toward you mid-charge (dust puff + snort). A charge into a wall or rock sticks
+  //     its tusks for 2 s: back exposed, +50 % damage.
+  //   Face flip: a parry or a charged hit during a charge flips it on its back for 3 s (+50 % damage).
+  //   PACK BOND: when a boar falls the others eat its quills: they heal 30 % and fight 10 % faster.
+  //   Phase 2: quill burst (a ring of quills, some stick as mines), piglet stampede (lanes flash 0.8 s, one gap).
+  //   Phase 3: rage stomp x3, then a short charge at you.
   boar: {
     scale: 2, r: 54, h: 100, enrageSeq: "atk-rager", wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.1, .95, .8],
-    ms: { dormant: 650, idle: 200, move: 110 },
-    always: (b, dt) => updMines(b, dt),
-    busy: b => !b.enraged && b.mates.filter(m => m.act && m.state === "fight").length >= 2,
+    ms: { dormant: 650, idle: 200, move: 110 }, punish: ["tusk", "lunge"],
+    always: (b, dt) => { updMines(b, dt); if (b.flipReq && b.state === "fight" && b.mode !== "phase") { b.flipReq = 0; boarFlip(b) } },
+    busy: b => !b.enraged && b.mates.filter(m => m.act && m.state === "fight" && m.act.k !== "close").length >= (b.phase < 2 ? 1 : 2),
+    dmgMul: (b, o) => { const a = b.act; if (!o.peek && a && a.k === "charge" && a.stages[a.si].ev === "strike" && P.atkT > 0 && P.chgLv >= 2) b.flipReq = 1; return (a && a.stages[a.si].ev === "stuck") || (b.flipped && b.stagger > 0) ? 1.5 : 1 },
+    onMateDie: b => { for (const m of b.team) if (!m.dead && m.state === "fight") { const h = Math.round(m.mhp * .3); m.hp = Math.min(m.mhp, m.hp + h); m.lastHp = m.hp; m.bond = (m.bond || 0) + 1; if (window.NET) NET.heal(m, h); popText(m.x, m.y - m.h - 20, "+" + h, "#7dffb0", true); burst(m.x, m.y - 50, 12, ["#8ac86a", "#ffffff"], 200, .5, 5) } toastMsg("PACK BOND: the boars eat their fallen kin's quills!") },
     atk: {
-      charge: { seq: "atk-charge", eseq: "atk-echarge", rng: [0, 700], cd: 4, w: 3, spam: 1, reps: [1, 2, 3], stages: () => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "aim" }, { f: [2, 3], cyc: .08, d: 1.1, ev: "strike", tick: boarRun }, { f: 1, d: .4, tell: 1, ev: "reaim", to: 2 }, { f: [4, 5], d: 1.2, rec: 1 }],
-        tell: b => { snd("boss-roar", { rate: 1.6, vol: .3 }); for (let i = 0; i < 8; i++) part({ x: b.x - b.face * 30, y: b.y, vx: -b.face * rand(40, 120), vy: -rand(20, 70), life: .5, size: 6, col: pick(["#b8d79a", "#d8c8a0"]) }) }, // hoof scrape
-        aim: (b, a) => aimLane(b, a, 560), strike: (b, a) => { snd("boss-roar", { rate: 1.4, vol: .5 }); if ((b.enraged || b.phase > 1) && !a.joined) stampede(b) } }, /* from phase 2 the pack charges together (crossing lanes) */
-      // Tusk sweep: 180 degrees in front.
-      tusk: { seq: "atk-tusk", t: [.35, .3, .12, .15, .8], rng: [0, 160], cd: 2, w: 3, can: calm, tell: (b, a) => { a.arc = 125 }, strike: (b, a) => { fxFront(b, a, "fx-smear", { ms: 45 }); snd("swing-heavy", { rate: .9 }); arcHit(b, 125, Math.PI / 2, 1.1) } },
-      // Quill mines: quills stick in the ground (step on one and it hurts); a charge through them launches them at you.
-      mines: { seq: "atk-mines", t: [.35, .35, .15, .15, .8], rng: [0, 650], cd: 5, w: 2, can: b => calm(b) && b.mines.length < 10, strike: (b, a) => {
-        const p = bFront(b, a.seq, 2, .5); snd("swing", { rate: .7 }); for (let i = 0; i < nPh(b, [5, 6, 7]); i++) { const q = ahead(.5, rand(0, 1), 150); lobTo(b, p.x, p.y - 20, q.x, q.y, .5 + i * .05, 110, "fx-thorn", l => { if (walkable(l.tx, l.ty)) b.mines.push({ x: l.tx, y: l.ty, t: 0 }) }) } } },
+      charge: { seq: "atk-charge", eseq: "atk-echarge", rng: [0, 700], cd: 4, w: 3, spam: 1, reps: [1, 2, 3], held: 0,
+        stages: (b, a) => { const n = b.phase < 2 ? 1 : pick(nPh(b, [[1], [1, 3], [2, 3]])), s = []; for (let i = 0; i < n; i++) s.push({ seq: "atk-scrape", f: [0, 1], cyc: .16, d: .32, tell: 1, face: 1, ev: "scrape" });
+          a.runI = n + 1; a.stuckI = n + 3; return s.concat([{ f: 1, d: .4, tell: 1, face: 1, ev: "aim", tick: (b, a) => { if (a.stages[a.si].d / a.spd * a.tellK - a.st > lockT(b)) aimLane(b, a, 560, ahead(.3, .5)) } },
+            { f: [2, 3], cyc: .08, d: 1.1, ev: "strike", tick: boarRun }, { f: 1, d: .4, tell: 1, ev: "reaim" }, { seq: "atk-stuck", f: [0, 1], cyc: .2, d: 2, rec: 1, ev: "stuck" }, { f: [4, 5], d: 1.2, rec: 1 }]) },
+        scrape: b => { snd("boss-roar", { rate: 1.6, vol: .3 }); for (let i = 0; i < 8; i++) part({ x: b.x - b.face * 30, y: b.y, vx: -b.face * rand(40, 120), vy: -rand(20, 70), life: .5, size: 6, col: pick(["#b8d79a", "#d8c8a0"]) }) }, // count the scrapes
+        aim: (b, a) => aimLane(b, a, 560, ahead(.3, .5)), strike: (b, a) => { a.turned = 0; snd("boss-roar", { rate: 1.4, vol: .5 }); if ((b.enraged || b.phase > 1) && !a.joined) stampede(b) },
+        stuck: b => { shake(.4); snd("boss-slam", { rate: 1.2 }); popText(b.x, b.y - b.h - 20, "STUCK!", "#ffe27a", true); burst(b.x + b.face * b.r, b.y - 20, 14, ["#ffffff", "#a8784a"], 200, .4, 5) } }, /* from phase 2 the pack charges together (crossing lanes) */
+      // Tusk sweep: 180 degrees in front; the knockback throws you toward its quill mines.
+      tusk: { seq: "atk-tusk", stages: (b, a) => stdA(b, a, .35, .3, .12, .15, .8), rng: [0, 160], cd: 2, w: 3, can: calm, tell: (b, a) => { a.arc = 125 }, strike: (b, a) => { fxFront(b, a, "fx-smear", { ms: 45 }); snd("swing-heavy", { rate: .9 }); if (arcHit(b, 125, Math.PI / 2, 1.1) === true && !P.dead) tossHero(angP(b.x, b.y), 70, 220) } },
+      // Quill mines: quills stick in the ground (step on one and it hurts); a charge through them launches them at you. Phase 2: a ring of quills flies out too.
+      mines: { seq: "atk-mines", stages: (b, a) => stdA(b, a, .35, .35, .15, .15, .8), rng: [0, 650], cd: 5, w: 2, can: b => calm(b) && b.mines.length < 10, multi: 1, strike: (b, a) => {
+        const p = bFront(b, a.seq, 2, .5); snd("swing", { rate: .7 }); for (let i = 0; i < nPh(b, [4, 5, 6]); i++) { const q = ahead(.5, rand(0, 1), 150); lobTo(b, p.x, p.y - 20, q.x, q.y, .5 + i * .05, 110, "fx-thorn", l => { if (walkable(l.tx, l.ty)) b.mines.push({ x: l.tx, y: l.ty, t: 0 }) }) }
+        if (b.phase > 1) bq(b, .15, () => ringShot(b, "fx-thorn", b.x, b.y - 30, 8 + 2 * coop(b), 250, { r: 9, reflect: false, life: 1.6, bfx: { rot: "dir" } })) } },
       // Root toss: a clod of earth that bounces toward you three times.
-      toss: { seq: "atk-toss", t: [.4, .35, .15, .15, .8], rng: [150, 650], cd: 4, w: 2, can: calm, strike: (b, a) => { snd("boss-slam", { rate: 1.2, vol: .6 }); const p = bFront(b, a.seq, 2, .6); clodHop(b, p.x, p.y, 3) } },
-      // Rage stomp (phase 3): three stamps walking forward, each one a quake.
-      rage: { seq: "atk-rage", ph: 3, rng: [0, 420], cd: 6, w: 2, can: calm, stages: (b, a) => { const s = [{ f: 0, d: .45, tell: 1, face: 1, ev: "tell" }]; for (let i = 0; i < 3; i++) s.push({ f: 1, d: Math.max(.25, .4 * a.spd), tell: 1, face: 1, ev: "stompAim" }, /* each stomp mark shows at least 0.4 s */ { f: 2 + i % 2, d: .2, ev: "stomp" }); s.push({ f: [4, 5], d: 1.1, rec: 1 }); return s },
+      toss: { seq: "atk-toss", stages: (b, a) => stdA(b, a, .4, .35, .15, .15, .8), rng: [150, 650], cd: 4, w: 2, can: calm, strike: (b, a) => { snd("boss-slam", { rate: 1.2, vol: .6 }); const p = bFront(b, a.seq, 2, .6); clodHop(b, p.x, p.y, 3) } },
+      // Piglet stampede (phase 2): five lanes cross the fight, one is free; the lanes flash 0.8 s, then the piglets run.
+      piglets: { seq: "atk-rage", ph: 2, stages: (b, a) => stdA(b, a, .4, .3, .1, .15, .9), rng: [0, 900], cd: 11, w: 1.5, can: calm, multi: 1, strike: b => pigletRun(b) },
+      // Rage stomp (phase 3): three stamps walking forward, each one a quake, then a short charge at you.
+      rage: { seq: "atk-rage", ph: 3, rng: [0, 420], cd: 6, w: 2, can: calm, next: () => "lunge", stages: (b, a) => { const s = [{ f: 0, d: .45, tell: 1, face: 1, ev: "tell" }]; for (let i = 0; i < 3; i++) s.push({ f: 1, d: Math.max(.25, .4 * a.spd), tell: 1, face: 1, ev: "stompAim" }, /* each stomp mark shows at least 0.4 s */ { f: 2 + i % 2, d: .2, ev: "stomp" }); s.push({ f: [4, 5], d: .5, rec: 1 }); return s },
         stompAim: (b, a) => { const q = angTo(b.x, b.y); a.sx = b.x + Math.cos(q) * 55; a.sy = b.y + Math.sin(q) * 55; bmark(b, a.sx, a.sy, 78, a.stages[a.si].d / a.spd * a.tellK) },
-        stomp: (b, a) => { moveEnt(b, a.sx - b.x, a.sy - b.y); shake(.45); snd("boss-slam", { rate: 1.1 }); areaHit(b, b.x, b.y, 78, 1); bwave(b, b.x, b.y, "fx-leafwave", { sp: 260, life: .9 }) } }
+        stomp: (b, a) => { moveEnt(b, a.sx - b.x, a.sy - b.y); shake(.45); snd("boss-slam", { rate: 1.1 }); areaHit(b, b.x, b.y, 78, 1); bwave(b, b.x, b.y, "fx-leafwave", { sp: 260, life: .9, low: 1 }) } },
+      // Lunge: the short charge after the rage stomps and the dodge punish (never picked on its own).
+      lunge: { seq: "atk-charge", eseq: "atk-echarge", rng: [0, 0], can: () => false, cd: 1, w: 0, held: 0, stages: () => runSt(.32, .45, 1.0), aim: (b, a) => aimLane(b, a, 300, ahead(.2, .6)), run: (b, a, dt) => { const r = runStep(b, a, dt, 600, 1, ["#b8d79a", "#d8c8a0"]); if (r === "parry") { endAct(b, true); return boarFlip(b) } if (r === "wall") jumpStage(b, a, 3) }, strike: () => snd("boss-roar", { rate: 1.7, vol: .4 }) }
     }
   },
   // Signature: SHROOMLING STREAM. A small mushroom pops out every 3 / 2 / 1.5 s (at most 6) to nip and pester you.
@@ -526,6 +544,8 @@ const wHas = t => typeof gear !== "undefined" && gear.has ? gear.has(t) : false;
 /* ---------- Golem ---------- */
 // 12-frame attack rows (Eldest Souls study): c1-c3 anticipation, c4-c6 held tell (c5 glints), c7 strike, c8-c9 impact held, c10-c12 recovery.
 const std12 = (t1, t2, s, f, r) => [{ f: [0, 1, 2], d: t1, tell: 1, face: 1, ev: "tell" }, { f: [3, 4, 5], d: t2, tell: 1, face: 1, ev: "hold" }, { f: 6, d: s, live: 1, ev: "strike" }, { f: [7, 8], d: f, live: 1, ev: "follow" }, { f: [9, 10, 11], d: r, rec: 1, ev: "recover" }];
+// std12 on 12-frame art (v2), std on today's 6-frame rows: same timings, so new art drops in with no code change.
+const stdA = (b, a, ...t) => (bCount(b.id, a.seq) >= 12 ? std12 : std)(...t);
 // A hit that stays live for dur s (longer than one dash's i-frames): fn runs every frame until it lands (returns truthy).
 function linger(b, dur, fn) { const run = () => { LING++; try { return fn() } finally { LING-- } }; if (run()) return; BFX.push({ x: 0, y: 0, vx: 0, vy: 0, t: 0, life: dur, owner: b, follow: e => { if (!e.done && run()) e.done = 1 }, draw: () => { } }) }
 const segHit = (b, x0, y0, x1, y1, w, mult) => { if (!P.dead && segDist(P.x, P.y, x0, y0, x1, y1) < w) { const h = hurtPlayer(b.atk * mult, { x: P.x, y: P.y, noJump: 1 }, "area"); if (h) b.hitAt = b.clock; return h } };
@@ -628,15 +648,25 @@ function propsBlock(b) {
   }
 }
 function boarRun(b, a, dt) {
-  const r = runStep(b, a, dt, 560, 1.2, ["#b8d79a", "#d8c8a0"]); if (r === "parry") return endAct(b, true);
+  if (b.enraged && !a.turned && a.st > .3) { a.turned = 1; const g = angTo(b.x, b.y); a.ang += clamp(angDiff(g, a.ang), -.61, .61); a.lx = undefined; b.face = Math.cos(a.ang) < 0 ? -1 : 1; snd("boss-roar", { rate: 2, vol: .4 }); burst(b.x, b.y - 10, 12, ["#d8c8a0", "#ffffff"], 220, .35, 5) } // enraged: one turn toward you
+  const r = runStep(b, a, dt, 560, 1.2, ["#b8d79a", "#d8c8a0"]); if (r === "parry") { endAct(b, true); return boarFlip(b) }
   if (b.phase > 2 && (a.trail = (a.trail || 0) - dt) <= 0) { a.trail = .09; bpool(b, b.x, b.y, null, 22, 3, b.atk * .3, { fill: "rgba(90,140,50,.45)", cols: ["#8ac86a", "#5a8a3a"], bfx: null }) } // thorn trail
   for (let i = b.mines.length - 1; i >= 0; i--) { const m = b.mines[i]; if (dist(b.x, b.y, m.x, m.y) < 60) { b.mines.splice(i, 1); bshot(b, "fx-thorn", m.x, m.y - 10, towardP(b, m.x, m.y - 10), 330, { r: 9, bfx: { rot: "spin" } }) } } // launched quills
-  if (r === "wall") { shake(.3); burst(b.x + b.face * b.r, b.y - 20, 10, ["#ffffff", b.col2], 200, .4, 5); jumpStage(b, a, 4) } // a wall only skids it into its recovery
+  if (r === "wall") jumpStage(b, a, a.stuckI) // tusks stuck in the wall or rock: 2 s, back exposed
 }
 // Stampede: every other boar that is free starts a charge too.
 // Multiplayer: only the owner's game starts the pack's charges (it sends them to the others).
 function stampede(b) { if (b.follow) return; for (const m of b.mates) if (m.state === "fight" && !m.act && !(m.stagger > 0) && m.mode !== "phase") { startAct(m, "charge"); m.act.joined = 1 } }
-BEV.reaim = (b, a) => { a.n = (a.n || 0) + 1; if (a.n < nPh(b, a.def.reps)) { aimLane(b, a, 560); a.loop = 1 } else jumpStage(b, a, a.si + 1) };
+BEV.reaim = (b, a) => { a.n = (a.n || 0) + 1; if (a.n < nPh(b, a.def.reps)) { aimLane(b, a, 560); a.loop = 1; a.stages[a.si].to = a.runI } else jumpStage(b, a, a.stuckI + 1) };
+// Face flip: a parried or charged-hit boar lands on its back, legs kicking, for 3 s (+50 % damage).
+function boarFlip(b) { b.stagger = 3; b.flipped = 1; if (window.NET) NET.stg(b, 3); popText(b.x, b.y - b.h - 20, "FLIPPED!", "#ffe27a", true); shake(.5); snd("boss-slam", { rate: .9 }); burst(b.x, b.y - 30, 16, ["#ffffff", "#d8c8a0"], 240, .5, 6) }
+// Piglet stampede: five lanes across the fight through the target, one gap; the piglets run 0.8 s after the lanes flash.
+function pigletRun(b) {
+  const g = angTo(b.x, b.y) + Math.PI / 2 + rand(-.3, .3), c = Math.cos(g), sn = Math.sin(g), px = -sn, py = c * .75, gap = Math.floor(rand(0, 5)); snd("boss-roar", { rate: 2.2, vol: .5 });
+  for (let i = 0; i < 5; i++) { if (i === gap) continue; const o = (i - 2) * 86, x0 = BT.x + px * o - c * 520, y0 = BT.y + py * o - sn * 520 * .75;
+    telegraph(b, { shape: "line", x: x0, y: y0, ang: Math.atan2(sn * .75, c), len: 1040, w: 46, t: .8, snd: i ? 0 : 1, glint: 0, col: "216,200,160" });
+    bq(b, .8 + i * .05, () => bshot(b, "fx-piglet", x0, y0 - 20, Math.atan2(sn * .75, c), 640, { force: 1, r: 16, life: 1.8, reflect: false, ghost: 1, dmg: b.atk * .6, col: "#e8a8a0", bfx: { rot: 0 } })) }
+}
 function updMines(b, dt) {
   for (let i = b.mines.length - 1; i >= 0; i--) { const m = b.mines[i]; m.t += dt;
     if (m.t > 14) { b.mines.splice(i, 1); continue }
@@ -838,14 +868,14 @@ function yetiArena(b, dt) {
 
 /* ---------- Ground layer and overlay (drawn by js/ui.js) ---------- */
 function drawBossGround() {
-  for (const b of BOSSES) { if (b.state !== "fight") continue;
+  for (const b of BOSSES) { if (b.cfg.groundAll) b.cfg.groundAll(b); /* drawn in every state (the Keys ship) */ if (b.state !== "fight") continue;
     if (b.cfg.ground) b.cfg.ground(b);
     if (b.mines) for (const m of b.mines) { const on = m.t > .5; if (drawBFrame(b.id, "fx-mine", on && Math.floor(T * 3) % 2 ? 1 : 0, m.x, m.y, bScale(b, "fx-mine"), 1, { alpha: on ? 1 : .5 })) continue; cx.fillStyle = on ? "#5a8a3a" : "rgba(90,138,58,.5)"; for (let i = -1; i <= 1; i++) { cx.beginPath(); cx.moveTo(m.x + i * 7 - 3, m.y); cx.lineTo(m.x + i * 7 + 3, m.y); cx.lineTo(m.x + i * 7, m.y - 12 - (i ? 0 : 5)); cx.fill() } }
     if (b.holes) for (const h of b.holes) { const a = Math.min(1, h.t * 4, (4 - h.t) * 2); cx.globalAlpha = a; cx.fillStyle = "#1e4678"; cx.beginPath(); cx.ellipse(h.x, h.y, h.r, h.r * .6, 0, 0, 6.283); cx.fill(); cx.strokeStyle = "#dff4ff"; cx.lineWidth = 3; cx.stroke(); cx.strokeStyle = "rgba(160,210,255,.5)"; cx.beginPath(); cx.ellipse(h.x, h.y, h.r * (.4 + .3 * Math.sin(T * 3)), h.r * .3, 0, 0, 6.283); cx.stroke(); cx.globalAlpha = 1 }
     if (b.pits) for (const p of b.pits) { const ry = .6, fade = Math.min(1, (p.warn + p.life - p.t) * 2); cx.save(); cx.translate(p.x, p.y); cx.globalAlpha = fade;
       if (p.t < p.warn) { const k = p.t / p.warn; cx.strokeStyle = `rgba(200,150,80,${.3 + .5 * k})`; cx.lineWidth = 3; cx.setLineDash([10, 8]); cx.beginPath(); cx.ellipse(0, 0, p.r, p.r * ry, 0, 0, 6.283); cx.stroke(); cx.setLineDash([]); // sand swirl: the warning
         for (let i = 0; i < 3; i++) { const q = T * 5 + i * 2.094; cx.beginPath(); for (let j = 0; j <= 10; j++) { const u = j / 10, r = p.r * k * (1 - u * .8), w = q + u * 3; cx.lineTo(Math.cos(w) * r, Math.sin(w) * r * ry) } cx.stroke() } }
-      else if (bCount(b.id, "fx-pit")) { const i = p.warn + p.life - p.t < .5 ? 5 : 2 + Math.floor(T * 8) % 3; cx.fillStyle = "rgba(90,56,26,.6)"; cx.beginPath(); cx.ellipse(0, 0, p.r * .9, p.r * ry * .9, 0, 0, 6.283); cx.fill(); drawBFrame(b.id, "fx-pit", i, 0, 0, 2 * p.r / bFrame(b.id, "fx-pit", 3)[2], 1) } // quicksand art over a dark bed (sand art alone vanishes on sand): sinks in a loop, closes at the end
+      else if (bCount(b.id, "fx-pit")) { const i = p.warn + p.life - p.t < .5 ? 5 : 2 + Math.floor(T * 8) % 3; cx.fillStyle = "rgba(90,56,26,.6)"; cx.beginPath(); cx.ellipse(0, 0, p.r * .9, p.r * ry * .9, 0, 0, 6.283); cx.fill(); drawBFrame(b.id, "fx-pit", i, 0, 0, 2 * p.r / (bFrame(b.id, "fx-pit", 3)[2] * bK(b.id)), 1) } // quicksand art over a dark bed (sand art alone vanishes on sand): sinks in a loop, closes at the end
       else { cx.fillStyle = "rgba(110,72,36,.78)"; cx.beginPath(); cx.ellipse(0, 0, p.r, p.r * ry, 0, 0, 6.283); cx.fill(); cx.strokeStyle = "rgba(240,200,140,.8)"; cx.lineWidth = 2; cx.stroke(); // quicksand: rings sink to the middle
         for (let i = 0; i < 3; i++) { const r = p.r * (1 - ((T * .7 + i / 3) % 1)); cx.strokeStyle = `rgba(60,36,16,${.7 * r / p.r})`; cx.beginPath(); cx.ellipse(0, 0, r, r * ry, 0, 0, 6.283); cx.stroke() } }
       cx.restore() }
@@ -887,7 +917,7 @@ function resetBoss(b) {
   b.mhp0 = Math.round(b.base.mhp * (b.emp ? 1.3 : 1)); b.atk = Math.round(b.base.atk * (b.emp ? 1.15 : 1)); b.n = (b.emp ? "Empowered " : "") + b.base.n;
   Object.assign(b, { x: b.hx, y: b.hy, mhp: b.mhp0, hp: b.mhp0, lastHp: b.mhp0, glint: 0, srvHp: undefined, poise: 0, state: b.clone || bossDown(b) ? "gone" : "sleep", t: 0, cd: 1.5, act: null, face: -1, flash: 0, tellFlash: 0, stagger: 0, inv: false, z: 0, vz: 0, dead: false, boss: true, phase: 1, anim: 0,
     r: c.r, h: c.h, hw: c.hw, hh: c.hh, hide: false, step: 0, mode: "idle", modeT: 0, q: [], cds: {}, clock: 0, hist: [], nextK: null, jump: null, mound: null, moving: false, rot: 0,
-    props: null, mines: [], pits: [], sinkT: 0, sandT: 2, holes: null, wall: null, royal: null, tp: null, blinkT: 1.4, crackT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false, nb: null }); // nb: state of the newer bosses (js/newbosses.js)
+    props: null, mines: [], pits: [], bond: 0, flipped: 0, flipReq: 0, sinkT: 0, sandT: 2, holes: null, wall: null, royal: null, tp: null, blinkT: 1.4, crackT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false, nb: null }); // nb: state of the newer bosses (js/newbosses.js)
   if (!walkable(b.x, b.y)) { const q = spotNear(b.x, b.y, 10, 120); if (q) { b.x = b.hx = q.x; b.y = b.hy = q.y } }
 }
 // Fights with more than one body: team is every body, mates the others, lead the one that wakes and names the fight.
@@ -924,7 +954,7 @@ function bossDie(b) {
 }
 const DIE = .8; // seconds a beaten boss takes to fall (four death frames)
 // Speed of everything a boss does: its base pace, +15 % per phase.
-const bPace = b => (b.cfg.pace || 1) * (1 + .15 * (b.phase - 1)) * (b.enraged ? 1.35 : 1);
+const bPace = b => (b.cfg.pace || 1) * (1 + .15 * (b.phase - 1)) * (b.enraged ? 1.35 : 1) * (1 + .1 * (b.bond || 0)); // bond: the Boars' pack bond
 // Enraged (last third of HP): almost no idle, so the punish windows are only the recoveries.
 const idleT = b => (b.enraged ? rand(.1, .25) : nPh(b, b.cfg.idle) * rand(.85, 1.15) * (b.cfg.v2 && !(b.id.startsWith("boar") && b.phase < 2) ? .75 : 1)) * restK(b); // v2: shorter rests (not the tutorial boars' first phase)
 function startAct(b, k) {
