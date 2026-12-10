@@ -32,8 +32,19 @@ def load_pal(path, only=None):
         out += [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in ramp]
     return sorted(set(out))
 
-def dist(a, b):
-    return (a[0] - b[0]) ** 2 * 3 + (a[1] - b[1]) ** 2 * 4 + (a[2] - b[2]) ** 2 * 2
+_lab = {}
+def lab(c):  # sRGB -> CIE Lab (D65), cached
+    if c not in _lab:
+        v = [x / 255 for x in c[:3]]; v = [((x + .055) / 1.055) ** 2.4 if x > .04045 else x / 12.92 for x in v]
+        X = (v[0] * .4124 + v[1] * .3576 + v[2] * .1805) / .95047; Y = v[0] * .2126 + v[1] * .7152 + v[2] * .0722
+        Z = (v[0] * .0193 + v[1] * .1192 + v[2] * .9505) / 1.08883
+        f = lambda t: t ** (1 / 3) if t > .008856 else 7.787 * t + 16 / 116
+        _lab[c] = (116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z)))
+    return _lab[c]
+
+def dist(a, b):  # Lab distance, hue errors weighted a bit more than lightness
+    p, q = lab(tuple(a[:3])), lab(tuple(b[:3]))
+    return (p[0] - q[0]) ** 2 + 1.5 * ((p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2)
 
 def bbox(p, x0, y0, w, h):
     xs, ys = [], []
@@ -48,6 +59,7 @@ def main():
     ap.add_argument("--cols", type=int, default=6); ap.add_argument("--rows", type=int, default=4)
     ap.add_argument("--scale", type=float); ap.add_argument("--height", type=int); ap.add_argument("--ref", default="0,0")
     ap.add_argument("--pal", default=os.path.join(HERE, "palette-v2.json")); ap.add_argument("--nopal", action="store_true")
+    ap.add_argument("--extra", help="comma list of extra #hex colours to allow (e.g. the accent's bright tones)")
     ap.add_argument("--ramps", help="comma list: snap only to these ramps of the palette (e.g. the hero's)")
     ap.add_argument("--colors", type=int, default=40, help="with --nopal: adaptive palette size")
     ap.add_argument("--cell", type=int); ap.add_argument("--keep-border", action="store_true")
@@ -67,6 +79,7 @@ def main():
         snap = lambda x, y: qp[x, y]
     else:
         pal = load_pal(a.pal, a.ramps and a.ramps.split(",")); cache = {}
+        if a.extra: pal += [tuple(int(h.strip()[i:i + 2], 16) for i in (1, 3, 5)) for h in a.extra.split(",")]
         def snap(x, y):
             k = p[x, y]
             if k not in cache: cache[k] = min(pal, key=lambda t: dist(t, k))
