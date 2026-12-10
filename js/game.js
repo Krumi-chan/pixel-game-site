@@ -1014,8 +1014,9 @@ function heroDyed(id) {
   HERO.dye = HERO.dye || {}; if (HERO.dye[id]) return HERO.dye[id];
   const d = GEAR.DYES.find(x => x.id === id); if (!d) return HERO.im;
   const im = HERO.im; if (!HERO.px) { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0); HERO.px = g.getImageData(0, 0, im.width, im.height) }
-  const [dh, ds, dl] = hsl(rgbOf(d.col)), [, ms, ml] = hsl(rgbOf(CAPE[2])), map = {};
-  for (const c of CAPE) { const [, s0, l0] = hsl(rgbOf(c)); map[rgbOf(c).join()] = rgbOfHsl([dh, clamp(ds * s0 / ms, 0, 1), clamp(dl * l0 / ml, .05, .92)]) }
+  const cape = HERO.j.palette.capeRamp || CAPE; // v2 atlas: its own cloak ramp (ART-HERO)
+  const [dh, ds, dl] = hsl(rgbOf(d.col)), [, ms, ml] = hsl(rgbOf(cape[Math.floor(cape.length / 2)])), map = {};
+  for (const c of cape) { const [, s0, l0] = hsl(rgbOf(c)); map[rgbOf(c).join()] = rgbOfHsl([dh, clamp(ds * s0 / ms, 0, 1), clamp(dl * l0 / ml, .05, .92)]) }
   const out = new ImageData(new Uint8ClampedArray(HERO.px.data), im.width, im.height), p = out.data;
   for (let i = 0; i < p.length; i += 4) { const t = p[i + 3] && map[p[i] + "," + p[i + 1] + "," + p[i + 2]]; if (t) { p[i] = t[0]; p[i + 1] = t[1]; p[i + 2] = t[2] } }
   const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").putImageData(out, 0, 0); return HERO.dye[id] = c;
@@ -1067,8 +1068,16 @@ function heroFrame() {
   if (P.wyrm || P.z > 0 || P.hop) return f("jump", d, P.plunge || P.wyrm && P.vz < 0 ? 3 : age("jumpAt") < .05 ? 0 : P.vz > 150 ? 1 : P.vz > -60 ? 2 : 3, 1);
   if (age("landAt") < .1) return f("jump", d, 4, 1);
   if (P.spin > 0 || P.cuts) return f("attack", d, 1);
-  if (P.windT > 0) return f("charge", d, 0, 1); // melee wind-up
-  const sw = (P.atkDur || .16) + .06; if (age("swingAt") < sw) return pr("attack", d, age("swingAt") / sw);
+  // v2 moveset art (ART-HERO, hero.json): atk-<type><n> is wind 2, strike 2, recover 2 frames; chg-/rel-<type> charge
+  // hold and charged release. Drawn facing right; heroAnim mirrors it toward the aim. Old atlases use attack/charge.
+  const mt = HERO.j.anims["atk-" + wtype() + "1-right"] ? wtype() : null, step = () => "atk-" + mt + (P.fin ? 3 : P.combo % 3 + 1);
+  if (P.windT > 0) return mt ? f(step(), d, P.windT > .06 ? 0 : 1, 1) : f("charge", d, 0, 1); // melee wind-up
+  const sw = (P.atkDur || .16) + .06; if (age("swingAt") < sw) {
+    if (!mt) return pr("attack", d, age("swingAt") / sw);
+    const k = age("swingAt") / sw; if (P.chgLv > 0) return pr("rel-" + mt, d, k);
+    const r = f(step(), d, Math.min(5, 2 + Math.floor(k * 4))); return r;
+  }
+  if (mt && P.chgOn) return f("chg-" + mt, d, Math.floor(T * 6) % 2, 1);
   if (P.breath > 0) return f("cast", d, 2);
   if (P.fireCh >= 0 || P.bowCh >= 0 || P.chgOn) return f("charge", d, Math.floor(T * 6) % 2, 1);
   if (age("relAt") < .15) return f("charge", d, 1, 1);
