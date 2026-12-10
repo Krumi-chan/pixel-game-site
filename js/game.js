@@ -17,10 +17,10 @@ const CLS = [
 // direction, thrust (a straight line instead of an arc), stag (normal foes reel, bosses lose extra poise), act hit time.
 // cm is the charged slash's damage x before CHG.mult; chg scales the last hit's shape for it (arc > 6.3 = all round).
 const WPN = {
-  sword: { win: .16, cm: 1.25, chg: { rng: 1.2, arc: 1.4 }, hits: [
-    { m: 1, wind: .05, rec: .22, step: 16, rng: 66, arc: 2.3, kb: 45, stop: .05, side: 1 },
-    { m: 1.15, wind: .05, rec: .22, step: 18, rng: 66, arc: 2.3, kb: 50, stop: .05, side: -1 },
-    { m: 2, wind: .08, rec: .4, step: 30, rng: 74, arc: 2.9, kb: 120, stop: .085, side: 1, fin: 1, shake: .1 }] },
+  sword: { win: .16, cm: 1.25, chg: { rng: 1.2, arc: 1.4 }, hits: [ // v2: a longer blade (reach 66/74 -> 88/98)
+    { m: 1, wind: .05, rec: .22, step: 16, rng: 88, arc: 2.3, kb: 45, stop: .05, side: 1 },
+    { m: 1.15, wind: .05, rec: .22, step: 18, rng: 88, arc: 2.3, kb: 50, stop: .05, side: -1 },
+    { m: 2, wind: .08, rec: .4, step: 30, rng: 98, arc: 2.9, kb: 120, stop: .085, side: 1, fin: 1, shake: .1 }] },
   great: { win: .2, cm: 2.4, chg: { rng: 1.3, arc: 9 }, hits: [
     { m: 2, wind: .2, rec: .42, step: 22, rng: 84, arc: 2.9, kb: 170, stop: .11, side: 1, shake: .25, stag: .5, act: .2 },
     { m: 3.4, wind: .26, rec: .55, step: 34, rng: 92, arc: 3.5, kb: 240, stop: .14, side: -1, fin: 1, shake: .45, stag: 1.1, act: .22 }] },
@@ -34,7 +34,7 @@ const WPN = {
     { m: .7, wind: .03, rec: .13, step: 10, rng: 50, arc: 1.9, kb: 20, stop: .03, side: -1, act: .1 },
     { m: 1.3, wind: .05, rec: .32, step: 24, rng: 56, arc: 2.4, kb: 90, stop: .07, side: 1, fin: 1, shake: .08 }] }
 };
-const wtype = () => gear.weapon().type, wacc = () => gear.weapon().accent;
+const wtype = () => gear.weapon().type, wacc = () => gear.weapon().accent, wid = () => gear.weapon().id;
 // Melee timing shared by all melee weapons: lock is the lockout added by a too-early press, grace the time after
 // recovery in which a press still chains the combo.
 const MEL = { lock: .15, grace: .1 };
@@ -45,7 +45,21 @@ const CHG = { start: .2, half: .6, full: 1.2, mult: [1, 1.8, 3], wind: .07, kb: 
 // inside win (s after the last dash started) chains the next dash, up to max in a row; inside perf it is a perfect
 // chain (sparkle, longer i-frames). A press before the window is mistimed: the chain ends and the dash rests miss s.
 // A fresh dash needs rest s after the last one; a full chain rests cd s.
-const DASH = { t: .14, sp: 1300, ifr: .11, win: [.13, .23], perf: [.16, .21], max: 3, rest: .2, cd: .45, miss: .35 };
+const DASH = { t: .14, sp: 1450, ifr: .11, win: [.13, .23], perf: [.16, .21], max: 3, rest: .2, cd: .45, miss: .35 };
+// v2 pace (COMBAT, 10 Dec): faster than v1. move: run speed px/s (v1 175); atk: every wind-up and recovery x (lower is
+// faster). bossPace: the matching speed-up for bosses, for js/bosses.js to read (BOSSES stream). mods: functions(st)
+// other streams push to change stats() (js/rpg.js: levels, stat points, skill tree), e.g. st => { st.msta += 10 }.
+const COMBAT = { move: 210, atk: .85, bossPace: 1.15, mods: [] };
+// Stamina (Dark Souls): dashes and heavy attacks spend it. It refills after delay s without spending (holding a charge
+// counts as spending), at regen per s. Spending the last point exhausts the hero until it is back to `back`: no dash, no
+// charging, slow refill (slow per s) and swing recovery x rec. Costs: dash, chained dash, each great-weapon swing, the
+// charged release per level. A perfect dodge (dashing through a hit) gives `dodge` back, the Wanderer's Sword parry `parry`.
+// Mashing dash empties it in under two chains and leaves the hero open for about 1.5 s.
+const STA = { max: 100, dash: 24, chain: 18, great: 8, heavy: [16, 24, 34], delay: .5, regen: 70, slow: 30, back: 35, rec: 1.3, parry: 15, dodge: 20 };
+// Sprite scale: world px per hero art pixel. v1 art is 2; the v2 art (ART-HERO) is 1. A hero.json with "px" overrides it,
+// so the new atlas switches the scale by itself. Weapon and effect sheets carry their own px (js/fx.js).
+const HERO_PX = 2;
+const heroPx = () => HERO.j && HERO.j.wpp || HERO_PX; // "wpp": world px per art px, the key the boss atlases use too
 // Effects from js/fx.js (weapon-fx) when it is loaded; drawCharge keeps its own glow when it is not.
 const fxOn = () => typeof (window.FX || FX).play === "function";
 const fxPlay = (n, x, y, o) => { if (fxOn()) (window.FX || FX).play(n, x, y, o) };
@@ -64,23 +78,53 @@ const me = { name: "Hero", ci: 0, gold: 0, hp: 100, mp: 50, ult: 0, items: { hp:
 // g is the raw gear.stats(); dashT is the dash cooldown after a full chain (the HUD's dash bar).
 function stats() {
   const g = gear.stats(), m = g.mod, fury = P.fury > 0;
-  return {
+  const st = {
     mhp: 100 + g.hp, mmp: 50, atk: g.dmg * m.atk * (fury ? 1.6 : 1), def: g.def, mel: 1, mag: 1, dashT: DASH.cd * m.dashCd,
-    spd: m.spd * (fury ? 1.3 : 1), crit: .1 + (WPN[g.type].crit || 0) + m.crit, g
+    spd: m.spd * (fury ? 1.3 : 1), crit: .1 + (WPN[g.type].crit || 0) + m.crit + (g.wcrit || 0), msta: STA.max, staRegen: 1, dashCost: wid() === "wanderer-daggers" ? .65 : 1, g
   };
+  for (const f of COMBAT.mods) try { f(st) } catch (e) { } // other streams' stat changes
+  return st;
+}
+// Stamina from stats(): js/rpg.js wraps stats() and may add stamK (max x), stamRegenK (refill x), dashCostK (dash cost x).
+const staMax = st => st.msta * (st.stamK || 1);
+function staSpend(n) {
+  P.sta -= n; P.staAt = T;
+  if (P.sta <= 0) { P.sta = 0; if (!P.staOut) { P.staOut = 1; popText(P.x, P.y - 78, "EXHAUSTED", "#ffb070"); snd("hurt", { rate: 1.6, vol: .35 }); burst(P.x, P.y - 40, 8, ["#c8b8a0", "#8a8494"], 90, .5, 3, -30) } }
+}
+// A refused action (no stamina): the bar shakes red and a dry click plays, at most every .25 s.
+function staDeny() { if (T - P.staDeny < .25) return; P.staDeny = T; snd("error", { vol: .35, rate: 1.4 }); burst(P.x, P.y - 4, 4, ["#8a8494", "#5a5466"], 50, .3, 3) }
+function updSta(dt, st) {
+  const mx = staMax(st); if (P.chgOn) P.staAt = T; // holding a charge keeps it from refilling
+  if (T - P.staAt > STA.delay) P.sta = Math.min(mx, P.sta + (P.staOut ? STA.slow : STA.regen) * st.staRegen * (st.stamRegenK || 1) * dt);
+  if (P.staOut && P.sta >= STA.back) P.staOut = 0;
+  P.sta = Math.min(P.sta, mx); P.staMax = mx; // P.sta / P.staMax / P.staOut: the HUD's stamina bar (js/ui.js may draw its own)
+}
+// Perfect dodge: dashing through a hit (the dash's i-frames took it). Once per dash: stamina back, a little ultimate, a
+// flash. Stormhorn Daggers (Flicker): blink behind the attacker and charge the next hit.
+function perfectDodge(src) {
+  if (P.dodgeAt === P.dashAt) return; P.dodgeAt = P.dashAt;
+  P.sta = Math.min(P.staMax || STA.max, P.sta + STA.dodge); P.staOut = 0; me.ult = Math.min(100, me.ult + 6);
+  popText(P.x, P.y - 80, "DODGE", "#cfe6ff"); ring(P.x, P.y - 26, 6, 44, "#cfe6ff", .25, 3); snd("dash-perfect", { rate: 1.25, vol: .5 }); if (!lowFx()) slowmo(.12, .5);
+  if (wid() === "stormhorn-daggers" && src && src.x !== undefined) {
+    const a = Math.atan2(src.y - P.y, src.x - P.x), r = (src.r || 16) + 34, nx = src.x + Math.cos(a) * r, ny = src.y + Math.sin(a) * r;
+    if (sameGround(P.x, P.y, nx, ny) && !boxHits(nx, ny, P.hw, P.hh, false, 0)) { smoke(P.x, P.y - 20, "#3b3150", .4); bolt(P.x, P.y - 30, nx, ny - 30, "#9fe3ff"); P.x = nx; P.y = ny; P.aim = a + Math.PI; P.dash = 0 }
+    P.flick = T + 1.5; P.iframes = Math.max(P.iframes, .2); glow(P.x, P.y - 28, 40, "rgba(160,220,255,.8)", .2);
+  }
 }
 // Old progression hooks kept as harmless no-ops, so any caller still loads.
 function gainXp() { } function levelUp() { }
-const P = { x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 3, chargeT: 0, dashN: 0, dashCd: 0, hit: null, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, windT: 0, queued: 0, mash: 0, held: 0, chg: 0, chgT: 0, chgOn: false, rel: 0, swingLv: 0, chgLv: 0, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "" };
+const P = { x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, aim: Math.PI / 2, dir: 0, mv: false, walkT: 0, iframes: 0, dash: 0, dashV: [0, 1], charges: 3, chargeT: 0, dashN: 0, dashCd: 0, hit: null, atkCd: 0, atkT: 0, combo: 0, comboT: 0, hitSet: null, parryT: 0, parryCd: 0, skillCd: 0, fireCd: 0, fireCh: -1, bowCh: -1, windT: 0, queued: 0, mash: 0, held: 0, chg: 0, chgT: 0, chgOn: false, rel: 0, swingLv: 0, chgLv: 0, buf: {}, sq: 0, hop: false, plunge: false, fury: 0, storm: 0, spin: 0, breath: 0, cuts: null, counter: 0, regen: 0, dead: false, lastHit: 0, zone: "", sta: STA.max, staAt: -9, staOut: 0, staDeny: -9, spCd: {} };
 const PROJ = [], HAZ = [], LOOT = [], GHOST = [];
 
 /* ---------- Damage ---------- */
-// Boss movesets v2 (vault Design/Boss-Movesets-v2.md, section 2), on for bosses whose config has v2 (the Cinder Golem first):
-// a jump clears only attacks marked low, a swing parries only white projectiles, 0.45 s of i-frames after a hit,
-// heavy hits (28 % of max HP or more) stagger the hero 0.15 s, and a full dash chain takes 0.8 s to refill.
-const bossV2 = () => typeof activeBoss !== "undefined" && !!activeBoss && !!activeBoss.cfg && !!activeBoss.cfg.v2 && activeBoss.state === "fight";
+// Boss movesets v2 (vault Design/Boss-Movesets-v2.md, section 2), first made for the Cinder Golem; since game v2 the rule
+// for every boss fight: a jump clears only attacks marked low, a swing parries only white projectiles, 0.45 s of
+// i-frames after a hit, heavy hits (28 % of max HP or more) stagger the hero 0.15 s, and a full dash chain takes 0.8 s
+// to refill. Dash i-frames last 0.11 s of the 0.14 s dash: dodging is timing, and stamina stops dash spam.
+const bossV2 = () => typeof activeBoss !== "undefined" && !!activeBoss && activeBoss.state === "fight";
 function hurtPlayer(raw, src, kind) {
-  if (P.dead || P.iframes > 0 || P.cuts) return false;
+  if (P.dead || P.cuts) return false;
+  if (P.iframes > 0) { if (P.dash > 0 && src && T - (P.dashAt ?? -9) < DASH.ifr + .08) perfectDodge(src); return false } // dashed through it
   const v2 = bossV2();
   if (kind !== "area" && P.z > 14 && kind !== "air" && !(src && src.noJump) && !(v2 && !(src && src.low))) return false; // boss shots and hazards set noJump: only rolling dodges them
   const sx = src ? src.x : P.x, sy = src ? src.y : P.y;
@@ -92,17 +136,20 @@ function hurtPlayer(raw, src, kind) {
   }
   let guard = 1; // Paladin Holy Guard: a held shield soaks frontal hits
   if (me.ci === 5 && (act("parry") || MOUSE.r) && Math.abs(angDiff(Math.atan2(sy - P.y, sx - P.x), P.aim)) < 1.3) { guard = .3; sparks(P.x + Math.cos(P.aim) * 20, P.y - 30 + Math.sin(P.aim) * 20, 8, ["#fff7c0", "#ffd45c"], 260); snd("parry", { rate: .7, vol: .6 }) }
+  const hyper = wid() === "wanderer-hammer" && (P.windT > 0 || P.atkT > 0); // Unyielding: hyper armour mid-swing
+  if (hyper) { guard *= .65; ring(P.x, P.y - 28, 6, 40, "#e8d8b8", .2, 4); popText(P.x, P.y - 96, "UNYIELDING", "#e8d8b8") }
   const st = stats(), d = Math.max(1, Math.round(raw * guard * 50 / (50 + st.def)));
-  me.hp -= d; P.iframes = v2 ? .45 : .7; P.lastHit = T;
-  if (v2 && d >= st.mhp * .28 && !P.pin) { P.stunT = .15; P.pin = dt => (P.stunT -= dt) > 0 || (P.pin = null, false) } // heavy hit: a short stagger
-  heroPose("hurt", .25); shake(.35); hitstop(.06); flash(.25, "#ff4d6a");
-  const a = Math.atan2(P.y - sy, P.x - sx); if (src) moveEnt(P, Math.cos(a) * 26, Math.sin(a) * 26);
+  me.hp -= d; P.iframes = v2 ? .45 : .6; P.lastHit = T;
+  if (v2 && !hyper && d >= st.mhp * .28 && !P.pin) { P.stunT = .15; P.pin = dt => (P.stunT -= dt) > 0 || (P.pin = null, false) } // heavy hit: a short stagger
+  if (!hyper) heroPose("hurt", .25); shake(.35); hitstop(.06); flash(.25, "#ff4d6a");
+  const a = Math.atan2(P.y - sy, P.x - sx); if (src && !hyper) moveEnt(P, Math.cos(a) * 26, Math.sin(a) * 26);
   popText(P.x, P.y - 70, "-" + d, "#ff7a8a"); burst(P.x, P.y - 30, 10, ["#ff6a7a", "#ffffff"], 160, .4, 4); snd("hurt");
   if (me.hp <= 0) playerDie();
   return true;
 }
 function doParry(src, perfect) {
   P.parryT = 0; P.parryCd = .05; P.dashCd = 0; P.dashN = 0; P.iframes = Math.max(P.iframes, .35); P.counter = 1.2;
+  if (wid() === "wanderer-sword") { P.sta = Math.min(P.staMax || STA.max, P.sta + STA.parry); P.staOut = 0 } // Riposte: parries give stamina back
   me.ult = Math.min(100, me.ult + (perfect ? 18 : 12));
   const x = src ? (src.x + P.x) / 2 : P.x, y = src ? (src.y + P.y) / 2 - 28 : P.y - 30;
   hitstop(perfect ? .16 : .1); slowmo(perfect ? .45 : .25, .3); flash(perfect ? .45 : .25, "#fff6d8"); shake(.4); FX.zoom = perfect ? .08 : .05;
@@ -127,33 +174,41 @@ function chargedCounter(e, lv, perfect) {
   e.stagger = Math.max(e.stagger || 0, 1.6 + .6 * lv); if (!e.boss) { e.st = "rec"; e.t = e.stagger }
   snd("charge-release"); snd("hit-heavy");
   setTimeout(() => { if (e.dead) return; const y = e.y - (e.h || 40) / 2; slashFx(e.x, y, a, 100, 3.8, "#ffffff", .35, 20); slashFx(e.x, y, a + 1.2, 90, 3, col, .35, 14); ring(e.x, y, 6, 90 + 30 * lv, "#ffe27a", .35, 5); fxPlay("charge-full", e.x, y, { ang: a, flip: Math.cos(a) < 0, scale: 1 });
-    dealDmg(e, CHG.counter[lv] * (perfect ? me.ci === 0 ? 1.8 : 1.3 : 1), { kb: 200, ang: a, stop: .14, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, lv > 1 ? "CHARGED COUNTER!" : "COUNTER!", "#ffe27a", true) }, 60);
+    dealDmg(e, CHG.counter[lv] * (perfect ? me.ci === 0 ? 1.8 : 1.3 : 1) * (wid() === "wanderer-sword" ? 1.5 : 1), { kb: 200, ang: a, stop: .14, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, lv > 1 ? "CHARGED COUNTER!" : "COUNTER!", "#ffe27a", true) }, 60);
 }
 function riposte(e) {
   const a = Math.atan2(e.y - P.y, e.x - P.x), d = Math.max(0, dist(P.x, P.y, e.x, e.y) - (e.r || 16) - 24);
   for (let i = 0; i < 5; i++) GHOST.push({ x: P.x + Math.cos(a) * d * i / 5, y: P.y + Math.sin(a) * d * i / 5, z: P.z, dir: P.dir, f: P.lastF, t: .25 });
   moveEnt(P, Math.cos(a) * d, Math.sin(a) * d); P.aim = a;
-  setTimeout(() => { if (e.dead) return; slashFx(e.x, e.y - (e.h || 40) / 2, a, 90, 3.4, "#ffffff", .3, 18); slashFx(e.x, e.y - (e.h || 40) / 2, a + 1.2, 80, 2.6, wacc(), .3, 12); dealDmg(e, 3, { kb: 120, ang: a, stop: .1, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, "RIPOSTE!", "#cfe6ff", true) }, 60);
+  setTimeout(() => { if (e.dead) return; slashFx(e.x, e.y - (e.h || 40) / 2, a, 90, 3.4, "#ffffff", .3, 18); slashFx(e.x, e.y - (e.h || 40) / 2, a + 1.2, 80, 2.6, wacc(), .3, 12); dealDmg(e, 3 * (wid() === "wanderer-sword" ? 1.5 : 1), { kb: 120, ang: a, stop: .1, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, "RIPOSTE!", "#cfe6ff", true) }, 60);
 }
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; return d };
 function playerDie() {
-  P.dead = true; P.deadAt = T; me.hp = 0; P.held = P.chg = P.chgT = P.rel = 0; P.chgOn = false; snd("player-death"); slowmo(1, .25); flash(.6, "#000"); burst(P.x, P.y - 30, 40, ["#ffffff", "#4a7fd0", "#c58bff"], 260, 1.2, 6);
+  P.dead = true; P.deadAt = T; me.hp = 0; P.held = P.chg = P.chgT = P.rel = 0; P.chgOn = false; chargeHum(-1); snd("player-death"); slowmo(1, .25); flash(.6, "#000"); burst(P.x, P.y - 30, 40, ["#ffffff", "#4a7fd0", "#c58bff"], 260, 1.2, 6);
   setTimeout(() => { if (window.UI) UI.death() }, 1300);
 }
 function respawn() {
   P.dead = false; P.pose = null; const st = stats(); me.hp = st.mhp; me.mp = st.mmp; P.x = SPAWN.x; P.y = SPAWN.y; P.iframes = 2; P.z = 0;
-  P.dashN = 0; P.dashCd = 0; P.chg = P.held = P.rel = 0; // death costs nothing (no gold loss): back at the plaza
+  P.dashN = 0; P.dashCd = 0; P.chg = P.held = P.rel = 0; P.sta = staMax(st); P.staOut = 0; // death costs nothing (no gold loss): back at the plaza
   if (window.resetFoes) resetFoes(); CAM.x = P.x; CAM.y = P.y;
 }
 // Damage an enemy or boss from the player. Returns damage dealt.
 function dealDmg(e, mult, o = {}) {
   if (!e || e.dead || e.inv) return 0;
+  const w = wid(), melee = !!o.melee; o.tags = o.tags || gear.weapon().tags; o.wpn = w; if (w === "lockbreaker" && melee) o.breach = 1; // v2: bosses read the weapon's tags in dmgMul(o) / immune(o); o.breach: Lockbreaker breaks shields
   if (e.immune && e.immune(o)) return 0; // boss hooks in js/bosses.js: shields, the Scarab King while his Queen lives
+  if (melee && w === "keyblade" && (e.keyN = (e.keyN || 0) + 1) >= 5) { e.keyN = 0; o.unlock = 1; popText(e.x, e.y - (e.h || 40) - 40, "UNLOCK!", "#ffd45c", true); ring(e.x, e.y - (e.h || 40) / 2, 6, 60, "#ffd45c", .3, 4); snd("level-up", { rate: 2, vol: .4 }) } // Unlock: every 5th hit
   const st = stats(), back = me.ci === 2 && !e.boss && Math.sign(P.x - e.x) === -Math.sign(e.face || 1); // Assassin: Backstab
   let crit = back || Math.random() < st.crit + (o.critBonus || 0) || P.counter > 0 && !o.noCounter;
   if (back) mult *= 1.5;
+  if (o.unlock) crit = true;
+  if (melee && T < (P.lightUntil || 0)) { crit = true; P.lightUntil = 0 } // Light Step
+  if (melee && T < (P.flick || 0)) { crit = true; mult *= 1.5; P.flick = 0; bolt(P.x, P.y - 30, e.x, e.y - (e.h || 40) / 2, "#9fe3ff"); inflict(e, "stun", .6) } // Flicker's charged hit
   if (me.ci === 4) mult *= 1 + .6 * (1 - Math.max(0, me.hp) / st.mhp); // Berserker: Bloodlust
-  let k = (crit ? 1.8 : 1) * (e.dmgMul ? e.dmgMul(o) : 1); // bonus factor: crit, counter, stagger, boss weak points (dmgMul)
+  let dm = e.dmgMul ? e.dmgMul(o) : 1;
+  if (dm < 1 && melee && (w === "cinder-hammer" || o.unlock)) { dm = 1; if (T - (e.shatT || 0) > .4) { e.shatT = T; popText(e.x, e.y - (e.h || 40) - 20, "ARMOUR BROKEN", "#ffb070") } } // Shatter / Unlock ignore armour
+  let k = (crit ? 1.8 : 1) * dm * vulnK(e); // bonus factor: crit, counter, stagger, boss weak points (dmgMul), statuses (vulnK)
+  if (melee && gear.has("anti-air") && (e.fly || e.air || (e.z || 0) > 8)) k *= w === "dragonfang-spear" ? 1.4 : 1.25; // reach vs flyers
   if (P.counter > 0 && !o.noCounter) { P.counter = 0; k *= 1.5 }
   if (e.stagger > 0) k *= 1.5;
   if (e.boss) k = Math.min(k, 3); // stacked bonuses reached ~8x on a cracked Golem: cap at x3, still multiplicative below it
@@ -162,6 +217,8 @@ function dealDmg(e, mult, o = {}) {
   e.hp -= d; e.flash = heavy ? .16 : .12; me.ult = Math.min(100, me.ult + (o.ultGain ?? 2.5));
   if (e.boss && window.NET) NET.dmg(e, d); // multiplayer: the other players in this fight take it off their copy too
   if (P.fury > 0) me.hp = Math.min(stats().mhp, me.hp + d * .1);
+  if (melee && w === "wraith-scythe") { me.hp = Math.min(st.mhp, me.hp + d * .08); if (e.hp <= 0) { me.mp = Math.min(st.mmp, me.mp + 10); popText(P.x, P.y - 80, "+10 MP", "#9fc3ff") } } // Soul Harvest
+  if (crit && w === "sun-daggers" && inflict(e, "dazzle", e.boss ? 2 : 1.2)) glow(e.x, e.y - (e.h || 40) / 2, 40, "rgba(255,240,170,.9)", .2); // Dazzle
   const kb = o.kb ?? 60, a = o.ang ?? Math.atan2(e.y - P.y, e.x - P.x);
   if (!e.boss) { e.kx = Math.cos(a) * kb * 6; e.ky = Math.sin(a) * kb * 6 }
   // Damage number: pops in big and settles (grow < 0); crits bigger, gold, and flung higher.
@@ -202,6 +259,7 @@ function updPlayer(dt) {
   for (const k in P.buf) if ((P.buf[k] -= dt) <= 0) delete P.buf[k];
   if (P.pin && P.pin(dt)) return; // held by a boss (grab, swallow, frozen): js/bosses.js runs it
   { const max = DASH.max + st.g.mod.dashes; if (P.dashCd <= 0 && T - (P.dashAt ?? -9) > DASH.win[1] + st.g.mod.perfect) P.dashN = 0; P.charges = P.dashCd > 0 ? Math.max(0, max - P.dashN) : max; P.chargeT = clamp(st.dashT - P.dashCd, 0, st.dashT) } // HUD dash pips (js/ui.js)
+  updSta(dt, st); updStatus(dt);
   me.mp = Math.min(st.mmp, me.mp + (4 + st.mmp * .02) * dt);
   if (T - P.lastHit > 5) me.hp = Math.min(st.mhp, me.hp + st.mhp * .012 * st.g.mod.regen * dt);
   P.aim = aimInput();
@@ -218,7 +276,7 @@ function updPlayer(dt) {
   const was = P.mv; P.mv = il > .1; if (was && !P.mv && P.z === 0) P.stopAt = T;
   if (P.mv && !MOUSE.used) P.aim = Math.atan2(iy, ix);
   const slow = (P.fireCh >= 0 || P.bowCh >= 0 ? .55 : 1) * (P.atkT > 0 ? .45 : 1) * (P.breath > 0 ? .5 : 1) * (P.chgOn ? .5 : 1);
-  const sp = 175 * st.spd * slow * (P.mud || 1), k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * (P.ice ? .12 : 1) * dt); // mud: icy water slows, ice: slippery floor (set by bosses each frame)
+  const sp = COMBAT.move * st.spd * slow * (P.mud || 1), k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * (P.ice ? .12 : 1) * dt); // mud: icy water slows, ice: slippery floor (set by bosses each frame)
   if (dashTap) dashPress(ix, iy, st);
   if (P.buf.dash && P.dashCd <= 0 && P.dash <= 0 && !P.cuts) { delete P.buf.dash; doDash(ix, iy, st, 0) }
   if (P.dash > 0 && P.phantom) for (const e of allFoes()) if (!e.dead && !P.phantom.has(e) && dist(P.x, P.y, e.x, e.y) < (e.r || 16) + 22) { P.phantom.add(e); dealDmg(e, .8, { kb: 0, stop: .03, ang: Math.atan2(P.dashV[1], P.dashV[0]) }); slashFx(e.x, e.y - (e.h || 40) / 2, Math.atan2(P.dashV[1], P.dashV[0]), 40, 1.2, "#ffffff", .15, 6) }
@@ -273,7 +331,9 @@ function land() {
   if (P.plunge) {
     P.plunge = false; const st = stats(); shake(.45); hitstop(.06); ring(P.x, P.y, 8, 110, "#ffffff", .4, 6); ring(P.x, P.y, 8, 80, CLS[me.ci].ac, .5, 4); sparks(P.x, P.y, 18, ["#ffffff", CLS[me.ci].ac], 420);
     snd("boss-slam", { vol: .6, rate: 1.4 });
-    for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < 100 + (e.r || 16)) dealDmg(e, 2, { kb: 120, stop: 0 });
+    const dragoon = wid() === "dragonfang-spear"; // Dragoon: the plunge is a diving strike
+    if (dragoon) { ring(P.x, P.y, 8, 140, "#ff9a4a", .45, 6); burst(P.x, P.y - 6, 24, FIRE, 300, .5, 6, -60); fxPlay("explode", P.x, P.y - 10, { scale: 1.6 }); snd("fireball-explode", { vol: .6 }); FX.zoom = Math.max(FX.zoom, lowFx() ? 0 : .05) }
+    for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < (dragoon ? 130 : 100) + (e.r || 16)) { dealDmg(e, dragoon ? 5 : 2, { kb: 120, stop: dragoon ? .08 : 0, melee: 1 }); if (dragoon) inflict(e, "burn", 3) }
     P.atkCd = .3;
   }
 }
@@ -291,6 +351,9 @@ function dashPress(ix, iy, st) {
 // chain: 0 fresh dash, 1 chained, 2 perfect chain. Cancels a swing's wind-up and recovery; a stored charge survives.
 function doDash(ix, iy, st, chain) {
   const m = st.g.mod, max = DASH.max + m.dashes;
+  if (P.staOut || P.sta <= 0) { delete P.buf.dash; return staDeny() } // no stamina: no dash
+  staSpend((chain ? STA.chain : STA.dash) * st.dashCost * (st.dashCostK || 1));
+  if (wid() === "wanderer-daggers") P.lightUntil = T + DASH.t + .3; // Light Step: the next hit right after crits
   P.dashN = chain ? P.dashN + 1 : 1; P.dashAt = T; P.dashMiss = 0; delete P.buf.dash;
   P.dash = DASH.t; P.iframes = Math.max(P.iframes, DASH.ifr + (chain === 2 ? .06 : 0));
   P.dashCd = DASH.t + (P.dashN >= max ? (bossV2() ? .66 : DASH.cd) : DASH.rest) * m.dashCd; // v2 boss fight: a full chain refills in 0.8 s
@@ -326,12 +389,13 @@ function meleeInput(dt, st, wp) {
   if (P.held) {
     if (!down) { P.held = 0; P.chgOn = false; P.chgT = 0; if (P.chg) P.rel = 1 } // released mid-dash: fires when the dash ends
     else {
-      if (P.dash <= 0) P.chgT += dt * st.g.mod.chg; // charging pauses during a dash; the stored level stays
+      if (P.dash <= 0 && !P.staOut) P.chgT += dt * st.g.mod.chg; // charging pauses during a dash and while exhausted; the stored level stays
       if (!P.chgOn && P.chgT >= CHG.start) { P.chgOn = true; P.fxT = 0; snd("sword-charge", { vol: .7 }) }
       const lv = P.chgT >= CHG.full ? 2 : P.chgT >= CHG.half ? 1 : 0;
       if (lv > P.chg) chargeUp(lv);
     }
   }
+  if (P.chgOn) { chargeMotes(dt); chargeHum(chgK()) } else chargeHum(-1);
   if ((P.chgOn || P.chg) && (P.fxT = (P.fxT || 0) - dt) <= 0) { P.fxT = .4; fxPlay("charge-loop", P.handX ?? P.x, P.handY ?? P.y - 28, { ang: P.aim, flip: Math.cos(P.aim) < 0, scale: P.chg > 1 ? 1.3 : 1 }) }
   if (P.rel && P.dash <= 0 && P.atkCd <= 0 && P.windT <= 0 && !P.cuts) chargedRelease(wp);
   if (P.queued && P.atkCd <= 0 && P.windT <= 0 && P.dash <= 0 && !P.cuts) { const lunge = P.queued === 2; P.queued = 0; startSwing(wp, !lunge && P.comboT > 0) }
@@ -339,18 +403,19 @@ function meleeInput(dt, st, wp) {
 }
 function chargeUp(lv) {
   P.chg = lv; const x = P.handX ?? P.x, y = P.handY ?? P.y - 28;
-  if (lv > 1) { snd("charge-full"); flash(.18, "#fff6d8"); ring(x, y, 4, 46, "#ffffff", .3, 4); sparks(x, y, 14, ["#ffffff", "#ffe9a8", wacc()], 320); fxPlay("charge-full", x, y, { ang: P.aim, flip: Math.cos(P.aim) < 0, scale: 1 }) }
+  if (lv > 1) { snd("charge-full"); flash(.18, "#fff6d8"); hitstop(.03); glow(x, y, 60, "rgba(255,255,255,.9)", .2); P.sq = -.12; ring(x, y, 4, 46, "#ffffff", .3, 4); sparks(x, y, 14, ["#ffffff", "#ffe9a8", wacc()], 320); fxPlay("charge-full", x, y, { ang: P.aim, flip: Math.cos(P.aim) < 0, scale: 1 }) }
   else { snd("sword-charge", { rate: 1.25, vol: .7 }); ring(x, y, 4, 30, "#ffe9a8", .25, 3) }
 }
 // Sets the hit about to swing: wind-up, then recovery with no new swing, scaled by the weapon's speed.
 function setHit(h) {
-  const g = gear.stats(), k = 1 / (g.spd || 1);
+  const g = gear.stats(), k = COMBAT.atk / (g.spd || 1) * (P.staOut ? STA.rec : 1); // v2 pace; exhausted: slow recovery
   P.hit = g.reach !== 1 ? { ...h, rng: h.rng * g.reach } : h; P.windT = h.wind * k; P.atkCd = P.windT + h.rec * k; P.comboT = P.atkCd + MEL.grace;
 }
 // Charged slash: the stored level becomes a heavy finisher shaped by the weapon type (great and dagger: all round,
 // spear: a long piercing thrust with a big step).
 function chargedRelease(wp) {
-  const c = wp.chg, lv = P.chg, b = wp.hits[c.from ?? wp.hits.length - 1];
+  const c = wp.chg, b = wp.hits[c.from ?? wp.hits.length - 1]; let lv = P.chg;
+  if (P.staOut) lv = Math.min(lv, 1); else staSpend(STA.heavy[lv] * (wtype() === "great" ? 1.2 : 1)); // a heavy costs stamina; exhausted, a full charge comes out half
   P.rel = 0; P.chg = 0; P.queued = 0; P.mash = 0; P.combo = wp.hits.length - 1;
   setHit({ ...b, m: wp.cm * CHG.mult[lv], wind: CHG.wind, step: (c.step || 20) + 8 * lv, rng: b.rng * c.rng, arc: b.arc * c.arc, thrust: c.thrust, side: 1, kb: CHG.kb[lv], stop: CHG.stop[lv], fin: 1, shake: .12 * lv + (b.stag ? .25 : 0), stag: (b.stag || .3) * 1.5, chg: lv, act: .2 });
   P.comboT = 0;
@@ -358,6 +423,7 @@ function chargedRelease(wp) {
 // Commits to a swing: the next hit of the combo, or the first.
 function startSwing(wp, chain) {
   P.combo = chain ? (P.combo + 1) % wp.hits.length : 0; P.mash = 0; P.queued = 0;
+  if (wtype() === "great" && !P.staOut) staSpend(STA.great); // great weapons are heavy: every swing costs a little
   setHit(wp.hits[P.combo]);
 }
 function meleeSwing(st, wp) {
@@ -376,6 +442,10 @@ function meleeSwing(st, wp) {
   if (lv) { if (!h.thrust) ring(cx0, cy0, 6, h.rng, col, .25, 4); glow(cx0, cy0, h.rng * .8, "rgba(255,245,220,.6)", .2); fxPlay("charge-release", cx0 + ca * 20, cy0 + sa * 20, { ang: P.aim, scale: 1.5 + .5 * lv }); snd("charge-release"); snd("swing-" + type, { rate: .85 }) }
   else snd("swing-" + type, { rate: 1 + P.combo * .06 });
   if (lunge) { ring(cx0, cy0, 4, 40, col, .2, 3); snd("dash", { rate: 1.3, vol: .6 }) }
+  if (lv && wid() === "inferno-greatsword") { // Scorched Path: a burning trail, and a fire wave on a full charge
+    for (let i = -2; i <= 2; i++) { const b = P.aim + i * .5, r = h.rng * .7; zone({ x: P.x + Math.cos(b) * r, y: P.y + Math.sin(b) * r * .7, r: 30, life: 3, every: .4, m: .15, burn: 2, cols: ["#ff6a3d", "#ffb347", "#3a1a1a"] }) }
+    if (lv > 1) { const p = shoot({ x: cx0, y: cy0, vx: ca * 560, vy: sa * 560, kind: "crescent", mine: true, mult: 2, pierce: 99, r: 38, life: .7, ghost: 1, col: "#ff4a2a", trail: "#ffb347" }); p.burn = 3; snd("fire-breath", { vol: .6 }) }
+  }
   shake(h.shake || .03);
 }
 // The weapon type's hit shape: an arc, or a straight thrust line for spears.
@@ -389,9 +459,13 @@ function meleeHits(st, wp) {
   const h = P.hit; if (!P.hitSet || !h) return;
   for (const e of allFoes()) {
     if (e.dead || P.hitSet.has(e) || !inHit(h, e.x, e.y - (e.h || 40) / 2, e.r || 16)) continue;
-    P.hitSet.add(e); const d = dealDmg(e, P.swingM, { kb: h.kb * (P.lunge ? 1.5 : 1), ang: P.aim, stop: h.stop });
+    P.hitSet.add(e);
+    let m = P.swingM; const tip = h.thrust && wid() === "wanderer-spear" && (e.x - P.x) * Math.cos(P.aim) + (e.y - (e.h || 40) / 2 - P.y + 26) * Math.sin(P.aim) > h.rng * .62; // Long Reach: the tip
+    if (tip) { m *= 1.35; sparks(e.x, e.y - (e.h || 40) / 2, 6, ["#ffffff", "#c8b89a"], 300); popText(e.x, e.y - (e.h || 40) - 24, "TIP", "#e8dcc0") }
+    const d = dealDmg(e, m, { kb: h.kb * (P.lunge ? 1.5 : 1), ang: P.aim, stop: h.stop, melee: 1 });
+    if (d && !e.dead) traitHit(e, d, h);
     if (h.stag && d) { // heavy hits: foes reel, bosses lose extra poise (js/bosses.js staggers them past their limit)
-      if (e.boss) e.poise = (e.poise || 0) + d * h.stag * .5; else if (!e.dead) { e.st = "rec"; e.t = Math.max(e.t || 0, h.stag) }
+      if (e.boss) e.poise = (e.poise || 0) + d * h.stag * .5 * (wid() === "cinder-hammer" ? 1.6 : 1); else if (!e.dead) { e.st = "rec"; e.t = Math.max(e.t || 0, h.stag) }
       snd("hit-heavy"); fxPlay("impact", e.x, e.y - (e.h || 40) / 2, { scale: 2 });
     }
     if (d && !e.dead && Math.random() < .25) elemProc(e, st.g.element, d);
@@ -401,10 +475,72 @@ function meleeHits(st, wp) {
 }
 // Weapon element on a quarter of the hits: fire burns, ice slows normal foes, storm arcs to the nearest other foe.
 function elemProc(e, el, d) {
-  if (el === "fire") e.burn = Math.max(e.burn || 0, 2);
-  else if (el === "ice" && !e.boss) e.frozen = Math.max(e.frozen || 0, .8);
+  if (el === "fire") inflict(e, "burn", 2);
+  else if (el === "ice" && !e.boss) inflict(e, "freeze", .8);
   else if (el === "storm") { let o = null, bd = 140; for (const f of allFoes()) { if (f === e || f.dead) continue; const q = dist(e.x, e.y, f.x, f.y); if (q < bd) { bd = q; o = f } }
     if (o) { sparks(o.x, o.y - (o.h || 40) / 2, 8, ["#ffffff", "#7ad8ff"], 300); dealDmg(o, .4, { kb: 0, stop: 0, ultGain: .5, cols: ["#ffffff", "#7ad8ff"] }) } }
+}
+// v2 statuses on foes and bosses. inflict(e, kind, s): burn (damage over time), freeze (normal foes frozen; bosses
+// chilled: e.chillT), stun (normal foes reel; bosses lose poise), breach, dazzle, hex (e.<kind>T: the boss takes more,
+// vulnK). Bosses that resist a status (gear.resists) shrug it off with a RESIST text. Returns true if it took.
+// For js/bosses.js (BOSSES stream): foeSlow(b) is the dt multiplier for a chilled or dazzled boss (1 = normal speed).
+const resisted = (e, kind) => !!e.boss && gear.resists(e.id, kind === "chill" ? "freeze" : kind, e.cfg);
+function inflict(e, kind, s) {
+  if (!e || e.dead) return false;
+  if (resisted(e, kind)) { if (T - (e.resT || 0) > 1.5) { e.resT = T; popText(e.x, e.y - (e.h || 40) - 20, "RESIST", "#a8a0b8") } return false }
+  if (kind === "burn") e.burn = Math.max(e.burn || 0, s);
+  else if (kind === "freeze" || kind === "chill") { if (e.boss) e.chillT = Math.max(e.chillT || 0, T + s); else e.frozen = Math.max(e.frozen || 0, s) }
+  else if (kind === "stun" || kind === "dazzle" && !e.boss) { if (e.boss) e.poise = (e.poise || 0) + 12 * s; else { e.st = "rec"; e.t = Math.max(e.t || 0, s) } }
+  else e[kind + "T"] = Math.max(e[kind + "T"] || 0, T + s); // breach, dazzle (bosses), hex
+  return true;
+}
+const vulnK = e => (e.chillT > T ? 1.15 : 1) * (e.breachT > T ? 1.25 : 1) * (e.dazzleT > T ? 1.1 : 1) * (e.hexT > T ? 1.15 : 1);
+function foeSlow(e) { return (e.chillT > T ? .75 : 1) * (e.dazzleT > T ? .85 : 1) }
+// The equipped weapon's trait on a melee hit that landed (gear.js TR has the player-facing text).
+function traitHit(e, d, h) {
+  const w = wid(), y = e.y - (e.h || 40) / 2, top = e.y - (e.h || 40) - 40;
+  if (w === "cinder-blade") { // Ember Edge: heat stacks, the 4th ignites
+    e.heat = (e.heatT > T ? e.heat || 0 : 0) + (h.chg ? 2 : 1); e.heatT = T + 4;
+    if (e.heat >= 4) { e.heat = 0; popText(e.x, top, "IGNITE", "#ff9a4a", true); blast(e.x, e.y, 70, 1.4, FIRE, { glow: "rgba(255,140,60,.8)", kb: 60, hit: f => inflict(f, "burn", 4) }); fxPlay("explode", e.x, y, { scale: 1.2 }); snd("fireball-explode", { vol: .6, rate: 1.2 }) }
+  } else if (w === "frost-blade") { // Rime: frost builds, full frost freezes or chills
+    e.frost = (e.frost || 0) + (h.chg ? 45 : h.fin ? 25 : 14);
+    if (e.frost >= 100) { e.frost = 0; if (inflict(e, "freeze", e.boss ? 4 : 2)) { popText(e.x, top, e.boss ? "CHILLED" : "FROZEN", "#bfe6ff", true); ring(e.x, y, 6, 70, "#bfe6ff", .35, 5); burst(e.x, y, 14, ICE, 220, .5, 4); snd("ice-shatter", { vol: .6 }) } }
+  } else if (w === "storm-spear") { // Static Charge: every 4th hit discharges and arcs
+    if ((e.stat = (e.stat || 0) + 1) >= 4) { e.stat = 0; bolt(e.x, y - 140, e.x, y, "#9fe3ff"); glow(e.x, y, 50, "rgba(160,220,255,.9)", .15); snd("hit-crit", { rate: .7 });
+      dealDmg(e, 1, { kb: 0, stop: .04, cols: STORM, noCounter: 1 }); inflict(e, "stun", .8);
+      for (const f of near(e.x, e.y, 150).filter(f => f !== e).slice(0, 2)) { bolt(e.x, y, f.x, f.y - (f.h || 40) / 2, "#9fe3ff"); dealDmg(f, .6, { kb: 0, stop: 0, cols: STORM, noCounter: 1 }); inflict(f, "stun", .5) } }
+  } else if (w === "pharaoh-scythe") { // Reap: bleed stacks, the 5th haemorrhages
+    if (resisted(e, "bleed")) return inflict(e, "bleed", 0);
+    e.bleed = Math.min(5, (e.bleedT > T ? e.bleed || 0 : 0) + 1); e.bleedT = T + 6;
+    if (e.bleed >= 5) { e.bleed = 0; popText(e.x, top, "HAEMORRHAGE", "#ff4a5a", true); burst(e.x, y, 18, ["#ffffff", "#ff4a5a", "#8a1a2a"], 260, .5, 5); snd("hit-heavy", { rate: .8 }); dealDmg(e, 3, { kb: 0, stop: .06, noCounter: 1, cols: ["#ffffff", "#ff4a5a", "#8a1a2a"] }) }
+  } else if (w === "wraith-scythe") { // Soul Harvest (life steal is in dealDmg): chill and mana
+    if (!e.boss) inflict(e, "freeze", .5);
+    if ((P.soulN = (P.soulN || 0) + 1) % 8 === 0) { const st = stats(); me.mp = Math.min(st.mmp, me.mp + 10); popText(P.x, P.y - 80, "+10 MP", "#9fc3ff") }
+  } else if (w === "lockbreaker" && e.boss && (h.fin || h.chg === 2) && inflict(e, "breach", 5)) { popText(e.x, top, "BREACH", "#ffd45c", true); ring(e.x, y, 8, 90, "#ffd45c", .4, 5) }
+}
+// Statuses over time: bosses burn here (normal foes burn in js/foes.js), frost and stacks fade, and status motes show.
+function updStatus(dt) {
+  for (const e of allFoes()) {
+    if (e.dead) continue;
+    if (e.frost > 0) e.frost = Math.max(0, e.frost - 10 * dt);
+    if (e.boss && e.burn > 0) { e.burn -= dt; e.burnT = (e.burnT || 0) - dt; if (Math.random() < .3) part({ x: e.x + rand(-e.r, e.r) * .6, y: e.y - rand(0, e.h || 60), vy: -60, life: .4, size: 4, col: pick(["#ffd27a", "#ff8a3a"]), add: 1 });
+      if (e.burnT <= 0) { e.burnT = .5; dealDmg(e, .12, { kb: 0, stop: 0, ultGain: 0, noCounter: 1, dot: 1 }); if (e.dead) continue } }
+    if (lowFx() || Math.random() > .15) continue;
+    const x = e.x + rand(-(e.r || 16), e.r || 16) * .7, y = e.y - rand(0, e.h || 40);
+    if (e.chillT > T) part({ x, y, vy: -20, life: .6, size: 3, col: "#dff4ff" });
+    if (e.bleedT > T && e.bleed) part({ x, y, vy: 40, g: 300, life: .5, size: 3, col: "#c8283a" });
+    if (e.breachT > T) part({ x, y, vy: -40, life: .4, size: 3, col: "#ffd45c", add: 1 });
+    if (e.dazzleT > T) part({ x, y: e.y - (e.h || 40) - 8, vx: rand(-30, 30), life: .4, size: 3, col: "#fff2a8", add: 1 });
+  }
+}
+// Stack pips over foes (heat, bleed, static, unlock) and the frost bar, drawn above everything.
+function drawStatus() {
+  for (const e of allFoes()) {
+    if (e.dead) continue; const pips = [[e.heatT > T ? e.heat : 0, 4, "#ff8a3a"], [e.bleedT > T ? e.bleed : 0, 5, "#e0304a"], [e.stat, 4, "#9fe3ff"], [e.keyN, 5, "#ffd45c"]].filter(p => p[0] > 0);
+    const x0 = Math.round(e.x), y0 = Math.round(e.y - (e.h || 40) - (e.boss ? 24 : 14));
+    pips.forEach(([n, mx, col], j) => { for (let i = 0; i < mx; i++) { cx.fillStyle = "#0f0a1e"; cx.fillRect(x0 - mx * 4 + i * 8, y0 - j * 7, 6, 5); if (i < n) { cx.fillStyle = col; cx.fillRect(x0 - mx * 4 + i * 8 + 1, y0 - j * 7 + 1, 4, 3) } } });
+    if (e.frost > 0) { cx.fillStyle = "#0f0a1e"; cx.fillRect(x0 - 20, y0 + 6, 40, 4); cx.fillStyle = "#bfe6ff"; cx.fillRect(x0 - 19, y0 + 7, Math.round(38 * e.frost / 100), 2) }
+  }
 }
 // Spear thrust: a narrow streak along the aim (the pixelfx sheet when js/fx.js has one).
 function thrustFx(x, y, a, len, col, lv) {
@@ -487,6 +623,7 @@ function updProj(dt) {
   }
 }
 function drawProj() {
+  drawStatus();
   for (const p of PROJ) {
     const a = Math.atan2(p.vy, p.vx);
     if (p.lob) { shadow(lerp(p.sx, p.tx, p.lt / p.ld), lerp(p.sy, p.ty, p.lt / p.ld), p.r, .25) }
@@ -535,9 +672,10 @@ function updZones(dt) {
   if (P.later) for (let i = P.later.length - 1; i >= 0; i--) if ((P.later[i].t -= dt) <= 0) { const f = P.later[i].f; P.later.splice(i, 1); f() }
   if (P.zones) for (let i = P.zones.length - 1; i >= 0; i--) {
     const z = P.zones[i]; z.t += dt; if (z.t >= z.life) { P.zones.splice(i, 1); continue }
+    if (z.follow) { z.x = P.x; z.y = P.y } // a ward that moves with the hero
     if (Math.random() < (lowFx() ? .3 : .9)) { const b = rand(0, 6.283), r = rand(0, z.r); part({ x: z.x + Math.cos(b) * r, y: z.y + Math.sin(b) * r * .55, vx: z.pull ? -Math.sin(b) * 120 : 0, vy: z.pull ? Math.cos(b) * 60 : -rand(20, 60), life: .45, size: pick([3, 4, 6]), col: pick(z.cols), add: 1 }) }
     if (z.pull) for (const e of near(z.x, z.y, z.r + 40)) if (!e.boss) { const d = Math.max(1, dist(z.x, z.y, e.x, e.y)); e.x += (z.x - e.x) / d * z.pull * dt; e.y += (z.y - e.y) / d * z.pull * dt }
-    if ((z.tick -= dt) <= 0) { z.tick = z.every; for (const e of near(z.x, z.y, z.r)) { dealDmg(e, z.m, { kb: 0, stop: 0, ultGain: .5, cols: z.cols }); if (z.burn) e.burn = Math.max(e.burn || 0, z.burn) } }
+    if ((z.tick -= dt) <= 0) { z.tick = z.every; for (const e of near(z.x, z.y, z.r)) { dealDmg(e, z.m, { kb: z.kb || 0, ang: Math.atan2(e.y - z.y, e.x - z.x), stop: 0, ultGain: .5, cols: z.cols, mag: z.mag }); if (z.burn) inflict(e, "burn", z.burn); if (z.hit) z.hit(e) } }
   }
   if (P.keys) { // Key Ring: 3 keys orbit, each foe takes a hit at most every .35 s
     if ((P.keys.t -= dt) <= 0) P.keys = null;
@@ -576,7 +714,7 @@ const SKILLS = {
   "inferno-greatsword": (a) => { const x = P.x, y = P.y; for (let i = 1; i <= 3; i++) later(i * .12, () => { const wx = x + Math.cos(a) * 70 * i, wy = y + Math.sin(a) * 50 * i; blast(wx, wy, 60 + 10 * i, 1.1, FIRE, { glow: "rgba(255,120,50,.8)", kb: 60, hit: e => { e.burn = Math.max(e.burn || 0, 2) } }); fxPlay("gs-great-c", wx, wy - 20, { ang: a, scale: 1.6 }); snd("fireball-explode", { vol: .7 }) }); snd("swing-great") },
   "lockbreaker": (a) => { const L = Math.min(190, dist(P.x, P.y, P.mx ?? P.x, P.my ?? P.y) || 150); P.z = 1; P.vz = 520; P.iframes = Math.max(P.iframes, .6); moveEnt(P, Math.cos(a) * L, Math.sin(a) * L); snd("swing-great", { rate: .8 });
     later(.32, () => { blast(P.x, P.y, 130, 3, GOLD, { glow: "rgba(255,230,140,.8)", kb: 220, hit: e => { if (e.boss) e.poise = (e.poise || 0) + 8 } }); fxPlay("impact", P.x, P.y - 20, { scale: 3 }); snd("hit-heavy"); snd("charge-release"); hitstop(.1); FX.zoom = Math.max(FX.zoom, lowFx() ? 0 : .06) }) },
-  "dragonfang-spear": () => { P.breath = .8; snd("fire-breath") },
+  "dragonfang-spear": () => { P.breath = .8; P.breathK = 1; snd("fire-breath") },
   "storm-spear": (a) => { const hit = rush(a, 170, 1.6, STORM); let from = [...hit][0], left = 4; const done = new Set(hit); snd("dash-perfect"); snd("hit-crit", { rate: .7 });
     const jump = () => { if (!from || left-- <= 0) return; const nx = near(from.x, from.y, 160).filter(e => !done.has(e)).sort((p, q) => dist(from.x, from.y, p.x, p.y) - dist(from.x, from.y, q.x, q.y))[0]; if (!nx) return;
       bolt(from.x, from.y - 30, nx.x, nx.y - 30, "#9fe3ff"); done.add(nx); dealDmg(nx, .8, { kb: 40, stop: .02, cols: STORM }); from = nx; later(.07, jump) }; later(.05, jump) },
@@ -588,6 +726,59 @@ const SKILLS = {
     if (!list.length) { rush(P.aim, 150, 1, STORM); return } P.cuts = { t: .05, list, m: 1.1, cols: STORM, bolt: 1 }; snd("dash-perfect") },
   "sun-daggers": () => { flash(lowFx() ? .1 : .3, "#fff2c8"); glow(P.x, P.y - 30, 150, "rgba(255,230,150,.9)", .3);
     for (let i = 0; i < 10; i++) { const b = i / 10 * 6.283; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 620, vy: Math.sin(b) * 620, kind: "arrow", mine: true, mult: .8, pierce: 1, life: .45, trail: "#ffcf5a" }) } snd("charge-release") },
+};
+// Mana spells (v2). js/rpg.js owns the list, unlocks, loadout (Z X C V), MP and cooldowns and calls
+// castSpell(id, { power, x, y, aim }) -> true when cast here (false: RPG runs its own fallback). power multiplies the
+// damage; x, y is the aim point in world px (default: the mouse aim). Elements: fire, frost, storm, shadow, earth.
+// mend, golem, forge, wraith and keys are buffs RPG runs itself. void and drain are extra shadow spells for RPG to use.
+const SPELLS = {
+  boar: { n: "Gore Rush", el: "earth", d: "Charge forward, goring and stunning everything in the way." },
+  stag: { n: "Thunder Mark", el: "storm", d: "Mark the ground; lightning strikes it a moment later and stuns." },
+  mushroom: { n: "Spore Cloud", el: "shadow", d: "A poison cloud: foes inside take damage and are hexed (take 15% more)." },
+  meadow5: { n: "Bramble Ward", el: "earth", d: "A ring of thorns around you for 5 s that cuts and pushes foes back." },
+  scarab: { n: "Scarab Swarm", el: "earth", d: "Three golden beetles that seek out foes." },
+  sandworm: { n: "Quicksand", el: "earth", d: "A pit that drags foes in, slows them and grinds them down." },
+  dune9: { n: "Sandstep", el: "shadow", d: "Blink to the aim point untouchable; foes where you land are hexed." },
+  pharaoh: { n: "Sun Beam", el: "fire", d: "A beam of sunlight along the aim that dazzles." },
+  volcano13: { n: "Eruption", el: "fire", d: "Three rings of fire burst out from you and burn." },
+  dragon: { n: "Dragonfire", el: "fire", d: "Breathe a cone of dragonfire." },
+  yeti: { n: "Glacial Spikes", el: "frost", d: "A line of ice spikes erupts along the aim and freezes." },
+  frost19: { n: "Blizzard", el: "frost", d: "A storm of ice at the aim point that chills and freezes." },
+  void: { n: "Void Orb", el: "shadow", d: "A slow orb of darkness that pulls foes in and hexes them." },
+  drain: { n: "Soul Drain", el: "shadow", d: "Tether the nearest foe and drain its life for 1.5 s." },
+};
+function castSpell(id, o = {}) {
+  if (P.dead || P.cuts || !SPELLS[id]) return false;
+  const pw = o.power || 1, st = stats(), k = pw * (st.spellK || 1), a = o.aim ?? P.aim, tx = o.x ?? P.mx ?? P.x + Math.cos(a) * 160, ty = o.y ?? P.my ?? P.y + Math.sin(a) * 160;
+  const ta = Math.atan2(ty - P.y, tx - P.x), sp = SPELLS[id], C = { fire: FIRE, frost: ICE, storm: STORM, shadow: ["#e0c8ff", "#8a5ad8", "#2a1a3e"], earth: SAND }[sp.el];
+  P.castAt = T; P.casting = 1; heroPose("cast", .3); relay({ k: "sk", id: wid(), a: +a.toFixed(2) });
+  popText(P.x, P.y - 86, sp.n, C[1], true); glow(P.x, P.y - 30, 40, "rgba(255,255,255,.5)", .15);
+  try { (SPELLFX[id])(k, a, tx, ty, ta, C) } finally { P.casting = 0 }
+  return true;
+}
+const SPELLFX = {
+  boar: (k, a, tx, ty, ta, C) => { rush(ta, 210, 1.8 * k, ["#ffffff", "#c87a4a", "#ffffff"], e => inflict(e, "stun", .8)); snd("dash-chain", { rate: .7 }); snd("hit-heavy", { vol: .6 }); shake(.2) },
+  stag: (k, a, tx, ty, ta, C) => { ring(tx, ty, 80, 8, "#9fe3ff", .45, 3); snd("telegraph", { vol: .5 });
+    later(.45, () => { bolt(tx, ty - 260, tx, ty, "#9fe3ff"); bolt(tx + 10, ty - 260, tx - 6, ty, "#ffffff"); flash(.1, "#cfe6ff"); snd("hit-crit", { rate: .6 }); P.casting = 1; blast(tx, ty, 80, 3 * k, STORM, { kb: 40, hit: e => inflict(e, "stun", 1) }); P.casting = 0 }) },
+  mushroom: (k, a, tx, ty, ta, C) => { zone({ x: tx, y: ty, r: 80, life: 4, every: .35, m: .22 * k, mag: 1, cols: ["#b8e07a", "#6aa84a", "#3a4a2a"], hit: e => inflict(e, "hex", 3) }); snd("spore-burst"); burst(tx, ty, 16, ["#b8e07a", "#6aa84a"], 160, .6, 5, -40) },
+  meadow5: (k) => { zone({ x: P.x, y: P.y, r: 70, life: 5, every: .3, m: .25 * k, kb: 80, mag: 1, follow: 1, cols: ["#8fb97a", "#4a7a3a", "#c8e0a0"] }); ring(P.x, P.y, 10, 70, "#8fb97a", .4, 5); snd("swing-spear", { rate: .7 }) },
+  scarab: (k, a) => { for (let i = -1; i <= 1; i++) { const b = a + i * .5; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 380, vy: Math.sin(b) * 380, kind: "bolt", mine: true, mag: 1, mult: .9 * k, life: 2, r: 7, homing: 6, col: "#ffcf5a" }) } snd("key-summon", { rate: 1.4, vol: .5 }) },
+  sandworm: (k, a, tx, ty) => { zone({ x: tx, y: ty, r: 90, life: 4, every: .35, m: .15 * k, pull: 130, mag: 1, cols: SAND, hit: e => inflict(e, e.boss ? "chill" : "freeze", .5) }); ring(tx, ty, 10, 90, "#c8963a", .5, 5); snd("sand-rumble") },
+  dune9: (k, a, tx, ty, ta) => { const L = Math.min(220, dist(P.x, P.y, tx, ty)), x0 = P.x, y0 = P.y; smoke(x0, y0 - 20, "#3b3150", .5);
+    moveEnt(P, Math.cos(ta) * L, Math.sin(ta) * L); P.iframes = Math.max(P.iframes, .35); GHOST.push({ x: x0, y: y0, z: 0, dir: P.dir, f: P.lastF, t: .4, col: "#8a5ad8" });
+    blast(P.x, P.y, 70, 1.2 * k, ["#e0c8ff", "#8a5ad8", "#ffffff"], { kb: 60, hit: e => inflict(e, "hex", 4) }); snd("boss-teleport", { rate: 1.3, vol: .6 }) },
+  pharaoh: (k, a) => { const L = 420, x0 = P.x, y0 = P.y - 26, ca = Math.cos(a), sa = Math.sin(a);
+    for (let i = 0; i < 24; i++) { const d = i / 24 * L; part({ x: x0 + ca * d, y: y0 + sa * d, life: .3, size: 10 - i * .2, col: i % 2 ? "#fff2c8" : "#ffcf5a", add: 1 }) } flash(.08, "#fff2c8"); snd("charge-release", { rate: 1.3 });
+    for (const e of allFoes()) { if (e.dead) continue; const qx = e.x - x0, qy = e.y - (e.h || 40) / 2 - y0, al = qx * ca + qy * sa; if (al > 0 && al < L && Math.abs(-qx * sa + qy * ca) < 22 + (e.r || 16)) { dealDmg(e, 2.5 * k, { kb: 60, ang: a, stop: .03, mag: 1, cols: SAND }); inflict(e, "dazzle", 1.5) } } },
+  volcano13: (k) => { const x = P.x, y = P.y; for (let i = 0; i < 3; i++) later(i * .18, () => { P.casting = 1; blast(x, y, 70 + 50 * i, 1.1 * k, FIRE, { glow: "rgba(255,120,50,.7)", kb: 80, hit: e => inflict(e, "burn", 3) }); P.casting = 0; snd("fireball-explode", { vol: .5 + .2 * i }) }) },
+  dragon: (k) => { P.breath = .9; P.breathK = k; snd("fire-breath") },
+  yeti: (k, a) => { const x0 = P.x, y0 = P.y; for (let i = 1; i <= 6; i++) later(i * .06, () => { const x = x0 + Math.cos(a) * 52 * i, y = y0 + Math.sin(a) * 40 * i; P.casting = 1; blast(x, y, 36, 1.1 * k, ICE, { glow: "rgba(180,230,255,.7)", kb: 30, hit: e => inflict(e, "freeze", e.boss ? 3 : 1.5) }); P.casting = 0;
+    for (let j = 0; j < 4; j++) part({ x: x + rand(-10, 10), y, vy: -rand(120, 260), g: 600, life: .5, size: 6, col: pick(ICE) }); snd("ice-shatter", { vol: .4, rate: 1 + i * .08 }) }) },
+  frost19: (k, a, tx, ty) => { zone({ x: tx, y: ty, r: 120, life: 5, every: .35, m: .15 * k, mag: 1, cols: ["#ffffff", "#bfe6ff", "#8fd0ff"], hit: e => inflict(e, e.boss ? "chill" : "freeze", .6) }); ring(tx, ty, 10, 120, "#bfe6ff", .5, 5); snd("ice-shatter", { rate: .7 }) },
+  void: (k, a) => { const p = shoot({ x: P.x, y: P.y - 28, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, kind: "bolt", mine: true, mag: 1, mult: .5 * k, life: 3, r: 14, pierce: 99, col: "#8a5ad8" });
+    p.move = (q, dt) => { if ((q.tk = (q.tk || 0) - dt) > 0) return; q.tk = .3; q.hits = new Set(); for (const e of near(q.x, q.y + 28, 110)) { if (!e.boss) { const d = Math.max(1, dist(q.x, q.y, e.x, e.y)); e.x += (q.x - e.x) / d * 18; e.y += (q.y + 28 - e.y) / d * 18 } inflict(e, "hex", 2) } }; snd("magic-cast", { rate: .6 }) },
+  drain: (k) => { const e = allFoes().filter(f => !f.dead && dist(P.x, P.y, f.x, f.y) < 320).sort((p, q) => dist(P.x, P.y, p.x, p.y) - dist(P.x, P.y, q.x, q.y))[0]; if (!e) return;
+    for (let i = 1; i <= 6; i++) later(i * .25, () => { if (e.dead || P.dead) return; bolt(e.x, e.y - (e.h || 40) / 2, P.x, P.y - 30, "#c58bff"); P.casting = 1; const d = dealDmg(e, .45 * k, { kb: 0, stop: 0, mag: 1, cols: ["#e0c8ff", "#8a5ad8"] }); P.casting = 0; const st = stats(); me.hp = Math.min(st.mhp, me.hp + d * .4) }); snd("magic-cast", { rate: .7 }) },
 };
 // Another player's swing, skill or ultimate (their side sent it with relay()): cosmetic only, at their position.
 function peerFx(p, f) {
@@ -604,7 +795,7 @@ function updSkillsBody(dt, st) {
     const a = P.aim, hx = P.x + Math.cos(a) * 20, hy = P.y - 30 + Math.sin(a) * 20;
     for (let i = 0; i < 4; i++) { const b = a + rand(-.35, .35), v = rand(300, 480); part({ x: hx, y: hy, vx: Math.cos(b) * v, vy: Math.sin(b) * v, life: rand(.3, .45), size: rand(6, 12), col: pick(["#ffd27a", "#ff8a3a", "#ff5a3a", "#fff2c0"]), drag: 2, grow: 20, add: 1 }) }
     P.breathT = (P.breathT || 0) - dt;
-    if (P.breathT <= 0) { P.breathT = .1; for (const e of allFoes()) { if (e.dead) continue; const d = dist(hx, hy, e.x, e.y - 20); if (d < 170 && Math.abs(angDiff(Math.atan2(e.y - 20 - hy, e.x - hx), a)) < .45) { dealDmg(e, .35, { kb: 20, stop: 0, ultGain: .8, cols: ["#ffd27a", "#ff8a3a"] }); e.burn = 2 } } }
+    if (P.breathT <= 0) { P.breathT = .1; for (const e of allFoes()) { if (e.dead) continue; const d = dist(hx, hy, e.x, e.y - 20); if (d < 170 && Math.abs(angDiff(Math.atan2(e.y - 20 - hy, e.x - hx), a)) < .45) { dealDmg(e, .35 * (P.breathK || 1), { kb: 20, stop: 0, ultGain: .8, cols: ["#ffd27a", "#ff8a3a"] }); inflict(e, "burn", 2) } } }
   }
   if (P.storm > 0) {
     P.stormT = (P.stormT || 0) - dt;
@@ -755,7 +946,7 @@ function drawChar(c, x, y, dir, moving, o, tm, extra) {
 }
 // The weapon arcs through the swing with a bright smear behind it (Moonshire-style readable attacks); a spear
 // thrust slides straight out instead, a charged all-round swing turns a full circle.
-const BLADE = { sword: [34, 4, "#e6eaf2"], great: [42, 5, "#c7ccd8", 12], spear: [56, 3, "#e6eaf2"], dagger: [20, 3, "#e6eaf2"] };
+const BLADE = { sword: [48, 4, "#e6eaf2"], great: [42, 5, "#c7ccd8", 12], spear: [56, 3, "#e6eaf2"], dagger: [20, 3, "#e6eaf2"] };
 function drawSwing(wid) {
   const h = P.hit, type = (GEAR.weapons[wid] || gear.weapon()).type, bl = BLADE[type]; if (!h || !bl) return;
   const dur = P.atkDur || .16, k = clamp(1 - P.atkT / dur, 0, 1), e = 1 - (1 - k) ** 3, fin = P.fin, side = h.side || 1;
@@ -901,36 +1092,84 @@ function drawHero(g, x, y, s, fr, w, ac, o = {}) {
   g.restore();
   return [x + (h[0] - j.anchor[0]) * s * fl, y + (h[1] - j.anchor[1]) * s];
 }
-// Charge indicator: a glow at the hand (unless js/fx.js draws the charge) and two pips under the hero.
+// Charge build-up (v2: every weapon shows it clearly). k: 0 at the start of the hold, 1 at full. The blade glows along its
+// length and brightens toward white, motes stream into it, an aura grows under the feet, and at full the hero pulses
+// white with a glint at the tip. Two pips under the hero show the stored level. The pose (crouch and lean back) is in
+// drawPlayer, the rising hum in chargeHum, the full-charge flash in chargeUp.
+const chgK = () => P.held && P.chgOn ? clamp(P.chgT / CHG.full, 0, 1) : P.chg / 2;
+function bladeLine() { // the held weapon's blade as [x0, y0, x1, y1]: tilted up and forward from the hand, as FX.inHand draws it
+  const hx = P.handX ?? P.x, hy = P.handY ?? P.y - 28, fl = P.lastF && P.lastF.flip ? -1 : 1, bl = BLADE[wtype()] || BLADE.sword, L = bl[0] * (wtype() === "sword" ? 1.4 : 1.1);
+  const a = -Math.PI / 2 + .4 * fl; return [hx, hy, hx + Math.cos(a) * L, hy + Math.sin(a) * L];
+}
 function drawCharge() {
-  const lv = P.chg, hx = P.handX, hy = P.handY, acc = wacc();
-  if (!fxOn() && hx !== undefined) {
-    const r = 8 + 7 * lv + Math.sin(T * (lv > 1 ? 26 : 12)) * 2, g = cx.createRadialGradient(hx, hy, 0, hx, hy, r);
-    g.addColorStop(0, lv > 1 ? "rgba(255,255,255,.95)" : "rgba(255,240,200,.8)"); g.addColorStop(.5, lv ? acc + "aa" : acc + "55"); g.addColorStop(1, "rgba(0,0,0,0)");
-    cx.globalCompositeOperation = "lighter"; cx.fillStyle = g; cx.fillRect(hx - r, hy - r, r * 2, r * 2); cx.globalCompositeOperation = "source-over";
-  }
-  const k = P.held ? clamp((P.chgT - (lv ? CHG.half : 0)) / (CHG.half), 0, 1) : 0, x = Math.round(P.x) - 9, y = Math.round(P.y) + 8;
+  const lv = P.chg, k = chgK(), acc = wacc(), full = lv > 1, [x0, y0, x1, y1] = bladeLine(), pulse = .5 + .5 * Math.sin(T * (full ? 24 : 10 + 10 * k));
+  cx.save(); cx.globalCompositeOperation = "lighter"; cx.lineCap = "round";
+  // aura on the ground
+  cx.globalAlpha = .18 + .3 * k; cx.fillStyle = full ? "#ffffff" : acc; cx.beginPath(); cx.ellipse(P.x, P.y, 14 + 16 * k + pulse * 3, (14 + 16 * k) * .45, 0, 0, 6.283); cx.fill();
+  // blade glow: a wide accent band, then a white core that grows with the charge
+  cx.globalAlpha = .25 + .45 * k; cx.strokeStyle = acc; cx.lineWidth = 4 + 8 * k + pulse * 2; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke();
+  cx.globalAlpha = .2 + .7 * k; cx.strokeStyle = full ? "#ffffff" : "#fff2d0"; cx.lineWidth = 1 + 3 * k; cx.beginPath(); cx.moveTo(x0 + (x1 - x0) * (1 - k) * .6, y0 + (y1 - y0) * (1 - k) * .6); cx.lineTo(x1, y1); cx.stroke();
+  if (full) { const r = 6 + pulse * 6; cx.globalAlpha = .9; cx.fillStyle = "#ffffff"; cx.fillRect(x1 - r, y1 - 1, r * 2, 2); cx.fillRect(x1 - 1, y1 - r, 2, r * 2) } // tip glint
+  cx.restore();
+  const x = Math.round(P.x) - 9, y = Math.round(P.y) + 8, kk = P.held ? clamp((P.chgT - (lv ? CHG.half : 0)) / (CHG.half), 0, 1) : 0;
   for (let i = 0; i < 2; i++) {
     cx.fillStyle = "#1a1230"; cx.fillRect(x + i * 10, y, 8, 5); cx.fillStyle = "rgba(255,255,255,.25)"; cx.fillRect(x + 1 + i * 10, y + 1, 6, 3);
-    cx.fillStyle = lv > 1 ? "#ffffff" : "#ffe27a"; const fw = i < lv ? 6 : i === lv ? Math.floor(6 * k) : 0; if (fw) cx.fillRect(x + 1 + i * 10, y + 1, fw, 3);
+    cx.fillStyle = full ? "#ffffff" : "#ffe27a"; const fw = i < lv ? 6 : i === lv ? Math.floor(6 * kk) : 0; if (fw) cx.fillRect(x + 1 + i * 10, y + 1, fw, 3);
   }
+}
+// Motes drawn into the blade while charging (more and faster as it fills), called each frame from meleeInput.
+function chargeMotes(dt) {
+  const k = chgK(); if (lowFx() || Math.random() > dt * (10 + 40 * k)) return;
+  const [x0, y0, x1, y1] = bladeLine(), t = Math.random(), bx = lerp(x0, x1, t), by = lerp(y0, y1, t), b = rand(0, 6.283), r = 30 + 20 * (1 - k);
+  part({ x: bx + Math.cos(b) * r, y: by + Math.sin(b) * r, vx: -Math.cos(b) * r * 4, vy: -Math.sin(b) * r * 4, life: .25, size: k > .9 ? 3 : 2, col: k > .9 ? "#ffffff" : pick([wacc(), "#fff2d0"]), add: 1 });
+}
+// A rising hum while a charge builds (Web Audio, at the game's sfx volume); k < 0 fades it out.
+const HUM = {};
+function chargeHum(k) {
+  try {
+    if (k < 0) { if (HUM.o) { const t = HUM.c.currentTime; HUM.g.gain.setTargetAtTime(0, t, .03); HUM.o.forEach(o => o.stop(t + .25)); HUM.o = null } return }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    if (!HUM.c) HUM.c = new AC(); const c = HUM.c, t = c.currentTime;
+    if (!HUM.o) {
+      const f = c.createBiquadFilter(), g = c.createGain(); f.type = "lowpass"; f.Q.value = 6; g.gain.value = 0; f.connect(g); g.connect(c.destination);
+      HUM.o = ["sawtooth", "triangle"].map((ty, i) => { const o = c.createOscillator(); o.type = ty; o.detune.value = i ? 702 : 0; o.connect(f); o.start(); return o }); HUM.f = f; HUM.g = g;
+    }
+    const v = window.AUDIO && AUDIO.volumes ? AUDIO.volumes.master * AUDIO.volumes.sfx : .6;
+    HUM.o.forEach(o => o.frequency.setTargetAtTime(90 + 260 * k * k + (k >= 1 ? 30 * Math.sin(T * 30) : 0), t, .04));
+    HUM.f.frequency.setTargetAtTime(300 + 2600 * k, t, .05); HUM.g.gain.setTargetAtTime(.035 * v * (.35 + .65 * k), t, .05);
+  } catch (e) { }
+}
+// Stamina bar under the hero: shows while not full (fades in), red and pulsing while exhausted, shakes on a refused dash.
+function drawStamina() {
+  const mx = P.staMax || STA.max, f = clamp(P.sta / mx, 0, 1), deny = T - P.staDeny < .3;
+  P.staVis = clamp((P.staVis || 0) + (f < 1 || deny ? .12 : -.04), 0, 1); if (P.staVis <= 0) return;
+  const w = 44, x = Math.round(P.x - w / 2 + (deny ? Math.sin(T * 90) * 2 : 0)), y = Math.round(P.y) + 16;
+  cx.globalAlpha = P.staVis; cx.fillStyle = "#0f0a1e"; cx.fillRect(x - 1, y - 1, w + 2, 6);
+  P.staGhost = Math.max(f, (P.staGhost || 0) - .01); cx.fillStyle = "#6a5a3a"; cx.fillRect(x, y, Math.round(w * P.staGhost), 4);
+  cx.fillStyle = P.staOut ? (Math.sin(T * 14) > 0 ? "#ff6a4a" : "#a83a2a") : deny ? "#ff6a4a" : "#d8c25a"; cx.fillRect(x, y, Math.round(w * f), 4);
+  if (P.staOut) { cx.fillStyle = "#ffffff"; cx.fillRect(x + Math.round(w * STA.back / mx), y - 1, 1, 6) } // where it comes back
+  cx.globalAlpha = 1;
 }
 function drawPlayer() {
   if (!HERO.im) return;
   const eq = gear.eq(), w = eq.weapon, fr = heroFrame();
-  for (const g of GHOST) if (g.f) { cx.globalAlpha = g.t / .24 * .5; drawHero(cx, g.x, g.y - g.z, SPRS, g.f, w, null, { tint: g.col || wacc() }) }
+  const S = heroPx();
+  for (const g of GHOST) if (g.f) { cx.globalAlpha = g.t / .24 * .5; drawHero(cx, g.x, g.y - g.z, S, g.f, w, null, { tint: g.col || wacc() }) }
   cx.globalAlpha = 1; P.lastF = fr;
   shadow(P.x, P.y, 13 * (1 - Math.min(.5, P.z / 120)), .3);
   if (P.fury > 0) { glow(P.x, P.y - 30, 50, "rgba(255,80,60,.35)", .05) }
   const blink = P.iframes > 0 && P.dash <= 0 && !P.cuts && !P.dead && Math.floor(T * 20) % 2 === 0;
   if (blink) cx.globalAlpha = .45;
-  const lean = P.atkT > 0 ? [Math.cos(P.aim) * 3, Math.sin(P.aim) * 2] : [0, 0];
-  const swing = P.atkT > 0, hand = drawHero(cx, P.x + lean[0], P.y - P.z + lean[1], SPRS, fr, swing ? null : w, wacc(), { sq: P.sq + (P.z > 0 ? -.08 : 0), eq });
+  const ck = P.chgOn || P.chg ? chgK() : 0; // charging pose: lean back from the aim and crouch as it fills
+  const lean = P.atkT > 0 ? [Math.cos(P.aim) * 3, Math.sin(P.aim) * 2] : ck ? [-Math.cos(P.aim) * 3 * ck, 0] : [0, 0];
+  const swing = P.atkT > 0, hand = drawHero(cx, P.x + lean[0], P.y - P.z + lean[1], S, fr, swing ? null : w, wacc(), { sq: P.sq + (P.z > 0 ? -.08 : 0) + ck * .07, eq });
+  if (P.chg > 1 && !swing && !P.dead) { cx.globalAlpha = .18 + .14 * Math.sin(T * 24); drawHero(cx, P.x + lean[0], P.y - P.z + lean[1], S, fr, null, null, { tint: "#ffffff", sq: P.sq + ck * .07 }) } // full charge: a white pulse
   cx.globalAlpha = 1;
   if (P.dead) return;
   [P.handX, P.handY] = hand;
   if (swing) drawSwing(w);
   if (P.chg || P.chgOn) drawCharge();
+  drawStamina();
   if (P.parryT > 0) { cx.strokeStyle = "rgba(255,246,216,.9)"; cx.lineWidth = 3; cx.beginPath(); cx.arc(P.x, P.y - 28 - P.z, 26, 0, 6.283); cx.stroke() }
   if (P.fireCh >= 0) { const r = 6 + P.fireCh * 10, hx = P.x + Math.cos(P.aim) * 24, hy = P.y - 30 - P.z + Math.sin(P.aim) * 24; glow(hx, hy, r * 3, "rgba(255,170,80,.5)", .03); cx.fillStyle = "#ff8a3a"; cx.fillRect(hx - r, hy - r, r * 2, r * 2); cx.fillStyle = "#fff2c0"; cx.fillRect(hx - r / 2, hy - r / 2, r, r) }
   drawKeys();
