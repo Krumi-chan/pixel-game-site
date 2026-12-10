@@ -28,6 +28,8 @@ const BALIAS = {
   wraith: { "atk-cage": "atk-volley", "atk-decoy": "cast", "atk-upper": "atk-claw", "atk-drop": "atk-blink", "atk-fog": "atk-cage", "fx-fog": "fx-rune" },
 };
 BALIAS.mushroom = { "atk-spore": "atk-feast", "atk-plant": "atk-rally", "atk-hide": "atk-enrage", "fx-cap": "fx-sprout", "fx-sporebomb": "fx-spore-cloud" };
+BALIAS.scarab = { "atk-dive": "atk-flit", "atk-swarm": "atk-eggs", "fx-swarm": "fx-sandwave" };
+BALIAS.scarabking = { "atk-slam": "atk-horn", "atk-curl": "atk-zoom", "atk-stuck": "stagger", "atk-boomerang": "atk-horn", "atk-eboomerang": "atk-ehorn" };
 BALIAS.sandworm = { "atk-breach": "atk-ambush", "atk-maw": "atk-gulp" };
 BALIAS.boar = { "atk-scrape": "atk-charge", "atk-stuck": "stagger", "atk-flip": "stagger", "fx-piglet": "fx-dust" };
 BALIAS.boar2 = BALIAS.boar3 = BALIAS.boar; BALIAS.wraithclone = BALIAS.wraith; // extra bodies share the art
@@ -242,7 +244,7 @@ const BCFG = {
   // core exposed (double damage). Enraged: MOLTEN CORE (armour gone, lava trail, meteors, every fist sends a low shockwave).
   golem: {
     v2: 1, scale: 2, r: 56, h: 118, wcol: "rgba(255,170,90,.9)", hw: 30, hh: 12, spd: 70, phases: [.5], pace: 1.15, idle: [.9, .6], poise: .2,
-    ms: { dormant: 700, idle: 230, move: 170, cool: 260 }, enrageSeq: "atk-core",
+    ms: { dormant: 700, idle: 230, move: 170, cool: 260 }, enrageSeq: "atk-core", punish: ["fist", "vent"],
     dmgMul: (b, o) => {
       if (!o.peek && !o.refl && b.act && b.act.stages[b.act.si].rec && b.act.k !== "topple" && T - (b.legAt || 0) > .15) { b.legAt = T; if (++b.leg >= 7) b.toppleReq = 1 } // leg break: hits in its recoveries
       if (b.enraged) return b.crackT > 0 ? 1.5 : 1; if (o.refl) { crackArmour(b); return .5 } if (b.crackT > 0) return 2;
@@ -434,10 +436,15 @@ const BCFG = {
       rally: { seq: "atk-rally", ph: 3, t: [.5, .4, .2, .2, .9], rng: [0, 900], cd: 8, w: 2, can: b => myFoes(b, "shroomling").length >= 2, strike: b => rallyShrooms(b) }
     }
   },
-  // Signature: ROYAL DUO, part 1. The Queen is the target; she marks you for the King's runs. Two phases.
+  // v2 (Design/Boss-Movesets-v2.md 3.7), Lv 7. Signature: ROYAL DUO, part 1. The Queen is the target; she marks you for
+  // the King's runs. MARK AND CHARGE: lead his charge into her and both crash (she is stunned 2.5 s).
+  //   Returning boomerangs: they pause 0.3 s at the apex with a glint, re-aim at you, then come back fast.
+  //   Phase 2: triple flit dive (each dive re-aims during its own 0.4 s wind-up; the 3rd stops short, then a tail whip),
+  //   swarm carpet (a band of scarabs crosses the floor with one gap). SURVIVOR INHERITS: when she dies the King throws her
+  //   boomerangs from his horn.
   scarab: {
-    scale: 2, r: 50, h: 120, enrageSeq: "atk-enrage", wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, phases: [.5], pace: 1.05, idle: [1.0, .85],
-    ms: { dormant: 700, idle: 190, move: 120 },
+    scale: 2, r: 50, h: 120, enrageSeq: "atk-enrage", wcol: "rgba(245,215,160,.9)", hw: 40, hh: 14, spd: 90, phases: [.5], pace: 1.05, idle: [.9, .75],
+    ms: { dormant: 700, idle: 190, move: 120 }, punish: ["flit", "boomerang"],
     always: (b, dt) => updEggs(b, dt),
     atk: {
       // Royal mark: a golden sigil follows you for 1.2 s, then locks; the King's next run heads for it.
@@ -447,27 +454,40 @@ const BCFG = {
       // Gold boomerangs: fly out to the sides and swing back in.
       boomerang: { seq: "atk-boomerang", eseq: "atk-eboomerang", t: [.35, .35, .12, .12, .8], rng: [100, 750], cd: 3, w: 3, multi: 1,
         tg: (b, a) => { const p = bFront(b, a.seq, 2), q = aimAt(a, () => towardP(b, p.x, p.y)); return [{ shape: "cone", x: p.x, y: p.y + 30, ang: q, half: 1.25, r: 300 }] }, // they swing out wide and back in across the middle
-        strike: (b, a) => { const p = bFront(b, a.seq, 2), q = aimAt(a, () => towardP(b, p.x, p.y)); snd("swing", { rate: 1.3 }); for (let i = 0; i < nPh(b, [2, 3]); i++) { const s = i % 2 ? 1 : -1; bq(b, i * .12, () => bshot(b, "fx-gold", p.x, p.y, q - s * rand(.9, 1.2), 300, { curve: s * rand(1.4, 1.8), curveT: 2.2, life: 3.2, r: 11, bfx: { rot: "spin" } })) } } },
+        strike: (b, a) => { const p = bFront(b, a.seq, 2), q = aimAt(a, () => towardP(b, p.x, p.y)); snd("swing", { rate: 1.3 }); for (let i = 0; i < nPh(b, [2, 3]) + Math.min(2, coop(b)); i++) { const s = i % 2 ? 1 : -1; bq(b, i * .12, () => boomApex(b, bshot(b, "fx-gold", p.x, p.y, q - s * rand(.8, 1.05), 320, { curve: s * 1.3, curveT: .55, life: 3.2, r: 11, bfx: { rot: "spin" } }))) } } },
       // Flit: a short hop away when you crowd her (then a recovery you can punish).
+      // Triple flit dive (phase 2): three short dives, each re-aiming in its own wind-up; the 3rd stops short, then a tail whip.
+      dive: { seq: "atk-dive", ph: 2, rng: [100, 650], cd: 6, w: 2, stages: () => { const s = []; for (let i = 0; i < 3; i++) s.push({ f: 0, d: .4, tell: 1, face: 1, ev: "diveAim", tick: diveTrack }, { f: [2, 3], d: .3, ev: "diveGo" }); s.push({ f: 1, d: .35, ev: "whipTell" }, { f: [2, 3], d: .2, ev: "whip" }, { f: [4, 5], d: 1, rec: 1 }); return s } },
+      // Swarm carpet (phase 2): a band of tiny scarabs crosses the floor with one gap.
+      swarm: { seq: "atk-swarm", ph: 2, stages: (b, a) => stdA(b, a, .45, .35, .1, .2, 1.0), rng: [0, 900], cd: 9, w: 2, strike: b => swarmCarpet(b) },
       flit: { seq: "atk-flit", rng: [0, 140], cd: 3, w: 4, stages: () => leapSt(.45), hold: b => { b.leapT = spotNear(b.x * 2 - BT.x, b.y * 2 - BT.y, 0, 60) || spotNear(b.x, b.y, 150, 230) || { x: b.x, y: b.y } }, strike: b => { snd("jump", { rate: .9 }); bjump(b, b.leapT.x, b.leapT.y, .45, 90, () => burst(b.x, b.y, 10, ["#f1d3a0", "#d9b07a"], 160, .4, 5), true) } }
     }
   },
   // Signature: ROYAL DUO, part 2. While the Queen lives the King never stops: he zooms across the arena and nothing hurts him.
   // When she dies he lands, grieves (phase 2) and fights like any boss, with an idle you can punish.
+  // v2: his zoom re-aims until 0.3 s before he runs. Grief (phase 2): horn plough (the trench turns into a spike line
+  // 0.6 s later; hit a wall and his horn sticks 1.8 s), hardhead slam (the shadow follows you until 0.2 s before he drops,
+  // then a sand clod flies forward), a dung ball that bounces off walls 3 times, and the Queen's boomerangs.
   scarabking: {
-    scale: 2, r: 52, h: 130, enrageSeq: "atk-grief", wcol: "rgba(255,215,120,.9)", hw: 40, hh: 14, spd: 95, phases: [], pace: 1.05, idle: [0, .85], poise: .12, phaseTxt: { 2: "GRIEF!" },
-    ms: { dormant: 700, idle: 190, move: 120 },
+    scale: 2, r: 52, h: 130, enrageSeq: "atk-grief", wcol: "rgba(255,215,120,.9)", hw: 40, hh: 14, spd: 95, phases: [], pace: 1.05, idle: [0, .75], poise: .12, phaseTxt: { 2: "GRIEF!" },
+    ms: { dormant: 700, idle: 190, move: 120 }, punish: ["horn", "slam"],
     immune: (b, o) => { if (b.grief) return false; if (!o.peek && b.clangT <= 0) { b.clangT = .3; popText(b.x, b.y - b.h - 10, "IMMUNE", "#c8c8ff"); sparks(b.x, b.y - b.h * .5, 8, ["#ffffff", "#ffd27a"], 260); snd("parry", { rate: 2.2, vol: .35 }) } return true },
     always: (b, dt) => { updEggs(b, dt); const r = b.royal; if (r) { r.t += dt; if (r.t < r.lock) { r.x = BT.x; r.y = BT.y } r.h.x = r.x; r.h.y = r.y; if (r.t > 5) { r.h.t = r.h.life; b.royal = null } } },
-    onMateDie: b => { b.grief = true; b.royal = null; enterPhase(b, 2) },
+    onMateDie: b => { b.grief = true; b.royal = null; enterPhase(b, 2); toastMsg("The King takes up the Queen's boomerangs!") },
     atk: {
-      zoom: { seq: "atk-zoom", until: 1, spam: 1, rng: [0, 3000], cd: 0, w: 1, stages: () => [{ f: [0, 1], d: .4, tell: 1, face: 1, ev: "aim" }, { f: [2, 3], cyc: .06, d: 1.1, ev: "strike", tick: (b, a, dt) => { const r = runStep(b, a, dt, 720, .9, ["#f1d3a0", "#d9b07a"]); if (r) endAct(b, r === "parry") } }, { f: 1, d: .1 }],
-        aim: (b, a) => { const r = b.royal; aimLane(b, a, 760, r && r.t >= r.lock ? r : null); if (r && r.t >= r.lock) { r.h.t = r.h.life; b.royal = null } snd("boss-tell", { rate: 1.5, vol: .5 }) } },
+      zoom: { seq: "atk-zoom", until: 1, spam: 1, rng: [0, 3000], cd: 0, w: 1, stages: () => [{ f: [0, 1], d: .55, tell: 1, face: 1, ev: "aim", tick: (b, a) => { if (!a.royal && a.stages[a.si].d / a.spd * a.tellK - a.st > .3) aimLane(b, a, 760, BT) } }, { f: [2, 3], cyc: .06, d: 1.1, ev: "strike", tick: (b, a, dt) => { const r = runStep(b, a, dt, 720, .9, ["#f1d3a0", "#d9b07a"]); if (r) return endAct(b, r === "parry"); const Q = b.partner; if (a.royal && Q && Q.state === "fight" && !Q.dead && dist(b.x, b.y, Q.x, Q.y) < b.r + Q.r) { royalCrash(b, Q); endAct(b, true) } } }, { f: 1, d: .1 }],
+        aim: (b, a) => { const r = b.royal; a.royal = !!(r && r.t >= r.lock); aimLane(b, a, 760, a.royal ? r : BT); if (a.royal) { r.h.t = r.h.life; b.royal = null } snd("boss-tell", { rate: 1.5, vol: .5 }) } },
       // Dung ball: rolls after you, growing as it goes. Roll past it.
-      dung: { seq: "atk-dung", eseq: "atk-edung", ph: 2, rng: [0, 800], cd: 6, w: 2, stages: () => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "hold" }, { f: [2, 3], d: .3, ev: "strike" }, { f: [4, 5], d: .8, rec: 1, ev: "recover" }], tg: b => ({ shape: "line", x: b.x + b.face * 50, y: b.y, ang: towardP(b, b.x, b.y - 20), len: 360, w: 60 }), strike: b => { snd("sand-rumble", { rate: 1.3 }); bshot(b, "fx-dung", b.x + b.face * 50, b.y - 20, towardP(b, b.x, b.y - 20), 140, { force: 1, r: 14, grow: 42, reflect: false, life: 6, home: 1.3, homeT: 6, acc: 15, vmax: 230, dmg: b.atk * 1.3, ghost: 1, col: "#6a4a2a", bfx: { perR: .033 }, onGone: q => bfx(b, "fx-dunghit", q.x, q.y + 10, { ms: 80 }) }) } },
-      // Horn quake: slams his horn and three sand spikes run at you.
-      horn: { seq: "atk-horn", eseq: "atk-ehorn", ph: 2, t: [.4, .35, .15, .15, .9], rng: [0, 650], cd: 3, w: 3, multi: 1, tg: (b, a) => { const q = aimAt(a, () => angTo(b.x, b.y)); return [-.4, 0, .4].map(o => ({ shape: "line", x: b.x, y: b.y, ang: q + o, len: 560, w: 40, more: .1 })) },
-        strike: (b, a) => { shake(.5); snd("boss-slam"); const q = aimAt(a, () => angTo(b.x, b.y)); for (const o of [-.4, 0, .4]) bline(b, b.x, b.y, q + o, "fx-sandwave", { sp: 330, life: 1.8 }) } },
+      dung: { seq: "atk-dung", eseq: "atk-edung", ph: 2, rng: [0, 800], cd: 6, w: 2, stages: () => [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .3, tell: 1, face: 1, ev: "hold" }, { f: [2, 3], d: .3, ev: "strike" }, { f: [4, 5], d: .8, rec: 1, ev: "recover" }], tg: b => ({ shape: "line", x: b.x + b.face * 50, y: b.y, ang: towardP(b, b.x, b.y - 20), len: 360, w: 60 }), strike: b => { snd("sand-rumble", { rate: 1.3 }); bshot(b, "fx-dung", b.x + b.face * 50, b.y - 20, towardP(b, b.x, b.y - 20), 140, { force: 1, r: 14, grow: 42, reflect: false, life: 6, bounce: 3, acc: 25, vmax: 300, dmg: b.atk * 1.3, ghost: 1, col: "#6a4a2a", bfx: { perR: .033 }, onGone: q => bfx(b, "fx-dunghit", q.x, q.y + 10, { ms: 80 }) }) } },
+      // Horn plough: a horn-down charge (the lane follows you until 0.2 s before); 0.6 s later the trench bursts into spikes.
+      horn: { seq: "atk-horn", eseq: "atk-ehorn", ph: 2, rng: [0, 700], cd: 4, w: 3, stages: () => [{ f: 0, d: .45, tell: 1, face: 1, ev: "plAim", tick: (b, a) => { if (a.stages[a.si].d / a.spd * a.tellK - a.st > lockT(b)) aimLane(b, a, 520, BT) } }, { f: 1, d: .15, face: 1 }, { f: [2, 3], cyc: .08, d: .65, ev: "plGo", tick: ploughRun }, { f: [4, 5], d: .9, rec: 1, ev: "plEnd" }],
+        plAim: (b, a) => { aimLane(b, a, 520, BT); snd("boss-tell", { rate: 1.2, vol: .5 }) }, plGo: (b, a) => { a.px = b.x; a.py = b.y; snd("sand-rumble", { rate: 1.3 }) },
+        plEnd: (b, a) => { const x0 = a.px ?? b.x, y0 = a.py ?? b.y, x1 = b.x, y1 = b.y, g = Math.atan2(y1 - y0, x1 - x0), L = dist(x0, y0, x1, y1); if (L < 30) return;
+          telegraph(b, { shape: "line", x: x0, y: y0, ang: g, len: L, w: 40, t: .6 }); bq(b, .6, () => { shake(.4); snd("boss-slam", { rate: 1.2 }); linger(b, .3, () => segHit(b, x0, y0, x1, y1, 34, .9)); for (let d = 0; d < L; d += 70) bfx(b, "fx-sandwave", x0 + Math.cos(g) * d, y0 + Math.sin(g) * d, { ms: 70, ground: true }) }) } },
+      // Hardhead slam: hops, hangs over a shadow that follows you until 0.2 s before he drops horn-first, then flings a sand clod.
+      slam: { seq: "atk-slam", ph: 2, rng: [0, 650], cd: 6, w: 2, stages: () => [{ f: 0, d: .35, tell: 1, face: 1, ev: "slUp" }, { f: 1, d: .6, tick: hopTrack }, { f: [2, 3], d: .25 }, { f: [4, 5], d: 1.0, rec: 1 }],
+        slUp: (b, a) => { const dur = (.6 + .25) / a.spd + .35 / a.spd * a.tellK; snd("jump", { rate: .6 }); a.hm = telegraph(b, { x: BT.x, y: BT.y, r: 72, t: dur });
+          bjump(b, BT.x, BT.y, dur, 170, () => { shake(.6); snd("boss-slam"); bImpact(b, b.x, b.y, 1); areaHit(b, b.x, b.y, 70, 1.2); bshot(b, "fx-dung", b.x, b.y - 20, towardP(b, b.x, b.y - 20), 380, { r: 13, life: 1.2, reflect: false, bfx: { rot: "spin", s: 1 } }) }, true) } },
       // Egg hatch: every egg left on the ground hatches at once, and he lays two more.
       hatch: { seq: "atk-hatch", ph: 2, t: [.45, .4, .2, .2, 1.0], rng: [0, 900], cd: 9, w: 1.5, tg: b => FOES.filter(e => e.type === "egg" && !e.dead).map(e => ({ x: e.x, y: e.y, r: 60, col: "255,215,120", more: .1, glint: 0 })), strike: b => { snd("spore-burst", { rate: .5 }); for (const e of FOES) if (e.type === "egg" && !e.dead) e.fuse = Math.min(e.fuse, .05), e.hatch = 1; for (let i = 0; i < 2; i++) { const q = spotNear(b.x, b.y, 80, 140); if (q) layEgg(b, q.x, q.y, 1.2) } } }
     }
@@ -597,6 +617,8 @@ const BEV = {}; // shared special events (filled per boss below); a def's own ha
    Map plan (vault World/Map-Plan-Four-Provinces.md): 16 bosses, 4 per province, with levels. HP and damage come from the level,
    matched to the RPG hero curve (HP = 100 + 5/level + 4 per VIT, 3 points a level): a normal hit is about a fifth of the hero's
    HP at the boss's level, a heavy one a third. Multi-body fights split the HP (share). The Boars teach: 80 % damage. */
+// SURVIVOR INHERITS: in grief the King throws the Queen's boomerangs from his horn.
+BCFG.scarabking.atk.boomerang = Object.assign({}, BCFG.scarab.atk.boomerang, { ph: 2, can: b => !!b.grief });
 const BLV = { boar: 2, boar2: 2, boar3: 2, stag: 3, mushroom: 4, goose: 5, scarab: 7, scarabking: 7, sandworm: 8, widow: 9, pharaoh: 10,
   golem: 12, ashknight: 13, forge: 14, dragon: 15, yeti: 17, wraith: 18, wraithclone: 18, hierophant: 19, keys: 20 };
 const BSHARE = { boar: .5, boar2: .5, boar3: .5, scarab: .6, scarabking: .6, wraithclone: 0 }, BDMG = { boar: .8, boar2: .8, boar3: .8 };
@@ -881,6 +903,25 @@ function royalMark(b) {
   const k = b.partner; snd("boss-tell", { rate: .8, vol: .6 }); popText(BT.x, BT.y - 90, "MARKED!", "#ffd27a", true);
   k.royal = { x: BT.x, y: BT.y, t: 0, lock: 1.2, h: { kind: "sigil", x: BT.x, y: BT.y, life: 9, t: 0, from: k, bfx: { draw: drawSigil } } }; HAZ.push(k.royal.h);
 }
+// Boomerang apex: stops 0.3 s with a glint, re-aims at you, comes back fast.
+function boomApex(b, g) { if (!g) return; bq(b, .55, () => { if (g.mine) return; g.sp = 0; g.curve = 0; ring(g.x, g.y, 4, 26, "#ffffff", .3, 3); snd("telegraph", { rate: 1.8, vol: .3 }) });
+  bq(b, .85, () => { if (g.mine) return; g.ang = Math.atan2(BT.y - 24 - g.y, BT.x - g.x); g.sp = 560 }) }
+// MARK AND CHARGE: the King's marked charge runs into the Queen: both crash, she is stunned 2.5 s.
+function royalCrash(k, q) { shake(.7); snd("boss-slam", { rate: .9 }); popText(q.x, q.y - q.h - 20, "ROYAL CRASH!", "#ffe27a", true); burst(q.x, q.y - 40, 20, ["#ffd27a", "#ffffff"], 260, .5, 6);
+  if (q.act) endAct(q, true); q.stagger = 2.5; if (window.NET) NET.stg(q, 2.5) }
+BEV.diveAim = (b, a) => { a.n = (a.n || 0) + 1; a.dh = telegraph(b, { x: BT.x, y: BT.y, r: 58, t: a.stages[a.si].d / a.spd * a.tellK + .3 / a.spd }); snd("boss-tell", { rate: 1.6, vol: .4 }) };
+function diveTrack(b, a) { if (a.dh && a.stages[a.si].d / a.spd * a.tellK - a.st > lockT(b)) { a.dh.x = BT.x; a.dh.y = BT.y } }
+BEV.diveGo = (b, a) => { const h = a.dh, k = a.n === 3 ? .6 : 1, tx = b.x + (h.x - b.x) * k, ty = b.y + (h.y - b.y) * k; if (k < 1) h.t = h.life; snd("jump", { rate: 1.2 });
+  bjump(b, walkable(tx, ty) ? tx : b.x, walkable(tx, ty) ? ty : b.y, .28 / a.spd, 45, () => { bImpact(b, b.x, b.y, .6); areaHit(b, b.x, b.y, 56, .9) }, true) };
+BEV.whipTell = (b, a) => { b.face = BT.x < b.x ? -1 : 1; telegraph(b, { shape: "cone", x: b.x, y: b.y, ang: b.face > 0 ? 0 : Math.PI, half: 1.1, r: 130, t: a.stages[a.si].d / a.spd }) };
+BEV.whip = b => { snd("swing-heavy", { rate: 1.3 }); arcHit(b, 130, 1.1, 1) };
+// Swarm carpet: lanes of scarabs cross the floor side by side; one lane pair is a gap.
+function swarmCarpet(b) { const g = pick([0, 1.571, 3.142, 4.712]), c = Math.cos(g), s = Math.sin(g), gap = Math.floor(rand(2, 6)), n = 9 + 2 * coop(b), x0 = BT.x - c * 430, y0 = BT.y - s * 430; snd("sand-rumble", { rate: 1.5 });
+  for (let i = 0; i < n; i++) { if (i === gap || i === gap + 1) continue; const o = (i - (n - 1) / 2) * 56, x = x0 - s * o, y = y0 + c * o;
+    telegraph(b, { shape: "line", x, y, ang: g, len: 860, w: 40, t: .7, snd: 0, glint: 0 }); bq(b, .7, () => bline(b, x, y, g, "fx-swarm", { sp: 230, len: 70, life: 3.8, dmg: b.atk * .45 })) } }
+// Horn plough run: a wall sticks his horn (1.8 s open).
+function ploughRun(b, a, dt) { const r = runStep(b, a, dt, 560, 1.1, ["#f1d3a0", "#d9b07a"]); if (r === "parry") return endAct(b, true);
+  if (r === "wall") { const x = b.x, y = b.y; jumpStage(b, a, a.si + 1); b.x = x; b.y = y; bq(b, 0, () => { if (b.act) endAct(b, true); b.stagger = 1.8; if (window.NET) NET.stg(b, 1.8); popText(b.x, b.y - b.h - 20, "HORN STUCK!", "#ffe27a", true); shake(.5) }) } }
 function drawSigil(h) { const r = 38 + Math.sin(T * 8) * 3, lock = h.from.royal && h.from.royal.t >= h.from.royal.lock; cx.save(); cx.translate(h.x, h.y); cx.strokeStyle = lock ? "rgba(255,90,60,.9)" : "rgba(255,215,120,.85)"; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(0, 0, r, r * .6, 0, 0, 6.283); cx.stroke(); cx.rotate(T * 2); cx.beginPath(); for (let i = 0; i < 5; i++) { const q = i * 2.513; cx.lineTo(Math.cos(q) * r * .7, Math.sin(q) * r * .42) } cx.closePath(); cx.stroke(); cx.restore() }
 
 /* ---------- Sandworm ---------- */
