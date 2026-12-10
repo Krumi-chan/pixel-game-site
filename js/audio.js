@@ -1,31 +1,49 @@
 // Eternal Realms audio: Web Audio sound effects, crossfaded music and ambience loops.
 // Classic script; defines one global, AUDIO. Files and credits: assets/audio/CREDITS.md.
 const AUDIO = (() => {
-  const SFX = ['swing', 'swing-heavy', 'hit', 'hit-crit', 'parry', 'dash', 'jump', 'land', 'footstep',
-    'fireball-cast', 'fireball-explode', 'arrow-shoot', 'arrow-hit', 'magic-cast', 'ultimate', 'level-up',
-    'coin', 'buy', 'potion', 'hurt', 'player-death', 'enemy-hit', 'enemy-die', 'boss-roar', 'boss-slam',
-    'ice-shatter', 'sand-rumble', 'spore-burst', 'fire-breath', 'ui-click', 'ui-open', 'ui-close', 'chest',
-    'save', 'error', 'sword-charge', 'sword-charged', 'charged-slash', 'roll', 'boss-teleport', 'boss-tell',
-    // Dec 2026 rework (heavy, dark): dash chain, weapon types, charge, gear, world bosses and the Keys' minions.
-    'dash-chain', 'dash-perfect', 'swing-sword', 'swing-great', 'swing-spear', 'swing-dagger', 'charge-full',
-    'charge-release', 'hit-heavy', 'craft', 'equip', 'loot', 'loot-rare', 'telegraph', 'boss-respawn', 'key-summon',
-    'key-dart', 'key-die'];
+  // v2 (Dec 2026): every sound remade dark and heavy, synthesized in tools/sfx/souls.py (see assets/audio/CREDITS.md).
+  const SFX = [
+    'swing', 'swing-heavy', 'swing-sword', 'swing-great', 'swing-spear', 'swing-dagger', 'enemy-hit', 'hit',
+    'hit-crit', 'hit-heavy', 'hurt', 'player-death', 'enemy-die', 'parry', 'stagger', 'armor-break', 'bleed',
+    'sword-charge', 'sword-charged', 'charge-full', 'charged-slash', 'charge-release', 'dash', 'dash-chain',
+    'dash-perfect', 'roll', 'jump', 'land', 'footstep', 'stamina-empty', 'arrow-shoot', 'arrow-hit', 'fireball-cast',
+    'fireball-explode', 'magic-cast', 'ultimate', 'spell-mend', 'spell-boar', 'spell-stag', 'spell-mushroom',
+    'spell-meadow5', 'spell-scarab', 'spell-sandworm', 'spell-dune9', 'spell-pharaoh', 'spell-golem',
+    'spell-volcano13', 'spell-forge', 'spell-dragon', 'spell-yeti', 'spell-wraith', 'spell-frost19', 'spell-keys',
+    'potion', 'coin', 'buy', 'chest', 'loot', 'loot-rare', 'craft', 'equip', 'level-up', 'save', 'souls-drop',
+    'souls-recover', 'quest', 'shard', 'ui-click', 'ui-hover', 'ui-open', 'ui-close', 'error', 'chat', 'boss-roar',
+    'boss-slam', 'boss-tell', 'telegraph', 'boss-teleport', 'boss-respawn', 'ice-shatter', 'sand-rumble',
+    'spore-burst', 'fire-breath', 'key-summon', 'key-dart', 'key-die', 'roar-goose', 'goose-honk', 'goose-flap',
+    'roar-widow', 'widow-silk', 'widow-shards', 'roar-ashknight', 'ash-clank', 'ash-ember', 'ash-bell',
+    'roar-hierophant', 'hiero-candle', 'hiero-smite', 'foe-growl', 'foe-chitter', 'foe-clank', 'foe-hiss',
+    'foe-die-beast', 'foe-die-bug', 'foe-die-stone', 'foe-die-spirit'];
   // Sounds with several takes (files name-1 … name-N), one picked at random per play, never the same twice running.
   // Counts come from tools/sfx/build.py, which rebuilds every file here.
-  const VARIANTS = { 'arrow-hit': 3, 'arrow-shoot': 3, 'boss-roar': 2, 'boss-slam': 3, 'boss-teleport': 2, 'boss-tell': 2,
-    'charge-full': 2, 'charge-release': 2, 'charged-slash': 2, coin: 3, craft: 2, dash: 3, 'dash-chain': 3, 'dash-perfect': 2,
-    'enemy-die': 3, 'enemy-hit': 5, equip: 3, 'fireball-cast': 2, 'fireball-explode': 2, footstep: 6, hit: 3, 'hit-crit': 2,
-    'hit-heavy': 3, hurt: 3, 'ice-shatter': 3, jump: 3, 'key-dart': 3, 'key-die': 3, 'key-summon': 2, land: 3, loot: 3,
-    'magic-cast': 2, parry: 3, roll: 3, 'sand-rumble': 2, 'spore-burst': 2, swing: 4, 'swing-dagger': 4, 'swing-great': 3,
-    'swing-heavy': 3, 'swing-spear': 3, 'swing-sword': 4, telegraph: 2 };
-  const LOOPS = ['title', 'hub', 'grassland', 'snow', 'volcano', 'desert', 'boss', 'victory',
-    'amb-water', 'amb-lava', 'amb-wind'];
+  const VARIANTS = {
+    'swing': 4, 'swing-heavy': 3, 'swing-sword': 4, 'swing-great': 3, 'swing-spear': 3, 'swing-dagger': 4,
+    'enemy-hit': 5, 'hit': 3, 'hit-crit': 2, 'hit-heavy': 3, 'hurt': 3, 'enemy-die': 3, 'parry': 3, 'stagger': 2,
+    'armor-break': 2, 'bleed': 2, 'charge-full': 2, 'charged-slash': 2, 'charge-release': 2, 'dash': 3,
+    'dash-chain': 3, 'dash-perfect': 2, 'roll': 3, 'jump': 3, 'land': 3, 'footstep': 6, 'stamina-empty': 2,
+    'arrow-shoot': 3, 'arrow-hit': 3, 'fireball-cast': 2, 'fireball-explode': 2, 'magic-cast': 2, 'potion': 2,
+    'coin': 3, 'loot': 3, 'craft': 2, 'equip': 3, 'boss-roar': 2, 'boss-slam': 3, 'boss-tell': 2, 'telegraph': 2,
+    'boss-teleport': 2, 'ice-shatter': 3, 'sand-rumble': 2, 'spore-burst': 2, 'fire-breath': 2, 'key-summon': 2,
+    'key-dart': 3, 'key-die': 3, 'roar-goose': 2, 'goose-honk': 3, 'goose-flap': 2, 'roar-widow': 2, 'widow-silk': 3,
+    'widow-shards': 2, 'ash-clank': 4, 'ash-ember': 3, 'ash-bell': 2, 'hiero-candle': 2, 'hiero-smite': 2,
+    'foe-growl': 3, 'foe-chitter': 3, 'foe-clank': 3, 'foe-hiss': 3, 'foe-die-beast': 3, 'foe-die-bug': 3,
+    'foe-die-stone': 2, 'foe-die-spirit': 2 };
+  // Loaded on first use rather than at start (phones decode fewer files up front): spells, boss-specific and foe sounds.
+  const LAZY = /^(spell-|roar-|goose-|widow-|ash-|hiero-|foe-|key-)/;
+  // Province ambience (stereo loops in assets/audio/amb/), chosen by where the hero stands; see zone() below.
+  const AMBS = ['amb-meadows', 'amb-dunes', 'amb-volcano', 'amb-frost', 'amb-city'];
+  const ZONE_AMB = { g: 'amb-meadows', d: 'amb-dunes', v: 'amb-volcano', s: 'amb-frost', h: 'amb-city' };
+  const LOOPS = ['title', 'hub', 'grassland', 'snow', 'volcano', 'desert', 'boss', 'victory', ...AMBS];
   // Boss themes, synthesized in-house (tools/sfx/music.cx.js): OGG Vorbis with an MP3 fallback, seamless loops.
   // music('boss') plays the theme of the boss being fought (activeBoss, js/foes.js), or boss-generic.
   const THEMES = ['boss-golem', 'boss-dragon', 'boss-stag', 'boss-pharaoh', 'boss-wraith', 'boss-keys', 'boss-generic'];
   LOOPS.push(...THEMES);
   // Big hits duck the music 3.5 dB for a moment, so they read without the music dropping out.
-  const DUCK = new Set(['hit-heavy', 'charge-release', 'boss-slam', 'parry', 'dash-perfect', 'hit-crit', 'boss-respawn']);
+  const DUCK = new Set(['hit-heavy', 'charge-release', 'boss-slam', 'parry', 'dash-perfect', 'hit-crit', 'boss-respawn', 'stagger',
+    'ultimate', 'ash-bell', 'hiero-smite', 'spell-stag', 'spell-volcano13']);
   const KEY = 'er-audio';
   const MAX_SAME = 6;
 
@@ -33,7 +51,7 @@ const AUDIO = (() => {
   try { Object.assign(vol, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 
   let ctx = null, master, musicBus, duckBus, sfxBus, ext = 'mp3';
-  const buffers = {}, loading = {}, playing = {}, last = {};
+  const buffers = {}, loading = {}, playing = {}, last = {}, got = {};
   let cur = null, wantMusic;          // current music track; request made before unlock
   const ambs = {}, wantAmb = {};      // live ambience layers; requests made before unlock
 
@@ -66,8 +84,8 @@ const AUDIO = (() => {
 
   // Starts a looping buffer into `gain` once loaded, unless `alive()` says it was cancelled meanwhile.
   function startLoop(name, gain, target, fade, alive) {
-    const file = (e) => load(`assets/audio/music/${name}.${e}`);
-    const got = THEMES.includes(name) && ext === 'ogg' ? file('ogg').then((b) => b || file('mp3')) : file('mp3');
+    const file = (e) => load(`assets/audio/${AMBS.includes(name) ? 'amb' : 'music'}/${name}.${e}`);
+    const got = (THEMES.includes(name) || AMBS.includes(name)) && ext === 'ogg' ? file('ogg').then((b) => b || file('mp3')) : file('mp3');
     return got.then((buf) => {
       if (!buf || !alive()) return null;
       const src = ctx.createBufferSource();
@@ -106,21 +124,34 @@ const AUDIO = (() => {
         sfxBus = bus(master, vol.sfx);
         // Sound effects are OGG Vorbis, with MP3 copies for browsers that cannot decode Vorbis (older Safari).
         ext = new Audio().canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'mp3';
-        const sfxFile = (f) => load(`assets/audio/sfx/${f}.${ext}`)
-          .then((b) => b || (ext === 'ogg' ? load(`assets/audio/sfx/${f}.mp3`) : null));
-        SFX.forEach((n) => {
-          const files = VARIANTS[n] ? Array.from({ length: VARIANTS[n] }, (_, i) => `${n}-${i + 1}`) : [n];
-          Promise.all(files.map(sfxFile)).then((bs) => { bs = bs.filter(Boolean); if (bs.length) buffers[n] = bs; });
-        });
+        SFX.forEach((n) => { if (!LAZY.test(n)) fetchSfx(n); });
         if (wantMusic !== undefined) music(wantMusic);
-        Object.keys(wantAmb).forEach((n) => amb(n, wantAmb[n]));
+        Object.keys(wantAmb).forEach((n) => bed(n, wantAmb[n]));
       }
       if (ctx.state === 'suspended') ctx.resume();
     } catch (e) { ctx = null; }
   }
 
-  function sfx(name, { vol: v = 1, rate = 1, vary = 0.08 } = {}) {
-    const bufs = ctx && buffers[name];
+  function fetchSfx(n) {
+    if (got[n]) return got[n];
+    const file = (f) => load(`assets/audio/sfx/${f}.${ext}`).then((b) => b || (ext === 'ogg' ? load(`assets/audio/sfx/${f}.mp3`) : null));
+    const files = VARIANTS[n] ? Array.from({ length: VARIANTS[n] }, (_, i) => `${n}-${i + 1}`) : [n];
+    return (got[n] = Promise.all(files.map(file)).then((bs) => { bs = bs.filter(Boolean); if (bs.length) buffers[n] = bs; return bs.length > 0; }));
+  }
+
+  function sfx(name, o = {}) {
+    if (!ctx) return;
+    if (name === 'boss-roar') { const id = bossId(); if (id && SFX.includes(`roar-${id}`)) name = `roar-${id}`; } // the new bosses' own roars
+    if (!buffers[name]) { // a lazy sound's first call: play it if it arrives within 0.25 s
+      if (!SFX.includes(name)) return;
+      const t = performance.now(); fetchSfx(name).then((ok) => { if (ok && performance.now() - t < 250) play(name, o); });
+      return;
+    }
+    play(name, o);
+  }
+
+  function play(name, { vol: v = 1, rate = 1, vary = 0.08 } = {}) {
+    const bufs = buffers[name];
     if (!bufs || (playing[name] || 0) >= MAX_SAME) return;
     let i = Math.floor(Math.random() * bufs.length);
     if (bufs.length > 1 && i === last[name]) i = (i + 1) % bufs.length;
@@ -144,11 +175,11 @@ const AUDIO = (() => {
     }
   }
 
-  function bossTheme() {
+  function bossId() {
     const b = typeof activeBoss !== 'undefined' && activeBoss; // js/foes.js; read when called
-    const id = b && (b.lead || b).id;
-    return THEMES.includes(`boss-${id}`) ? `boss-${id}` : 'boss-generic';
+    return b && (b.lead || b).id;
   }
+  function bossTheme() { const id = bossId(); return THEMES.includes(`boss-${id}`) ? `boss-${id}` : 'boss-generic'; }
 
   function music(name, { fade = 1.2 } = {}) {
     if (name === 'boss') name = bossTheme();
@@ -163,7 +194,22 @@ const AUDIO = (() => {
     cur = node;
   }
 
-  function amb(name, v = 0.5) {
+  // Province ambience follows the hero by itself (zone, every second). The old per-area calls (amb-lava, amb-wind,
+  // amb-water from js/ui.js) are ignored: those beds are replaced by the province loops.
+  function zone() {
+    let want = null;
+    try {
+      if (typeof mode !== 'undefined' && mode === 'game' && typeof P !== 'undefined' && typeof regAt === 'function') {
+        const r = regAt(P.x, P.y), R = typeof REGION !== 'undefined' && REGION[r];
+        want = (R && R.amb) || ZONE_AMB[r] || null; // WORLD may name a bed per region: REGION[r].amb
+      }
+    } catch (e) {}
+    AMBS.forEach((n) => { const v = n === want ? (n === 'amb-city' ? 0.45 : 0.55) : 0; if (v || ambs[n] || wantAmb[n]) bed(n, v); });
+  }
+  setInterval(zone, 1000);
+
+  function amb(name, v) { if (AMBS.includes(name)) bed(name, v); }
+  function bed(name, v = 0.5) {
     if (!LOOPS.includes(name)) return;
     v = clamp(v);
     if (!ctx) { wantAmb[name] = v; return; }

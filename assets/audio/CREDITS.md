@@ -1,21 +1,16 @@
 # Audio credits
 
-## Sound effects (`sfx/`)
+## Sound effects (`sfx/`) and province ambience (`amb/`)
 
-Every sound effect is original and synthesized from code: no recordings, samples or third-party audio. They carry no
-licence conditions and need no attribution. Sources and the rebuild steps are in `tools/sfx/` (see its `README.md`).
+Every sound effect and ambience loop is original and synthesized from code: no recordings, samples or third-party
+audio. They carry no licence conditions and need no attribution. The v2 set (Dec 2026, dark and heavy; Eldest Souls was
+the reference for weight and feel only, every design is our own) is written in `tools/sfx/souls.py` and rendered and
+levelled with the sound-effects skill (MIT licence; oscillators, FM, noise, wind, modal synthesis, filters, saturation and
+rooms only). Encoded to OGG Vorbis (loaded by `js/audio.js`) and MP3 (its fallback) with FFmpeg. Names ending in `-1`,
+`-2`, ... are variants of one sound that the game picks at random. Rebuild steps: `tools/sfx/README.md`.
 
-- Combat, impacts, magic, foley and boss sounds (`tools/sfx/combat.py`): rendered and levelled with the
-  sound-effects skill (MIT licence; oscillators, FM, noise, modal synthesis, filters and a small room only).
-- The Dec 2026 rework sounds (dash chain, weapon swings, charge, parry, heavy hit, craft, equip, loot, telegraph, boss
-  respawn and the Keys' minions) are in the same file, `tools/sfx/combat.py`, made the same way.
-- Interface, coins, buy, save, error and level-up (`tools/sfx/ui.cx.js`): rendered with chirp (MIT licence,
-  https://github.com/uilianks/chirp).
-- Encoded to OGG Vorbis (loaded by `js/audio.js`) and MP3 (its fallback) with FFmpeg. Names ending in `-1`, `-2`, ...
-  are variants of one sound that the game picks at random.
-
-Not everything here is CC0: the sound effects and the boss themes are our own, synthesized in-house; only the older music
-and ambience files in the table below come from CC0 sources.
+Why no CC0 library sounds: every v2 sound fit synthesis (impacts, whooshes, growls, bells, wind beds), which keeps the set
+in one style and one loudness with no licence bookkeeping.
 
 ## Boss themes (`music/boss-*.ogg`, `.mp3`)
 
@@ -25,7 +20,7 @@ built by `tools/sfx/music.py`, which levels each to the old music's loudness and
 loads) with an MP3 fallback. `boss-golem`, `boss-dragon`, `boss-stag`, `boss-pharaoh`, `boss-wraith`, `boss-keys` and
 `boss-generic` each loop seamlessly.
 
-## Other music and ambience (`music/`)
+## Other music (`music/`)
 
 The files in this table are built from CC0 (public domain) sources. No attribution is required, but the authors are
 listed with thanks. Files were trimmed, layered, pitch-shifted, normalized and converted to MP3 with ffmpeg.
@@ -41,6 +36,3 @@ listed with thanks. Files were trimmed, layered, pitch-shifted, normalized and c
 | desert.mp3 | caravan.ogg | https://opengameart.org/content/desert-theme | yd | CC0 |
 | boss.mp3 | battleThemeA.mp3 | https://opengameart.org/content/battle-theme-a | cynicmusic | CC0 |
 | victory.mp3 | Victory.mp3 | https://opengameart.org/content/victory | celestialghost8 | CC0 |
-| amb-water.mp3 | park_ambience_river.wav (20 s, crossfade loop) | https://opengameart.org/content/park-ambiences | Thimras | CC0 |
-| amb-lava.mp3 | water_boiling.ogg (pitched down) + fire.wav | https://opengameart.org/content/30-cc0-sfx-loops, https://opengameart.org/content/fireplace-sound-loop | rubberduck, PagDev | CC0 |
-| amb-wind.mp3 | wind background noise 2.wav (20 s, crossfade loop) | https://opengameart.org/content/mild-wind-background-noise | Bashar3A | CC0 |

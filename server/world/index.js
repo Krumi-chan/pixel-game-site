@@ -6,13 +6,15 @@
                    bodies of the fight with their base HP: L [[id, hp], ...]),
                    ba / bs (only from the owner of boss k: its next move, its position snapshot),
                    bd (damage to body id of boss k, from anyone fighting it; s: the sender's own count, echoed back),
-                   bset (owner only: a summoned body, the Wraith clone, wakes with hp), stg (parry staggers)
+                   bset (owner only: a summoned body, the Wraith clone, wakes with hp), stg (parry staggers),
+                   ch (chat: s, the text; global, capped at 200 characters, at most 5 lines per 8 s per player)
      to players:   hi (your id, who runs each boss, everyone online, which bosses are down and for how long),
                    jn / bye (a player joined / left), own (boss k's new owner),
                    fs (the fight's HP to a player who just joined it), bh (a body's HP after a hit), bm (new max HP:
                    the number of fighters changed), bdie (a body fell), kill (the whole fight is won: who gets loot,
                    and in how many ms the boss returns), down (you tried to join a boss that is not back yet),
-                   re (send cl again: this server forgot the fight, e.g. after a restart)
+                   re (send cl again: this server forgot the fight, e.g. after a restart),
+                   ch (a chat line to everyone, sender included: f id, n name, s text, at ms); hi carries the last 30 as ch
    World bosses: the server holds each fight's HP, so two players can never kill the same boss twice. HP scales with the
    number of players fighting, n: max HP = base x n^0.8, keeping the HP fraction; it grows at once and shrinks only after
    n has been lower for 10 s. A kill credits everyone who did at least 4 % of the max HP or was in the fight at the end;
@@ -27,8 +29,9 @@ export class World {
     this.ctx = ctx; this.own = {}; this.st = new Map(); // st: last position message of each socket, for the hello list
     this.F = {}; // fight key -> { b: { id: { base, hp, mhp, dead, sum } }, dmg: { playerId: n }, n, shrinkAt }
     this.down = {}; // fight key -> time (ms) it comes back
+    this.chat = []; this.chatT = new Map(); // chat: the last 30 lines (stored); player id -> times of their recent lines
     for (const ws of ctx.getWebSockets()) { const a = this.who(ws); if (a.eng && !this.own[a.eng]) this.own[a.eng] = a.id } // after a restart
-    ctx.blockConcurrencyWhile(async () => { this.down = (await ctx.storage.get("down")) || {} });
+    ctx.blockConcurrencyWhile(async () => { this.down = (await ctx.storage.get("down")) || {}; this.chat = (await ctx.storage.get("chat")) || [] });
   }
   who(ws) { return ws.deserializeAttachment() || {} }
   async fetch(req) {
@@ -40,7 +43,7 @@ export class World {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ id, name, eng: null });
     const ps = this.ctx.getWebSockets().filter(ws => ws !== server && !this.who(ws).gone).map(ws => ({ id: this.who(ws).id, n: this.who(ws).name, st: this.st.get(ws) || null }));
-    server.send(JSON.stringify({ t: "hi", id, own: this.own, ps, down: this.downList() }));
+    server.send(JSON.stringify({ t: "hi", id, own: this.own, ps, down: this.downList(), ch: this.chat }));
     this.cast({ t: "jn", f: id, n: name }, server);
     return new Response(null, { status: 101, webSocket: client, headers: { "sec-websocket-protocol": "er" } });
   }
@@ -51,6 +54,7 @@ export class World {
     if (!a.id || a.gone || !m || typeof m.t !== "string") return;
     this.tick();
     if (m.t === "st") { this.st.set(ws, m); return this.cast({ ...m, f: a.id }, ws) }
+    if (m.t === "ch") return this.say(a, m.s);
     if (typeof k !== "string" || k.length > 24) return;
     if (m.t === "cl") return this.join(ws, a, k, m.L);
     if (m.t === "lv") { if (a.eng === k) { a.eng = null; ws.serializeAttachment(a); this.count(k) } if (this.own[k] === a.id) this.handOver(k); return }
@@ -75,6 +79,15 @@ export class World {
   setOwn(k, id) { if (id) this.own[k] = id; else delete this.own[k]; this.cast({ t: "own", k, id: id || null }) }
   cast(m, except) { const s = JSON.stringify(m); for (const ws of this.ctx.getWebSockets()) if (ws !== except && !this.who(ws).gone) try { ws.send(s) } catch (e) { } }
   tell(ws, m) { try { ws.send(JSON.stringify(m)) } catch (e) { } }
+
+  // Chat: one global channel, no word filter (a small group of friends); a length cap and a light rate limit.
+  say(a, s) {
+    s = String(s || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, CHAT_LEN); if (!s) return;
+    const now = Date.now(), L = (this.chatT.get(a.id) || []).filter(t => now - t < 8000); if (L.length >= 5) return;
+    L.push(now); this.chatT.set(a.id, L);
+    const m = { t: "ch", f: a.id, n: a.name, s, at: now }; this.chat.push(m); if (this.chat.length > CHAT_N) this.chat.shift();
+    this.ctx.storage.put("chat", this.chat); this.cast(m);
+  }
 
   /* ---------- World bosses ---------- */
   downList() { const now = Date.now(), L = {}; for (const [k, t] of Object.entries(this.down)) if (t > now) L[k] = t - now; return L }
@@ -137,6 +150,8 @@ export class World {
     this.cast({ t: "kill", k, cr: [...cr], ms: RESPAWN });
   }
 }
+
+const CHAT_N = 30, CHAT_LEN = 200; // chat: lines kept for players who join, characters per line
 
 // Only the game site reaches the world, through its Durable Object binding; this Worker has no public address (wrangler.toml).
 export default { fetch: () => new Response("Not found", { status: 404 }) };
