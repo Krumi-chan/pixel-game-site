@@ -174,16 +174,12 @@ const MOBILE = {
   },
   setQ(q) { this.q = q; if (typeof OPT !== "undefined") { if (q === 0 && !OPT.lowFx) { OPT.lowFx = true; this.setLow = 1 } else if (q > 0 && this.setLow) { OPT.lowFx = false; this.setLow = 0 } } this.fit() },
 
-  // Effect budget by level: particles kept, ambient effects thinned, the water and lava passes trimmed to their base.
+  // Effect budget by level: particles kept, ambient effects thinned. Water and lava: quality 0 turns on lowFx(), which
+  // the v2 engine's drawLiquids already honours.
   wrapFx() {
     const self = this, cap = () => [140, 320, this.on ? 600 : 1400][this.q];
     if (typeof part === "function") { const f = part; window.part = function (p) { if (p && p.kind !== "txt" && PARTS.length >= cap()) { p.t = 0; p.max = p.life; return p } return f.apply(this, arguments) } }
     if (typeof ambient === "function") { const f = ambient; let n = 0; window.ambient = function () { if (self.q === 2 && !self.on || self.q === 2 && n++ % 2 === 0 || self.q === 1 && n++ % 3 === 0) return f.apply(this, arguments) } }
-    if (typeof liquidPass === "function" && typeof drawLiquids === "function") {
-      const lp = liquidPass, dl = drawLiquids; let i = 0; const keep = { 1: [0, 1, 4, 5], 0: [0, 4] };
-      window.drawLiquids = function () { i = 0; return dl.apply(this, arguments) };
-      window.liquidPass = function () { const k = i++; if (self.q < 2 && !keep[self.q].includes(k)) return; return lp.apply(this, arguments) };
-    }
   }
 };
 MOBILE.init();
