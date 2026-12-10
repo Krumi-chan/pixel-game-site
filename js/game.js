@@ -50,12 +50,15 @@ const DASH = { t: .14, sp: 1450, ifr: .11, win: [.13, .23], perf: [.16, .21], ma
 // faster). bossPace: the matching speed-up for bosses, for js/bosses.js to read (BOSSES stream). mods: functions(st)
 // other streams push to change stats() (js/rpg.js: levels, stat points, skill tree), e.g. st => { st.msta += 10 }.
 const COMBAT = { move: 210, atk: .85, bossPace: 1.15, mods: [] };
-// Stamina (Dark Souls): dashes and heavy attacks spend it. It refills after delay s without spending (holding a charge
-// counts as spending), at regen per s. Spending the last point exhausts the hero until it is back to `back`: no dash, no
-// charging, slow refill (slow per s) and swing recovery x rec. Costs: dash, chained dash, each great-weapon swing, the
-// charged release per level. A perfect dodge (dashing through a hit) gives `dodge` back, the Wanderer's Sword parry `parry`.
-// Mashing dash empties it in under two chains and leaves the hero open for about 1.5 s.
-const STA = { max: 100, dash: 24, chain: 18, great: 8, heavy: [16, 24, 34], delay: .5, regen: 70, slow: 30, back: 35, rec: 1.3, parry: 15, dodge: 20 };
+// Stamina (Dark Souls, tuned faster; numbers from vault References/V2-Research/06-RPG-Numbers.md section 4). Dashes,
+// jumps, parries and heavy (charged) releases spend it; light swings are free but pause the refill. It refills at regen
+// per s after delay s without spending (holding a charge counts as spending). Any action needs stamina > 0 and may push
+// it down to floor. At 0 or below the hero is winded: no dash, no charging, refill only after windDelay s, and hits
+// taken deal x winded.dmg and stagger winded.stun s. Heavy costs by weapon type, plus full for a full charge. Refunds:
+// a perfect chain dash or a dash through a hit (perfect dodge) gives refund back, a parry that lands gives parryHit.
+// Spamming dash: the 4th dash goes below 0 and leaves the hero winded about 1.2 s. The Wanderer's Sword parry gives more.
+const STA = { max: 100, regen: 60, delay: .45, windDelay: 1, floor: -30, dash: 28, jump: 8, parry: 10, heavy: { dagger: 15, sword: 22, spear: 22, great: 30 }, full: 10,
+  refund: 14, parryHit: 20, riposte: 15, winded: { dmg: 1.25, stun: .35 } };
 // Sprite scale: world px per hero art pixel. v1 art is 2; the v2 art (ART-HERO) is 1. A hero.json with "px" overrides it,
 // so the new atlas switches the scale by itself. Weapon and effect sheets carry their own px (js/fx.js).
 const HERO_PX = 2;
@@ -88,22 +91,23 @@ function stats() {
 // Stamina from stats(): js/rpg.js wraps stats() and may add stamK (max x), stamRegenK (refill x), dashCostK (dash cost x).
 const staMax = st => st.msta * (st.stamK || 1);
 function staSpend(n) {
-  P.sta -= n; P.staAt = T;
-  if (P.sta <= 0) { P.sta = 0; if (!P.staOut) { P.staOut = 1; popText(P.x, P.y - 78, "EXHAUSTED", "#ffb070"); snd("hurt", { rate: 1.6, vol: .35 }); burst(P.x, P.y - 40, 8, ["#c8b8a0", "#8a8494"], 90, .5, 3, -30) } }
+  P.sta = Math.max(STA.floor, P.sta - n); P.staAt = T;
+  if (!lowFx() && n > 0) for (let i = 0; i < 3; i++) part({ x: P.x - 22 + 44 * clamp(P.sta / (P.staMax || STA.max), 0, 1) + rand(-3, 3), y: P.y + 18, vx: rand(-20, 20), vy: -rand(20, 50), life: .4, size: 3, col: "#b8a890" }); // the spent part puffs off the bar
+  if (P.sta <= 0) { if (!P.staOut) { P.staOut = 1; popText(P.x, P.y - 78, "WINDED", "#ffb070"); snd("hurt", { rate: 1.6, vol: .35 }); burst(P.x, P.y - 40, 8, ["#c8b8a0", "#8a8494"], 90, .5, 3, -30) } }
 }
 // A refused action (no stamina): the bar shakes red and a dry click plays, at most every .25 s.
 function staDeny() { if (T - P.staDeny < .25) return; P.staDeny = T; snd("error", { vol: .35, rate: 1.4 }); burst(P.x, P.y - 4, 4, ["#8a8494", "#5a5466"], 50, .3, 3) }
 function updSta(dt, st) {
-  const mx = staMax(st); if (P.chgOn) P.staAt = T; // holding a charge keeps it from refilling
-  if (T - P.staAt > STA.delay) P.sta = Math.min(mx, P.sta + (P.staOut ? STA.slow : STA.regen) * st.staRegen * (st.stamRegenK || 1) * dt);
-  if (P.staOut && P.sta >= STA.back) P.staOut = 0;
+  const mx = staMax(st); if (P.chgOn || P.windT > 0 || P.atkT > 0) P.staAt = T; // holding a charge or swinging keeps it from refilling
+  if (T - P.staAt > (P.staOut ? STA.windDelay : STA.delay)) P.sta = Math.min(mx, P.sta + STA.regen * st.staRegen * (st.stamRegenK || 1) * dt);
+  if (P.staOut && P.sta > 0) P.staOut = 0;
   P.sta = Math.min(P.sta, mx); P.staMax = mx; // P.sta / P.staMax / P.staOut: the HUD's stamina bar (js/ui.js may draw its own)
 }
 // Perfect dodge: dashing through a hit (the dash's i-frames took it). Once per dash: stamina back, a little ultimate, a
 // flash. Stormhorn Daggers (Flicker): blink behind the attacker and charge the next hit.
 function perfectDodge(src) {
   if (P.dodgeAt === P.dashAt) return; P.dodgeAt = P.dashAt;
-  P.sta = Math.min(P.staMax || STA.max, P.sta + STA.dodge); P.staOut = 0; me.ult = Math.min(100, me.ult + 6);
+  P.sta = Math.min(P.staMax || STA.max, P.sta + STA.refund); if (P.sta > 0) P.staOut = 0; me.ult = Math.min(100, me.ult + 6);
   popText(P.x, P.y - 80, "DODGE", "#cfe6ff"); ring(P.x, P.y - 26, 6, 44, "#cfe6ff", .25, 3); snd("dash-perfect", { rate: 1.25, vol: .5 }); if (!lowFx()) slowmo(.12, .5);
   if (wid() === "stormhorn-daggers" && src && src.x !== undefined) {
     const a = Math.atan2(src.y - P.y, src.x - P.x), r = (src.r || 16) + 34, nx = src.x + Math.cos(a) * r, ny = src.y + Math.sin(a) * r;
@@ -138,10 +142,12 @@ function hurtPlayer(raw, src, kind) {
   if (me.ci === 5 && (act("parry") || MOUSE.r) && Math.abs(angDiff(Math.atan2(sy - P.y, sx - P.x), P.aim)) < 1.3) { guard = .3; sparks(P.x + Math.cos(P.aim) * 20, P.y - 30 + Math.sin(P.aim) * 20, 8, ["#fff7c0", "#ffd45c"], 260); snd("parry", { rate: .7, vol: .6 }) }
   const hyper = wid() === "wanderer-hammer" && (P.windT > 0 || P.atkT > 0); // Unyielding: hyper armour mid-swing
   if (hyper) { guard *= .65; ring(P.x, P.y - 28, 6, 40, "#e8d8b8", .2, 4); popText(P.x, P.y - 96, "UNYIELDING", "#e8d8b8") }
+  const winded = P.staOut || P.sta <= 0; if (winded) guard *= STA.winded.dmg; // hit while winded: more damage and a stagger
   const st = stats(), d = Math.max(1, Math.round(raw * guard * 50 / (50 + st.def)));
   me.hp -= d; P.iframes = v2 ? .45 : .6; P.lastHit = T;
-  if (v2 && !hyper && d >= st.mhp * .28 && !P.pin) { P.stunT = .15; P.pin = dt => (P.stunT -= dt) > 0 || (P.pin = null, false) } // heavy hit: a short stagger
-  if (!hyper) heroPose("hurt", .25); shake(.35); hitstop(.06); flash(.25, "#ff4d6a");
+  if (winded && !hyper && !P.pin) { P.stunT = STA.winded.stun; P.pin = dt => (P.stunT -= dt) > 0 || (P.pin = null, false) }
+  else if (v2 && !hyper && d >= st.mhp * .28 && !P.pin) { P.stunT = .15; P.pin = dt => (P.stunT -= dt) > 0 || (P.pin = null, false) } // heavy hit: a short stagger
+  if (!hyper) heroPose("hurt", .25); flash(.25, "#ff4d6a"); // no shake or hit-stop when the hero is hit (V2-Research 03 Feel Checklist D)
   const a = Math.atan2(P.y - sy, P.x - sx); if (src && !hyper) moveEnt(P, Math.cos(a) * 26, Math.sin(a) * 26);
   popText(P.x, P.y - 70, "-" + d, "#ff7a8a"); burst(P.x, P.y - 30, 10, ["#ff6a7a", "#ffffff"], 160, .4, 4); snd("hurt");
   if (me.hp <= 0) playerDie();
@@ -149,7 +155,7 @@ function hurtPlayer(raw, src, kind) {
 }
 function doParry(src, perfect) {
   P.parryT = 0; P.parryCd = .05; P.dashCd = 0; P.dashN = 0; P.iframes = Math.max(P.iframes, .35); P.counter = 1.2;
-  if (wid() === "wanderer-sword") { P.sta = Math.min(P.staMax || STA.max, P.sta + STA.parry); P.staOut = 0 } // Riposte: parries give stamina back
+  P.sta = Math.min(P.staMax || STA.max, P.sta + STA.parryHit + (wid() === "wanderer-sword" ? STA.riposte : 0)); if (P.sta > 0) P.staOut = 0; // a parry that lands pays back (Riposte: more)
   me.ult = Math.min(100, me.ult + (perfect ? 18 : 12));
   const x = src ? (src.x + P.x) / 2 : P.x, y = src ? (src.y + P.y) / 2 - 28 : P.y - 30;
   hitstop(perfect ? .16 : .1); slowmo(perfect ? .45 : .25, .3); flash(perfect ? .45 : .25, "#fff6d8"); shake(.4); FX.zoom = perfect ? .08 : .05;
@@ -228,7 +234,7 @@ function dealDmg(e, mult, o = {}) {
   // Shards in the weapon's element colour and the foe's own colour, thrown along the hit and falling.
   if (!lowFx()) for (let i = 0, n = crit ? 9 : heavy ? 7 : 4; i < n; i++) { const b = a + rand(-.7, .7), v = rand(120, 300); part({ x: e.x, y: ey, vx: Math.cos(b) * v, vy: Math.sin(b) * v - 120, g: 760, drag: 2, life: rand(.35, .6), size: pick([2, 4]), col: i % 2 ? cols[2] : e.col || cols[1] }) }
   if (!FX.hit(e, a, crit, o)) ring(e.x, e.y - (e.h || 40) / 2, 4, crit ? 46 : 28, "#ffffff", .14, crit ? 4 : 3); // impact pop (js/fx.js sheet)
-  if (o.stop !== 0) { const hs = o.stop ?? (crit ? .07 : .045); hitstop(FX.freeze(hs)); shake(.06 + hs * 2 + (crit ? .1 : 0)); kick(a, 2 + hs * 60 + (crit ? 3 : 0)) } else shake(.05);
+  if (o.stop !== 0) { const hs = o.stop ?? (crit ? .07 : .045); hitstop(FX.freeze(hs)); if (hs >= .08) { shake(.06 + hs * 2); kick(a, 2 + hs * 60) } } // camera moves only on heavy hits (V2-Research 03 D)
   if (e.boss && ((P.hit && P.hit.chg && T - P.swingAt < .3 && !(o.mag ?? P.casting)) || T < (P.ultUntil || 0))) impactFrame(e.x, e.y - (e.h || 40) / 2, wacc());
   if (e.boss && e.hp <= 0 && !lowFx()) { slowmo(.6, .25); FX.zoom = Math.max(FX.zoom, .16); flash(.4, "#ffffff"); hitstop(.16) } // boss kill punch
   snd(crit ? "hit-crit" : "enemy-hit", { vol: .9 });
@@ -291,7 +297,7 @@ function updPlayer(dt) {
   if (fa !== null) { const cs = Math.cos(fa), sn = Math.sin(fa); P.dir = Math.abs(cs) > Math.abs(sn) * .9 ? (cs < 0 ? 2 : 3) : (sn < 0 ? 1 : 0) }
   if (P.mv && P.z === 0) { P.walkT += dt; if (P.walkT > .28) { P.walkT = 0; footDust() } }
   // Jump: fake height with gravity. Jumps never cross cliffs, water or lava.
-  if (P.buf.jump && P.z === 0 && !P.hop) { delete P.buf.jump; P.vz = me.ci === 6 ? 470 : 340; P.z = .1; P.jumpAt = T; P.sq = -.18; snd("jump"); burst(P.x, P.y, 6, dustCols(), 80, .3, 4) }
+  if (P.buf.jump && P.z === 0 && !P.hop && P.sta > 0) { delete P.buf.jump; staSpend(STA.jump); P.vz = me.ci === 6 ? 470 : 340; P.z = .1; P.jumpAt = T; P.sq = -.18; snd("jump"); burst(P.x, P.y, 6, dustCols(), 80, .3, 4) }
   if (P.z > 0) {
     P.vz -= 1150 * dt; P.z += P.vz * dt;
     if (P.z <= 0) {
@@ -303,7 +309,7 @@ function updPlayer(dt) {
     P.z = 0; if (!boxHits(P.x, P.y, P.hw, P.hh, false, 0)) { P.hop = false; land() }
   }
   if (P.dashEnd !== undefined) P.dashEnd -= dt;
-  if (P.buf.parry && P.parryCd <= 0 && !P.cuts) { delete P.buf.parry; P.parryT = .2 + st.g.mod.parry; P.parryCd = .42; snd("swing", { rate: 1.5, vol: .5 }); ring(P.x, P.y - 28, 30, 18, "rgba(255,246,216,.9)", .18, 3) }
+  if (P.buf.parry && P.parryCd <= 0 && !P.cuts && P.sta > 0) { delete P.buf.parry; staSpend(STA.parry); P.parryT = .2 + st.g.mod.parry; P.parryCd = .42; snd("swing", { rate: 1.5, vol: .5 }); ring(P.x, P.y - 28, 30, 18, "rgba(255,246,216,.9)", .18, 3) }
   // Attacks
   meleeInput(dt, st, wp);
   if (P.atkT > 0) meleeHits(st, wp);
@@ -352,7 +358,7 @@ function dashPress(ix, iy, st) {
 function doDash(ix, iy, st, chain) {
   const m = st.g.mod, max = DASH.max + m.dashes;
   if (P.staOut || P.sta <= 0) { delete P.buf.dash; return staDeny() } // no stamina: no dash
-  staSpend((chain ? STA.chain : STA.dash) * st.dashCost * (st.dashCostK || 1));
+  staSpend(STA.dash * st.dashCost * (st.dashCostK || 1)); if (chain === 2) P.sta = Math.min(P.staMax || STA.max, P.sta + STA.refund); // a perfect chain refunds half
   if (wid() === "wanderer-daggers") P.lightUntil = T + DASH.t + .3; // Light Step: the next hit right after crits
   P.dashN = chain ? P.dashN + 1 : 1; P.dashAt = T; P.dashMiss = 0; delete P.buf.dash;
   P.dash = DASH.t; P.iframes = Math.max(P.iframes, DASH.ifr + (chain === 2 ? .06 : 0));
@@ -408,14 +414,14 @@ function chargeUp(lv) {
 }
 // Sets the hit about to swing: wind-up, then recovery with no new swing, scaled by the weapon's speed.
 function setHit(h) {
-  const g = gear.stats(), k = COMBAT.atk / (g.spd || 1) * (P.staOut ? STA.rec : 1); // v2 pace; exhausted: slow recovery
+  const g = gear.stats(), k = COMBAT.atk / (g.spd || 1); // v2 pace
   P.hit = g.reach !== 1 ? { ...h, rng: h.rng * g.reach } : h; P.windT = h.wind * k; P.atkCd = P.windT + h.rec * k; P.comboT = P.atkCd + MEL.grace;
 }
 // Charged slash: the stored level becomes a heavy finisher shaped by the weapon type (great and dagger: all round,
 // spear: a long piercing thrust with a big step).
 function chargedRelease(wp) {
   const c = wp.chg, b = wp.hits[c.from ?? wp.hits.length - 1]; let lv = P.chg;
-  if (P.staOut) lv = Math.min(lv, 1); else staSpend(STA.heavy[lv] * (wtype() === "great" ? 1.2 : 1)); // a heavy costs stamina; exhausted, a full charge comes out half
+  if (P.staOut) lv = Math.min(lv, 1); else staSpend(STA.heavy[wtype()] + (lv > 1 ? STA.full : 0)); // a heavy costs stamina by weapon; winded, a full charge comes out half
   P.rel = 0; P.chg = 0; P.queued = 0; P.mash = 0; P.combo = wp.hits.length - 1;
   setHit({ ...b, m: wp.cm * CHG.mult[lv], wind: CHG.wind, step: (c.step || 20) + 8 * lv, rng: b.rng * c.rng, arc: b.arc * c.arc, thrust: c.thrust, side: 1, kb: CHG.kb[lv], stop: CHG.stop[lv], fin: 1, shake: .12 * lv + (b.stag ? .25 : 0), stag: (b.stag || .3) * 1.5, chg: lv, act: .2 });
   P.comboT = 0;
@@ -423,7 +429,6 @@ function chargedRelease(wp) {
 // Commits to a swing: the next hit of the combo, or the first.
 function startSwing(wp, chain) {
   P.combo = chain ? (P.combo + 1) % wp.hits.length : 0; P.mash = 0; P.queued = 0;
-  if (wtype() === "great" && !P.staOut) staSpend(STA.great); // great weapons are heavy: every swing costs a little
   setHit(wp.hits[P.combo]);
 }
 function meleeSwing(st, wp) {
@@ -1148,7 +1153,7 @@ function drawStamina() {
   cx.globalAlpha = P.staVis; cx.fillStyle = "#0f0a1e"; cx.fillRect(x - 1, y - 1, w + 2, 6);
   P.staGhost = Math.max(f, (P.staGhost || 0) - .01); cx.fillStyle = "#6a5a3a"; cx.fillRect(x, y, Math.round(w * P.staGhost), 4);
   cx.fillStyle = P.staOut ? (Math.sin(T * 14) > 0 ? "#ff6a4a" : "#a83a2a") : deny ? "#ff6a4a" : "#d8c25a"; cx.fillRect(x, y, Math.round(w * f), 4);
-  if (P.staOut) { cx.fillStyle = "#ffffff"; cx.fillRect(x + Math.round(w * STA.back / mx), y - 1, 1, 6) } // where it comes back
+  if (P.sta < 0) { cx.fillStyle = "#a83a2a"; cx.fillRect(x, y + 5, Math.round(w * -P.sta / mx), 2) } // debt below zero
   cx.globalAlpha = 1;
 }
 function drawPlayer() {
