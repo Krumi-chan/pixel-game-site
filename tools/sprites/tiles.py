@@ -2,8 +2,8 @@
 """v2 world art pipeline: ChatGPT raw images -> true-pixel tiles, edge sets and prop atlases (1 art px = 1 world px).
 
     python3 tools/sprites/tiles.py pixelate RAW.png OUT.png [--block 4] [--colors 24]
-        Finds the art-pixel grid (block size and offset) of a ChatGPT image and takes the most common colour of each
-        block. Magenta (#FF00FF-ish) becomes transparent. --block 0 guesses the block size.
+        Finds the art-pixel grid (float size near --block, and offset) of a ChatGPT image and takes the most common colour
+        of each cell. Magenta (#FF00FF-ish) becomes transparent and magenta-tinted edge pixels become outline.
     python3 tools/sprites/tiles.py seamless SWATCH.png OUT.png --size 64 [--count 4] [--seed 1]
         Cuts COUNT tiles of SIZE from a true-pixel swatch and makes each wrap (dithered cross-fade over the seam band),
         written side by side.
@@ -46,14 +46,41 @@ def find_grid(a, k):
     return pick[1:]
 
 
+def edge_signal(a, axis):
+    """Colour-change energy between neighbouring columns (axis=1) or rows (axis=0), magenta areas ignored."""
+    key = is_key(a)
+    d = np.abs(np.diff(a.astype(np.int32), axis=axis)).sum(2)
+    k = key[:, 1:] | key[:, :-1] if axis == 1 else key[1:] | key[:-1]
+    d[k] = 0
+    return d.sum(axis=0 if axis == 1 else 1).astype(float)
+
+
+def find_period(sig, lo, hi):
+    """Art-pixel size (float, searched in [lo, hi]) and offset along one axis: the colour should change only on grid
+    lines, so the best grid leaves the least change energy between lines (inside cells)."""
+    sig = sig / (sig.mean() or 1); n = len(sig); best = None
+    for p in np.arange(lo, hi, 0.01):
+        for off in np.arange(0, p, 0.25):
+            on = np.zeros(n, bool)
+            pos = np.round(np.arange(off, n + 1, p)).astype(int) - 1
+            on[pos[(pos >= 0) & (pos < n)]] = True
+            sc = sig[~on].mean()
+            if best is None or sc < best[0]: best = (sc, p, off)
+    return best[1], best[2]
+
+
 def pixelate(raw, block=4, colors=0):
     a = np.asarray(Image.open(raw).convert("RGB"))
-    k, ox, oy = find_grid(a, block)
-    h, w = a.shape[:2]; H, W = (h - oy) // k, (w - ox) // k
+    # ChatGPT draws "4 x 4 blocks" at 3.9-4.1 px and drifts, so search a float size near the nominal one.
+    nom = block or 4
+    px, ox = find_period(edge_signal(a, 1), nom * .9, nom * 1.1); py, oy = find_period(edge_signal(a, 0), nom * .9, nom * 1.1)
+    h, w = a.shape[:2]; W, H = int((w - ox) // px), int((h - oy) // py)
     out = np.zeros((H, W, 4), np.uint8)
-    for y in range(H):
-        for x in range(W):
-            blk = a[oy + y * k: oy + y * k + k, ox + x * k: ox + x * k + k].reshape(-1, 3)
+    xs = [(int(round(ox + i * px)), int(round(ox + (i + 1) * px))) for i in range(W)]
+    ys = [(int(round(oy + j * py)), int(round(oy + (j + 1) * py))) for j in range(H)]
+    for y, (y0, y1) in enumerate(ys):
+        for x, (x0, x1) in enumerate(xs):
+            blk = a[y0 + (y1 - y0 > 2): y1 - (y1 - y0 > 3), x0 + (x1 - x0 > 2): x1 - (x1 - x0 > 3)].reshape(-1, 3)  # inner part of the cell
             key = is_key(blk)
             if key.sum() * 2 >= len(blk): continue
             c = Counter(map(tuple, blk[~key])).most_common(1)[0][0]
@@ -64,7 +91,7 @@ def pixelate(raw, block=4, colors=0):
         rgb = im.convert("RGB").quantize(colors, method=Image.MEDIANCUT).convert("RGB")
         q = np.asarray(rgb).copy(); al = out[..., 3:]
         im = Image.fromarray(np.concatenate([q, al], axis=2))
-    return im, (k, ox, oy)
+    return im, (round(float(px), 3), round(float(py), 3), float(ox), float(oy))
 
 
 OUTLINE = (32, 20, 31)
@@ -82,6 +109,9 @@ def defringe(out, passes=2):
         pale = tint & (r + g + b > 330)
         out[pale] = 0
         out[tint & ~pale] = (*OUTLINE, 255)
+    # Strong magenta tint anywhere (key colour seen through small gaps in foliage) also becomes outline.
+    r, g, b = (out[..., i].astype(int) for i in range(3))
+    out[(out[..., 3] > 0) & (r > g + 60) & (b > g + 60) & (abs(r - b) < 60)] = (*OUTLINE, 255)
 
 
 def make_seamless(src, size, rng, band=None):
@@ -200,7 +230,7 @@ def build(cfg_path):
         frames = {}  # name -> list of images
         for sh in cfg["props"]:
             im = img(sh["file"])
-            parts = split_props(im, [], sh.get("min", 40))
+            parts = split_props(im, [], sh.get("min", 40), sh.get("gap", 3))
             names = []
             for n in sh["names"]:
                 k = n.split("*"); names += [k[0]] * (int(k[1]) if len(k) > 1 else 1)
@@ -266,9 +296,9 @@ def split_props(im, names, min_px=40, gap=3):
 
 def main():
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
-    p = sp.add_parser("pixelate"); p.add_argument("raw"); p.add_argument("out"); p.add_argument("--block", type=int, default=4); p.add_argument("--colors", type=int, default=0)
+    p = sp.add_parser("pixelate"); p.add_argument("raw"); p.add_argument("out"); p.add_argument("--block", type=float, default=4); p.add_argument("--colors", type=int, default=0)
     p = sp.add_parser("seamless"); p.add_argument("src"); p.add_argument("out"); p.add_argument("--size", type=int, default=64); p.add_argument("--count", type=int, default=4); p.add_argument("--seed", type=int, default=1)
-    p = sp.add_parser("props"); p.add_argument("src"); p.add_argument("outdir"); p.add_argument("--names", default=""); p.add_argument("--block", type=int, default=0); p.add_argument("--min", type=int, default=40)
+    p = sp.add_parser("props"); p.add_argument("src"); p.add_argument("outdir"); p.add_argument("--names", default=""); p.add_argument("--block", type=int, default=0); p.add_argument("--min", type=int, default=40); p.add_argument("--gap", type=int, default=3)
     p = sp.add_parser("build"); p.add_argument("cfg")
     a = ap.parse_args()
     if a.cmd == "pixelate":
@@ -282,7 +312,7 @@ def main():
     elif a.cmd == "props":
         im = pixelate(a.src, a.block)[0] if a.block else Image.open(a.src)
         os.makedirs(a.outdir, exist_ok=True)
-        for n, p, _ in split_props(im, [s for s in a.names.split(",") if s], a.min):
+        for n, p, _ in split_props(im, [s for s in a.names.split(",") if s], a.min, a.gap):
             p.save(os.path.join(a.outdir, n + ".png")); print(n, p.size)
     elif a.cmd == "build":
         build(a.cfg)
