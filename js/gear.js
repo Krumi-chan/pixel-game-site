@@ -61,7 +61,7 @@ const GEAR = (() => {
   //   reach, anti-air (bonus vs flyers and airborne foes), burn, freeze (chill bosses), shock, bleed, blind,
   //   parry (wider parry window), poise (hyper armour), mobility, crit, lifesteal, mana, aoe, ranged, counter.
   const TR = {
-    "wanderer-sword": ["Riposte", "Parry window +0.06 s; ripostes and parry counters deal 50% more; every parry restores 15 stamina.", ["parry", "counter"]],
+    "wanderer-sword": ["Riposte", "Parry window +0.06 s; ripostes and parry counters deal 50% more; parries that land give 15 more stamina back.", ["parry", "counter"]],
     "cinder-blade": ["Ember Edge", "Hits stack heat on a foe; the 4th stack ignites: a fire burst around it and 4 s of burning.", ["burn", "aoe"]],
     "frost-blade": ["Rime", "Hits build frost. Full frost freezes normal foes for 2 s and chills bosses for 4 s (slower, and they take 15% more damage).", ["freeze", "expose"]],
     "keyblade": ["Unlock", "Every 5th hit on the same foe unlocks it: a sure critical hit that ignores armour.", ["crit", "armor-break"]],
