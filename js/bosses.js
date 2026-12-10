@@ -23,6 +23,7 @@ const bK = id => (BATL[id] && BATL[id].k) || 1;
 for (const [id, f] of Object.entries(BFILE)) bLoad1(id, f, 1); // a failed load (flaky network) is retried once
 // Stand-in rows for moves whose art is not drawn yet (see the GPT art brief in the vault).
 const BALIAS = {
+  yeti: { "atk-roll": "atk-slide", "atk-lob": "atk-boulder", "atk-breath": "atk-icicle", "atk-wall": "atk-crack", "atk-dazed": "stagger" },
   dragon: { "atk-fireball": "atk-spit", "atk-stare": "atk-gust", "atk-nova": "atk-dive" },
   wraith: { "atk-cage": "atk-volley", "atk-decoy": "cast", "atk-upper": "atk-claw", "atk-drop": "atk-blink", "atk-fog": "atk-cage", "fx-fog": "fx-rune" },
 };
@@ -516,22 +517,42 @@ const BCFG = {
         strike: (b, a) => { snd("fire-breath", { rate: .5, vol: .8 }); const q = aimAt(a, () => angTo(b.x, b.y)); for (let k = 0; k < 4; k++) for (let j = -1; j <= 1; j++) { const r = 110 + k * 95, g = q + j * .28, x = b.x + Math.cos(g) * r, y = b.y + Math.sin(g) * r * .75; if (walkable(x, y)) (b.fog ||= []).push({ x, y, r: 62, t: 0, life: 4 }) } } }
     }
   },
-  // Signature: SHIFTING ARENA. Phase 1: icicles leave ice pillars that block you and shots. Phase 2: the floor cracks into
-  // freezing water. Phase 3: snow walls close in and the whole floor turns slippery.
+  // v2 (Design/Boss-Movesets-v2.md 3.11), Lv 17. SHIFTING ARENA: phase 1 icicles leave ice pillars that block you and shots;
+  // phase 2 the floor cracks into freezing water; phase 3 snow walls close in and the floor turns slippery.
+  // Signature WALL SLAM: a roll or slide that hits a wall or pillar shakes the cave: icicles fall near the impact and it is
+  // dazed 1.5 s.
+  //   Curl-roll x3: curls into a snowball and rolls three times; each roll skids 0.4 s and re-aims (the lane follows you until
+  //     0.2 s before); the third is faster.
+  //   Belly slide (enraged: three in a row), icicles, boulder (every third is a huge white block: parry it back and it stuns him 2 s).
+  //   Phase 2: rolling snowballs (land, then roll on and grow), ice breath (a cone; caught = SNOWMAN, encased 1 s, mash out).
+  //   Phase 2-3: floor crack.
   yeti: {
-    scale: 2, r: 56, h: 170, enrageSeq: "atk-enrage", wcol: "rgba(215,235,255,.95)", hw: 40, hh: 14, spd: 80, phases: [.66, .33], pace: 1.25, idle: [1.5, 1.3, 1.1],
-    ms: { dormant: 750, idle: 220, move: 150 },
+    scale: 2, r: 56, h: 170, enrageSeq: "atk-enrage", wcol: "rgba(215,235,255,.95)", hw: 40, hh: 14, spd: 80, phases: [.66, .33], pace: 1.25, idle: [1.1, .95, .8],
+    ms: { dormant: 750, idle: 220, move: 150 }, punish: ["slide", "breath"],
     always: (b, dt) => yetiArena(b, dt),
+    dmgMul: (b, o) => { if (o.refl && !o.peek && b.bigRefl) { b.bigRefl = 0; b.stagger = Math.max(b.stagger || 0, 2); popText(b.x, b.y - b.h - 20, "STUNNED!", "#ffe27a", true) } return 1 },
     onPhase: (b, n) => { if (n === 2) toastMsg("The ice cracks under the Yeti's weight!"); if (n === 3) { b.wall = { r: 560, tk: 0 }; toastMsg("A whiteout closes in. The floor turns to ice!") } },
     atk: {
-      icicle: { seq: "atk-icicle", t: [.45, .4, .2, .2, .9], rng: [0, 800], cd: 5, w: 3, next: b => b.phase === 3 ? "slide" : null, strike: b => { snd("boss-roar", { rate: 1.1, vol: .5 }); shake(.4); bfx(b, "fx-snow", b.x, b.y, { ms: 60, s: 1.6 }); let w = 0; for (let i = 0; i < nPh(b, [4, 5, 6]); i++) bq(b, w += rand(.12, .28), () => { const q = i % 2 ? { x: BT.x + rand(-180, 180), y: BT.y + rand(-130, 130) } : ahead(.8, .8, 25); icicleAt(b, q.x, q.y) }) } },
-      // Pillar slide: a belly-slide that bounces off pillars (and breaks them). Roll sideways.
-      slide: { seq: "atk-slide", rng: [120, 700], cd: 4, w: 3, next: b => b.phase === 3 && b.hist[1] === "icicle" ? "crack" : null, stages: () => runSt(.3, 1.3, 1.0), aim: (b, a) => { aimLane(b, a, 600); a.bounces = 0 }, run: yetiSlide, strike: () => snd("boss-roar", { rate: 1.3, vol: .6 }) },
-      // Boulder: parry it back and it hurts him.
-      boulder: { seq: "atk-boulder", eseq: "atk-eboulder", t: [.3, .4, .12, .12, .8], rng: [140, 650], cd: 3, w: 2, multi: 1, tg: (b, a) => { const p = bFront(b, a.seq, 2, .7); return { shape: "line", x: p.x, y: p.y + 24, ang: aimAt(a, () => leadAng(p.x, p.y, 280, .5)), len: 560, w: 52 } },
-        strike: (b, a) => { const p = bFront(b, a.seq, 2, .7); snd("swing-heavy", { rate: .5 }); for (let k = 0; k < nPh(b, [1, 2, 2]); k++) bq(b, k * rand(.3, .45), () => bshot(b, "fx-boulder", p.x, p.y, k ? leadAng(p.x, p.y, 280) : aimAt(a, () => leadAng(p.x, p.y, 280)), 280, { r: 22, dmg: b.atk * 1.3, dmgMult: 1.4, life: 3.5, bounce: 1, bfx: { rot: "spin", s: 1 }, onGone: q => bfx(b, "fx-boulder-shatter", q.x, q.y, { ms: 70, s: 1.3 }) })) } },
+      icicle: { seq: "atk-icicle", stages: (b, a) => stdA(b, a, .45, .4, .2, .2, .9), rng: [0, 800], cd: 5, w: 3, next: b => b.phase === 3 ? "slide" : null, strike: b => { snd("boss-roar", { rate: 1.1, vol: .5 }); shake(.4); bfx(b, "fx-snow", b.x, b.y, { ms: 60, s: 1.6 }); let w = 0; for (let i = 0; i < nPh(b, [4, 5, 6]) + coop(b); i++) bq(b, w += rand(.12, .28), () => { const q = i % 2 ? { x: BT.x + rand(-180, 180), y: BT.y + rand(-130, 130) } : ahead(.8, .8, 25); icicleAt(b, q.x, q.y) }) } },
+      // Curl-roll x3: each roll skids, re-aims and goes again; walls and pillars stop it with a WALL SLAM.
+      roll: { seq: "atk-roll", rng: [120, 750], cd: 6, w: 3, held: 0, stages: (b, a) => { const s = [{ f: 0, d: .35, tell: 1, face: 1, ev: "tell" }]; for (let i = 0; i < 3; i++) s.push({ f: 1, d: .4, tell: 1, face: 1, ev: "rollAim", tick: (b, a) => { if (.4 / a.spd - a.st > lockT(b)) aimLane(b, a, 520, BT) } }, { f: [2, 3], cyc: .07, d: .75, ev: "rollGo", tick: yetiRoll, n: i }); s.push({ f: [4, 5], d: 1.1, rec: 1 }); return s },
+        rollAim: (b, a) => { aimLane(b, a, 520, BT); a.hit = 0; snd("boss-roar", { rate: 1.6, vol: .3 }) }, rollGo: (b, a) => { a.n3 = a.stages[a.si].n === 2; snd("sand-rumble", { rate: 1.6, vol: .5 }) } },
+      // Pillar slide: a belly-slide that bounces off pillars (and breaks them). Roll sideways. Enraged: three in a row.
+      slide: { seq: "atk-slide", rng: [120, 700], cd: 4, w: 3, next: b => b.enraged && (b.slides = (b.slides || 0) + 1) < 3 ? "slide" : (b.slides = 0, b.phase === 3 && b.hist[1] === "icicle" ? "crack" : null), stages: () => runSt(.3, 1.3, 1.0), aim: (b, a) => { aimLane(b, a, 600); a.bounces = 0 }, run: yetiSlide, strike: () => snd("boss-roar", { rate: 1.3, vol: .6 }) },
+      // Boulder: parry it back and it hurts him. Every third is a huge white block: parried back, it stuns him 2 s.
+      boulder: { seq: "atk-boulder", eseq: "atk-eboulder", stages: (b, a) => stdA(b, a, .3, .4, .12, .12, .8), rng: [140, 650], cd: 3, w: 2, multi: 1, tg: (b, a) => { const p = bFront(b, a.seq, 2, .7); return { shape: "line", x: p.x, y: p.y + 24, ang: aimAt(a, () => leadAng(p.x, p.y, 280, .5)), len: 560, w: 52 } },
+        strike: (b, a) => { const p = bFront(b, a.seq, 2, .7), big = (b.bn = (b.bn || 0) + 1) % 3 === 0; snd("swing-heavy", { rate: .5 }); if (big) b.bigRefl = 1;
+          for (let k = 0; k < (big ? 1 : nPh(b, [1, 2, 2])); k++) bq(b, k * .38, () => bshot(b, "fx-boulder", p.x, p.y, k ? leadAng(p.x, p.y, 280) : aimAt(a, () => leadAng(p.x, p.y, 280)), big ? 230 : 280, { r: big ? 34 : 22, dmg: b.atk * (big ? 1.6 : 1.3), dmgMult: big ? 2 : 1.4, life: 3.5, bounce: 1, reflect: true, col: big ? "#ffffff" : "#dff4ff", bfx: { rot: "spin", s: big ? 1.6 : 1 }, onGone: q => bfx(b, "fx-boulder-shatter", q.x, q.y, { ms: 70, s: 1.3 }) })) } },
+      // Rolling snowballs (phase 2): lobbed; each lands on a shadow, then rolls on in a straight line and grows.
+      lob: { seq: "atk-lob", ph: 2, stages: (b, a) => stdA(b, a, .35, .3, .12, .15, .8), rng: [100, 800], cd: 6, w: 2, multi: 1,
+        strike: (b, a) => { const p = bFront(b, a.seq, 2, .6); snd("swing", { rate: .6 }); for (let i = 0; i < 3 + coop(b); i++) { const q = i ? spotNear(BT.x, BT.y, 60, 200) || BT : ahead(.7, .8); lobTo(b, p.x, p.y - 30, q.x, q.y, .7 + i * .12, 120, "fx-boulder", l => { areaHit(b, l.tx, l.ty, 40, .8); snd("boss-slam", { rate: 1.6, vol: .4 }); const g = Math.atan2(l.ty - p.y, l.tx - p.x); bshot(b, "fx-boulder", l.tx, l.ty - 20, g, 210, { r: 16, grow: 34, life: 2.6, reflect: false, bounce: 1, col: "#ffffff", dmg: b.atk * .8, bfx: { rot: "spin", s: .8 } }) }, "#ffffff", 40) } } },
+      // Ice breath (phase 2): a cone that follows you late; caught = SNOWMAN, encased 1 s.
+      breath: { seq: "atk-breath", ph: 2, stages: (b, a) => stdA(b, a, .4, .35, .1, .4, .9), rng: [0, 380], cd: 6, w: 2, multi: 1,
+        tg: (b, a) => ({ shape: "cone", x: b.x, y: b.y, ang: aimAt(a, () => angTo(b.x, b.y)), half: .5, r: 360, col: "200,235,255" }),
+        strike: (b, a) => { const q = aimAt(a, () => angTo(b.x, b.y)); snd("fire-breath", { rate: .6, vol: .9 }); for (let i = 0; i < 16; i++) { const g = q + rand(-.5, .5), v = rand(300, 500); part({ x: b.x, y: b.y - 60, vx: Math.cos(g) * v, vy: Math.sin(g) * v * .75, life: .6, size: 8, col: pick(["#ffffff", "#dff4ff", "#bfe6ff"]), a: .8 }) }
+          linger(b, .3, () => { if (P.dead || dist(b.x, b.y, P.x, P.y) > 360 || Math.abs(angDiff(Math.atan2(P.y - b.y, P.x - b.x), q)) > .5) return; const h = hurtPlayer(b.atk * .8, { x: b.x, y: b.y, noJump: 1 }, "area"); if (h === true && !P.pin && !P.dead) { popText(P.x, P.y - 90, "SNOWMAN!", "#dff4ff", true); pinHero(b, { dur: 1, need: 6 }) } return h }) } },
       // Floor crack (phase 2): a ground pound cracks the ice under red marks into freezing water. In phase 3 it ends the combo with a long pant.
-      crack: { seq: "atk-crack", eseq: "atk-ecrack", ph: 2, stages: b => std(.4, .4, .12, .2, b.phase === 3 ? 1.5 : 1.0), rng: [0, 800], cd: 5, w: 2, strike: b => crackFloor(b) }
+      crack: { seq: "atk-crack", eseq: "atk-ecrack", ph: 2, stages: (b, a) => stdA(b, a, .4, .4, .12, .2, b.phase === 3 ? 1.5 : 1.0), rng: [0, 800], cd: 5, w: 2, strike: b => crackFloor(b) }
     }
   }
 };
@@ -926,7 +947,15 @@ function yetiSlide(b, a, dt) {
     o.gone = 1; snd("ice-shatter"); shake(.4); burst(o.x, o.y - 30, 20, ["#ffffff", "#bfe6ff", "#8fd0ff"], 260, .5, 6);
     const n = Math.atan2(b.y - o.y, b.x - o.x); a.ang = 2 * n - a.ang + Math.PI; a.hit = 0; if (++a.bounces > 2) return jumpStage(b, a, 3); bounceTg(b, a, 600);
   }
-  if (r === "wall") { shake(.4); snd("boss-slam", { rate: 1.2 }); jumpStage(b, a, 3) }
+  if (r === "wall") { wallSlam(b); jumpStage(b, a, 3) }
+}
+// WALL SLAM: the cave shakes, icicles fall near the impact and the Yeti is dazed 1.5 s.
+function wallSlam(b) { shake(.7); snd("boss-slam", { rate: .9 }); burst(b.x, b.y - 40, 18, ["#ffffff", "#bfe6ff"], 240, .5, 6); for (let i = 0; i < 4; i++) { const q = spotNear(b.x, b.y, 70, 230); if (q) bq(b, i * .12, () => icicleAt(b, q.x, q.y)) } b.dazeReq = 1 }
+function yetiRoll(b, a, dt) {
+  b.rot += b.face * 14 * dt; const r = runStep(b, a, dt, a.n3 ? 640 : 500, 1.1, ["#ffffff", "#dff4ff"]); if (r === "parry") return endAct(b, true);
+  for (const o of b.props || []) if (!o.gone && dist(b.x, b.y, o.x, o.y) < b.r * .7 + o.r) { o.gone = 1; snd("ice-shatter"); wallSlam(b); b.rot = 0; return endAct(b, true) }
+  if (r === "wall") { b.rot = 0; wallSlam(b); endAct(b, true) }
+  if (a.st >= a.stages[a.si].d / a.spd - dt) b.rot = 0;
 }
 function crackFloor(b) {
   shake(.7); snd("boss-slam"); snd("ice-shatter", { rate: .7 });
@@ -939,6 +968,7 @@ function yetiArena(b, dt) {
   for (let i = b.holes.length - 1; i >= 0; i--) { const h = b.holes[i]; if ((h.t += dt) > 4) { b.holes.splice(i, 1); continue }
     if (P.z < 10 && edist(h.x, h.y, P.x, P.y) < h.r * .8) { P.mud = .5; if ((b.holeTk = (b.holeTk || 0) - dt) <= 0) { b.holeTk = .5; hurtPlayer(b.atk * .35, { x: h.x, y: h.y, noJump: 1 }, "area") } } }
   if (b.phase > 2) P.ice = 1;
+  if (b.dazeReq && b.state === "fight" && b.mode !== "phase") { b.dazeReq = 0; if (b.act) endAct(b, true); b.stagger = 1.5; if (window.NET) NET.stg(b, 1.5); popText(b.x, b.y - b.h - 20, "DAZED!", "#ffe27a", true) }
   const w = b.wall; if (w) { w.r = Math.max(300, w.r - 13 * dt); const d = dist(P.x, P.y, b.hx, b.hy);
     if (d > w.r) { moveEnt(P, (b.hx - P.x) / d * 160 * dt, (b.hy - P.y) / d * 160 * dt); if ((w.tk -= dt) <= 0) { w.tk = .6; hurtPlayer(b.atk * .3, { x: P.x, y: P.y, noJump: 1 }, "area") } } }
 }
