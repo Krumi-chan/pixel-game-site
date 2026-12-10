@@ -14,14 +14,14 @@
                    and in how many ms the boss returns), down (you tried to join a boss that is not back yet),
                    re (send cl again: this server forgot the fight, e.g. after a restart)
    World bosses: the server holds each fight's HP, so two players can never kill the same boss twice. HP scales with the
-   number of players fighting, n: max HP = base x n^0.8, keeping the HP fraction; it grows at once and shrinks only after
+   number of players fighting, n: max HP = base x 1 / 1.6 / 2.3 / 2.9 for 1-4 players (+0.5 per extra player), keeping the HP fraction; it grows at once and shrinks only after
    n has been lower for 10 s. A kill credits everyone who did at least 4 % of the max HP or was in the fight at the end;
    each credited game rolls its own loot. The boss returns 3 minutes later (stored, so a restart keeps the timers).
    A fight nobody has been in for 30 s starts again from full HP.
    A boss fight is run by one player, its owner: the first to start it. When the owner stops fighting or leaves,
    another player in that fight takes over, so the fight goes on. */
 const RESPAWN = 180000, SHRINK = 10000, CREDIT = .04;
-const mult = n => Math.pow(Math.max(1, Math.min(8, n)), .8);
+const MULT = [1, 1, 1.6, 2.3, 2.9], mult = n => { n = Math.max(1, Math.min(8, n | 0 || 1)); return n < 5 ? MULT[n] : 2.9 + .5 * (n - 4) }; // v2 co-op HP; damage stays the same
 export class World {
   constructor(ctx) {
     this.ctx = ctx; this.own = {}; this.st = new Map(); // st: last position message of each socket, for the hello list

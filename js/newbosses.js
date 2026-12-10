@@ -15,7 +15,7 @@ const NB = {
 const nbs = (b, init) => b.nb || (b.nb = init()); // per-fight state, made on first use
 const tgtOf = b => b.tgtP && !b.tgtP.gone ? b.tgtP : P; // whom b is after (BT is only right while its own update runs)
 // Draws an effect frame scaled to a width in world px.
-function fitFx(id, seq, i, x, y, w, o) { const f = bFrame(id, seq, i); return f ? drawBFrame(id, seq, i, x, y, w / f[2], 1, o) : false }
+function fitFx(id, seq, i, x, y, w, o) { const f = bFrame(id, seq, i); return f ? drawBFrame(id, seq, i, x, y, w / (f[2] * bK(id)), 1, o) : false }
 const segDist = (px, py, x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, k = clamp(((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy || 1), 0, 1); return dist(px, py, x0 + dx * k, y0 + dy * k) };
 
 /* ---------- Forgemaster: FORGES WEAPONS ----------
@@ -395,7 +395,7 @@ function keySkip(b) { // tape glitch: static, gone, back somewhere else near its
 }
 function lockRing(b) { // small keys in a ring round the target (with a gap), glowing, then they all fly in
   const x0 = BT.x, y0 = BT.y, n = 14, gap = Math.floor(rand(0, n)), q0 = rand(0, 6.283), f = bFrame(b.id, "fx-lockring", 0);
-  bfx(b, "fx-lockring", x0, y0, { ground: true, ms: 220, s: f ? 440 / f[2] : 1 }); snd("boss-tell", { rate: .8 });
+  bfx(b, "fx-lockring", x0, y0, { ground: true, ms: 220, s: f ? 440 / (f[2] * bK("keys")) : 1 }); snd("boss-tell", { rate: .8 });
   for (let i = 0; i < n; i++) { if (i === gap || i === (gap + 1) % n) continue; const q = q0 + i / n * 6.283, x = x0 + Math.cos(q) * 220, y = y0 - 24 + Math.sin(q) * 165;
     bshot(b, (b.enraged ? "kr" : "kb") + "-dart", x, y, Math.atan2(y0 - 24 - y, x0 - x), 300, { force: 1, arm: .9 + i * .02, r: 9, ghost: 1, life: 2.2, bfx: { rot: "dir", s: 1.5 } }) }
 }
