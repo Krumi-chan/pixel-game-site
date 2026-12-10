@@ -4,8 +4,9 @@
 const ACCT = { name: "", token: "", save: null, dirty: false, left: null };
 try { const a = JSON.parse(localStorage.getItem("er-acct") || "{}"); ACCT.name = a.name || ""; ACCT.token = a.token || "" } catch (e) { }
 let upT = null;
-// Save format version. 3 = the gear economy (no levels): every older save starts fresh. Bump it to wipe progress again.
-const SAVE_V = 3;
+// Save format version. 3 = the gear economy (no levels); 4 = v2 (levels, skill trees, shards, story; 11 Dec 2026): every
+// older save starts fresh (the account and its name stay). Bump it to wipe progress again.
+const SAVE_V = 4;
 async function api(path, opt = {}) {
   let r; try { r = await fetch("/api/" + path, { ...opt, headers: { "content-type": "application/json", ...(ACCT.token && { authorization: "Bearer " + ACCT.token }) } }) }
   catch (e) { throw new Error(location.protocol === "file:" ? "Accounts need the game server. Play from the website, not the file." : "Can't reach the server. Check your connection.") }
@@ -36,7 +37,8 @@ const UI = {
     if (!upT) upT = setTimeout(pushSave, 15000);
   },
   load() { const d = ACCT.save; return d && d.v === SAVE_V ? d : null }, // older saves start a fresh hero (the account and its name stay)
-  death() { $("#death").hidden = false; snd("ui-open") }
+  death() { const g = me.grave; $("#deathMsg").textContent = (g ? `Your ${g.gold} gold and ${g.xp} XP stay where you fell. Touch your Remnant to take them back; fall again first and they are gone. ` : "") + "You wake at " + ((RPG.homes().find(h => h.id === me.home) || {}).n || "Aurelia") + "."; $("#death").hidden = false; snd("ui-open") },
+  openMenu: t => openMenu(t)
 };
 window.UI = UI;
 
@@ -85,7 +87,7 @@ function startGame(save) {
   if (save) { Object.assign(me, fresh(), save.me); me.items = Object.assign(fresh().items, save.me.items); me.ci = 0; /* for now everyone plays the Swordsman */
     P.x = save.x; P.y = save.y; if (save.map !== 2 || boxHits(P.x, P.y, P.hw, P.hh)) { P.x = SPAWN.x; P.y = SPAWN.y } } /* saves from the old map start at the plaza */
   else { P.x = SPAWN.x; P.y = SPAWN.y }
-  delete me.up; /* old shop upgrade levels, gone with the gear economy */ econ.init(); if (typeof gear !== "undefined") gear.rev++; // redraw the hero in the saved gear
+  delete me.up; /* old shop upgrade levels, gone with the gear economy */ econ.init(); RPG.init(); STORY.init(); if (typeof gear !== "undefined") gear.rev++; // redraw the hero in the saved gear
   const st = stats(); if (!save) { me.hp = st.mhp; me.mp = st.mmp } me.hp = Math.min(me.hp || st.mhp, st.mhp); me.mp = Math.min(me.mp || st.mmp, st.mmp);
   Object.assign(P, { dead: false, z: 0, vz: 0, hop: false, iframes: 1, vx: 0, vy: 0, zone: "" });
   resetFoes(); CAM.x = P.x; CAM.y = P.y; mode = "game"; show("");
@@ -95,29 +97,29 @@ function startGame(save) {
   UI.hints = me.hints ? null : (TOUCH.on ? HINTS_TOUCH : HINTS).slice(); UI.hintT = 4; me.hints = 1; // first-time tips, once per hero
 }
 // First-time tips for a new hero: toasts one after another while playing (paused menus hold them), never blocking.
-const HINTS = ["WASD to move, the mouse to aim, Left Click to attack. Time your presses for a 3-hit combo.",
-  "Your first guardian is the Cinder Golem: leave the plaza east, past the signpost. F talks to people, reads signs and opens chests.",
-  "Shift dashes, up to 3 in a row. Press again in rhythm for a perfect chain.",
-  "Hold Left Click to charge a heavy blow. The charge survives a dash. Dash right after a swing for a phantom strike.",
-  "Right Click parries just as a hit lands. A held charge turns it into a counter.",
-  "Guardians drop parts and foes drop ore. Take them to Borin the Blacksmith in the plaza to forge gear.",
-  "Press Tab for your bag and Esc for the menu: the Gear tab equips what Borin forges."];
-const HINTS_TOUCH = ["Drag the stick to move and aim. Tap Attack, and time your taps for a 3-hit combo.",
-  "Your first guardian is the Cinder Golem: leave the plaza east, past the signpost. Use talks to people, reads signs and opens chests.",
-  "Dash dodges, up to 3 in a row. Tap again in rhythm for a perfect chain.",
-  "Hold Attack to charge a heavy blow. The charge survives a dash. Dash right after a swing for a phantom strike.",
-  "Tap Parry just as a hit lands. A held charge turns it into a counter.",
-  "Guardians drop parts and foes drop ore. Take them to Borin the Blacksmith in the plaza to forge gear.",
-  "The ≡ button opens your bag and the menu: the Gear tab equips what Borin forges."];
+const HINTS = ["WASD to move, the mouse to aim, Left Click to attack. Follow the green arrow: it always points to what's next.",
+  "F talks to people, reads the glowing tablets and opens chests. Aurelia's people have work for you.",
+  "Shift dashes. Dashes and heavy blows spend stamina: stop to let it refill, or you'll be caught empty.",
+  "Hold Left Click to charge a heavy blow. Right Click parries just as a hit lands.",
+  "Foes and guardians give XP. Each level: 3 stat points and a skill point. Esc opens the menu to spend them.",
+  "Z X C V cast your spells. Each guardian you fell leaves a Shard: a new spell, attuned in the Skills tab.",
+  "If you fall, your gold and XP stay where you died. Go back and touch your Remnant, or lose it on your next death."];
+const HINTS_TOUCH = ["Drag the stick to move and aim. Tap Attack. Follow the green arrow: it always points to what's next.",
+  "Use talks to people, reads the glowing tablets and opens chests. Aurelia's people have work for you.",
+  "Dash dodges. Dashes and heavy blows spend stamina: stop to let it refill, or you'll be caught empty.",
+  "Hold Attack to charge a heavy blow. Tap Parry just as a hit lands.",
+  "Foes and guardians give XP. Each level: 3 stat points and a skill point. The ≡ button opens the menu to spend them.",
+  "The spell buttons cast your spells. Each guardian you fell leaves a Shard: a new spell, attuned in the Skills tab.",
+  "If you fall, your gold and XP stay where you died. Go back and touch your Remnant, or lose it on your next death."];
 function hintTick(dt) { if (!UI.hints || !UI.hints.length || (UI.hintT -= dt) > 0) return; UI.toast(UI.hints.shift(), 6000); UI.hintT = 7 }
 $("#bRise").onclick = () => { $("#death").hidden = true; const g = me.gold; respawn(); me.gold = g; /* death costs nothing now */ UI.music(); UI.save(); snd("ui-close") };
 
 /* ---------- Pause menu, settings, controls ---------- */
-const TABS = ["Hero", "Gear", "Bag", "Journal", "Controls", "Settings"];
+const TABS = ["Hero", "Skills", "Spells", "Gear", "Bag", "Quests", "Journal", "Bestiary", "Feats", "Controls", "Settings"];
 function openMenu(t, fromTitle) { paused = true; $("#menu").hidden = false; $("#menu").dataset.title = fromTitle ? 1 : ""; $("#mSave").hidden = $("#mQuit").hidden = !!fromTitle; $("#bClose").textContent = fromTitle ? "Back" : TOUCH.on ? "Resume" : "Resume (Esc)"; tab(t || "Hero"); snd("ui-open") }
 function closeMenu() { paused = false; $("#menu").hidden = true; snd("ui-close") }
 const KEYCAP = s => `<kbd>${s}</kbd>`;
-const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged blow (hold, release; the charge survives a dash)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Dash (up to 3 in a row; press again in rhythm for a perfect chain with longer dodge)", "Shift"], ["Phantom strike: dash right after a swing to cut every foe on your path", "Swing, then Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Plunge slam (attack while in the air)", "Left Click / J"], ["Boss shockwave rings: dash through them (a jump won't clear them; the dash makes you untouchable)", "Shift / L"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu (Gear tab: equip what Borin forges)", "Esc / Tab"]];
+const CONTROLS = [["Move", "W A S D"], ["Aim", "Mouse"], ["Attack (time presses for a 3-hit combo; slash parries attacks it meets)", "Left Click / J"], ["Charged blow (hold, release; the charge survives a dash)", "Hold Left Click / J"], ["Parry (with a charge held: charged counter)", "Right Click / K"], ["Dash (up to 3 in a row; press again in rhythm for a perfect chain with longer dodge)", "Shift"], ["Phantom strike: dash right after a swing to cut every foe on your path", "Swing, then Shift"], ["Jump (down ledges; boss attacks still hit)", "Space"], ["Plunge slam (attack while in the air)", "Left Click / J"], ["Boss shockwave rings: dash through them (a jump won't clear them; the dash makes you untouchable)", "Shift / L"], ["Skill", "E"], ["Fireball (hold to charge)", "R"], ["Ultimate", "Q"], ["Spells (set them in the Spells tab)", "Z / X / C / V"], ["Interact", "F"], ["Potions", "1 2 3"], ["World map", "M"], ["Menu (Gear tab: equip what Borin forges)", "Esc / Tab"]];
 // The four weapon types, each with its own moveset (shown under the controls).
 const WEAPON_TIPS = [["Sword", "fast 3-hit combo"], ["Greatsword / hammer", "slow, huge arcs, staggers bosses"], ["Spear / scythe", "long reach, sweeping arcs"], ["Dual daggers", "very fast, short reach"]];
 function tab(t) {
@@ -126,18 +128,24 @@ function tab(t) {
   const m = $("#mbody"), c = CLS[me.ci], st = stats();
   if (t === "Hero") {
     const g = gstats(), w = GEAR.weapons[g.weapon] || {};
-    m.innerHTML = `<h3>${me.name} <span class="dim">the ${me.title}</span></h3>` + [["Bosses defeated", BOSSES.filter(b => !b.sidekick && me.bosses[b.id]).length + " / " + BOSSES.filter(b => !b.sidekick).length], ["HP", Math.ceil(me.hp) + " / " + st.mhp], ["MP", Math.floor(me.mp) + " / " + st.mmp], ["Weapon", `${w.n || "?"}${lvTag(gear.level(g.weapon))} <span class="dim">· ${TYPE_N[g.type] || g.type}</span>`], ["Damage", g.dmg], ["Attack speed", "×" + g.spd], ["Reach", "×" + g.reach], ["Defence", g.def], ["Set bonuses", g.bonuses.length ? g.bonuses.map(b => `${GEAR.sets[b.set].n} ${b.pieces}-piece: <span class="dim">${b.d}</span>`).join("<br>") : "<span class=dim>none</span>"], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Guardians", BOSSES.filter(b => !b.sidekick).map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + (bossMet(b) ? b.tn || b.n : "???") + (ACCT.name.toLowerCase() === "seiya" && !$("#menu").dataset.title ? ` <button class="btn small" data-tp="${b.id}">Teleport</button>` : "")).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
+    m.innerHTML = heroHtml() + [["Bosses defeated", BOSSES.filter(b => !b.sidekick && me.bosses[b.id]).length + " / " + BOSSES.filter(b => !b.sidekick).length], ["Weapon", `${w.n || "?"}${lvTag(gear.level(g.weapon))} <span class="dim">· ${TYPE_N[g.type] || g.type}</span>`], ["Damage", g.dmg], ["Attack speed", "×" + g.spd], ["Reach", "×" + g.reach], ["Defence", g.def], ["Set bonuses", g.bonuses.length ? g.bonuses.map(b => `${GEAR.sets[b.set].n} ${b.pieces}-piece: <span class="dim">${b.d}</span>`).join("<br>") : "<span class=dim>none</span>"], ["Gold", "🪙 " + me.gold], ["Foes defeated", me.kills], ["Deaths", me.cnt.deaths], ["Play time", mmss(me.playT * 1000)], ["Guardians", BOSSES.filter(b => !b.sidekick).map(b => (me.bosses[b.id] ? "✅ " : "⬜ ") + (bossMet(b) ? b.tn || b.n : "???") + (ACCT.name.toLowerCase() === "seiya" && !$("#menu").dataset.title ? ` <button class="btn small" data-tp="${b.id}">Teleport</button>` : "")).join("<br>")]].map(r => `<div class="row"><span>${r[0]}</span><b>${r[1]}</b></div>`).join("");
   }
   m.querySelectorAll("[data-tp]").forEach(x => x.onclick = () => { closeMenu(); bossTeleport(x.dataset.tp) }); // the "seiya" account only: jump to any guardian
+  if (t === "Hero") heroWire(m);
+  if (t === "Skills") skillsTab(m);
+  if (t === "Spells") spellsTab(m);
+  if (t === "Quests") STORY.questsTab(m);
+  if (t === "Bestiary") bestiaryTab(m);
+  if (t === "Feats") featsTab(m);
   if (t === "Gear") gearTab(m);
   if (t === "Bag") bagTab(m);
   if (t === "Journal") journalTab(m);
   if (t === "Controls") m.innerHTML = `<div class="keys">${CONTROLS.map(r => `<div class="krow"><span>${r[0]}</span><span>${r[1].split(" / ").map(KEYCAP).join(" ")}</span></div>`).join("")}</div><h4>Weapons</h4><div class="keys">${WEAPON_TIPS.map(r => `<div class="krow"><span>${r[0]}</span><span class="dim">${r[1]}</span></div>`).join("")}</div><p class="dim">Touch screens get an on-screen stick and buttons. Hold the Attack button to charge.</p>`;
   if (t === "Settings") {
     const v = window.AUDIO ? AUDIO.volumes : { master: 1, music: .6, sfx: .8 };
-    m.innerHTML = ["master", "music", "sfx"].map(k => `<label class="row"><span>${{ master: "Master volume", music: "Music", sfx: "Sound effects" }[k]}</span><input type="range" min="0" max="1" step="0.05" value="${v[k]}" data-v="${k}"></label>`).join("") + `<label class="row"><span>Screen shake</span><input type="checkbox" id="optShake" ${OPT.shake ? "checked" : ""}></label><label class="row"><span>Damage numbers</span><input type="checkbox" id="optNum" ${OPT.nums ? "checked" : ""}></label><label class="row"><span>Reduced effects</span><input type="checkbox" id="optLowFx" ${OPT.lowFx ? "checked" : ""}></label>`;
+    m.innerHTML = ["master", "music", "sfx"].map(k => `<label class="row"><span>${{ master: "Master volume", music: "Music", sfx: "Sound effects" }[k]}</span><input type="range" min="0" max="1" step="0.05" value="${v[k]}" data-v="${k}"></label>`).join("") + `<label class="row"><span>Screen shake</span><input type="checkbox" id="optShake" ${OPT.shake ? "checked" : ""}></label><label class="row"><span>Damage numbers</span><input type="checkbox" id="optNum" ${OPT.nums ? "checked" : ""}></label><label class="row"><span>Reduced effects</span><input type="checkbox" id="optLowFx" ${OPT.lowFx ? "checked" : ""}></label><label class="row"><span>Quest tracker and guide arrow</span><input type="checkbox" id="optGuide" ${OPT.guide !== false ? "checked" : ""}></label>`;
     m.querySelectorAll("[data-v]").forEach(i => i.oninput = () => { if (window.AUDIO) AUDIO.setVolume({ [i.dataset.v]: +i.value }) });
-    $("#optShake").onchange = e => { OPT.shake = e.target.checked; saveOpt() }; $("#optNum").onchange = e => { OPT.nums = e.target.checked; saveOpt() }; $("#optLowFx").onchange = e => { OPT.lowFx = e.target.checked; saveOpt() };
+    $("#optShake").onchange = e => { OPT.shake = e.target.checked; saveOpt() }; $("#optNum").onchange = e => { OPT.nums = e.target.checked; saveOpt() }; $("#optLowFx").onchange = e => { OPT.lowFx = e.target.checked; saveOpt() }; $("#optGuide").onchange = e => { OPT.guide = e.target.checked; saveOpt() };
   }
 }
 const OPT = Object.assign({ shake: true, nums: true }, JSON.parse(localStorage.getItem("er-opt") || "{}"));
@@ -146,6 +154,56 @@ $("#bClose").onclick = closeMenu;
 $("#mSave").onclick = async () => { UI.save(); await pushSave(); if (!ACCT.dirty) { snd("save"); UI.toast("Game saved") } };
 function toTitle() { NET.stop(); closeMenu(); mode = "title"; $("#hudDom").hidden = true; $("#touch").hidden = true; show("title"); refreshTitle(); if (window.AUDIO) AUDIO.music("title") }
 $("#mQuit").onclick = () => { UI.save(); pushSave(); toTitle() };
+
+/* ---------- v2 RPG tabs: level and stats, skill trees and shards, spell loadout, bestiary, feats (rules: js/rpg.js) ---------- */
+const pct = v => Math.round(v * 100) + "%";
+function heroHtml() {
+  RPG.init(); const st = stats(), nd = RPG.need(me.lv), full = me.lv >= RPG.CAP;
+  return `<div class="shead"><h3>${me.name} <span class="dim">the ${me.title}</span></h3><b style="color:#c8a0ff">Level ${me.lv}</b></div>`
+    + `<div class="xpbar"><i style="width:${full ? 100 : Math.min(100, me.xp / nd * 100)}%"></i><span>${full ? "Level cap" : `${me.xp} / ${nd} XP`}</span></div>`
+    + (me.grave ? `<p class="dim" style="color:#c8a0ff">Your Remnant waits where you fell: ${me.grave.gold} gold, ${me.grave.xp} XP.</p>` : "")
+    + `<h4>Attributes ${me.pts ? `<small class="ok">· ${me.pts} point${me.pts > 1 ? "s" : ""} to spend</small>` : ""}</h4>`
+    + Object.entries(RPG.STAT).map(([k, v]) => `<div class="row"><span><b>${v.n}</b> ${me.sp[k]}<br><small class="dim">${v.d}</small></span><button class="btn small" data-st="${k}" ${me.pts ? "" : "disabled"}>+</button></div>`).join("")
+    + `<h4>Totals</h4><div class="row"><span>HP</span><b>${Math.ceil(me.hp)} / ${st.mhp}</b></div><div class="row"><span>MP</span><b>${Math.floor(me.mp)} / ${st.mmp}</b></div>`
+    + `<div class="row"><span>Attack</span><b>${Math.round(st.atk)}</b></div><div class="row"><span>Critical chance</span><b>${pct(st.crit)}</b></div><div class="row"><span>Spell power</span><b>×${(st.spellK || 1).toFixed(2)}</b></div>`
+    + `<div class="row"><span>Skill points</span><b>${me.skp}</b></div><div class="row"><span>Reset attributes and skills</span><button class="btn small ghost" id="bRespec" ${me.gold >= RPG.respecCost() ? "" : "disabled"}>🪙 ${RPG.respecCost()}</button></div>`;
+}
+function heroWire(m) {
+  m.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { if (RPG.addStat(b.dataset.st)) tab("Hero") });
+  const r = $("#bRespec"); if (r) r.onclick = () => { if (RPG.respec()) { UI.toast("Your points are yours to spend again."); tab("Hero") } };
+}
+function skillsTab(m) {
+  RPG.init();
+  const tree = t => { const T0 = RPG.TREES[t]; return `<div class="tree"><h4 style="color:${T0.col}">${T0.n} <small class="dim">${RPG.inTree(t)} pts</small></h4><small class="dim">${T0.d}</small>`
+    + RPG.NODES.filter(n => n.t === t).map(n => { const r = RPG.rank(n.id), open = RPG.nodeOpen(n), maxed = r >= n.max;
+      return `<button class="node${r ? " own" : ""}${open ? "" : " lock"}" data-n="${n.id}" ${open && !maxed && me.skp ? "" : "disabled"} title="${open ? "" : "Needs " + n.row * 2 + " points in " + T0.n}"><b>${n.n}</b> <i>${r}/${n.max}</i><br><small>${n.d}${n.max > 1 ? " per rank" : ""}</small>${open ? "" : `<br><small class="dim">🔒 ${n.row * 2} pts in ${T0.n}</small>`}</button>` }).join("") + `</div>` };
+  const ids = Object.keys(me.shards);
+  m.innerHTML = `<p>Skill points: <b>${me.skp}</b> <small class="dim">· one per level · a node opens once its tree holds enough points</small></p><div class="trees">${["w", "g", "b"].map(tree).join("")}</div>`
+    + `<h4>Shards <small class="dim">· one from each guardian's first fall</small></h4><p class="dim bonus">Attune a Shard to a tree: Wrath makes its spell hit 25% harder, Gale cuts its cooldown by 30%, Bulwark shields you when you cast it. Each Shard also strengthens its tree a little (+2% damage, speed or protection).</p>`
+    + (ids.length ? ids.map(id => { const sp = RPG.SPELLS[id]; return `<div class="row"><span><b style="color:#5ae0ff">Shard of ${RPG.bossName(id)}</b><br><small class="dim">${sp ? "Spell: " + sp.n + " — " + sp.d : ""}</small></span><span class="att">${["w", "g", "b"].map(t => `<button class="btn small ${me.shards[id] === t ? "" : "ghost"}" data-at="${id}" data-t="${t}">${RPG.TREES[t].n}</button>`).join("")}</span></div>` }).join("") : `<p class="dim">No Shards yet. Fell a guardian.</p>`);
+  m.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (RPG.learn(b.dataset.n)) tab("Skills") });
+  m.querySelectorAll("[data-at]").forEach(b => b.onclick = () => { RPG.attune(b.dataset.at, b.dataset.t); tab("Skills") });
+}
+let spellPick = 0;
+function spellsTab(m) {
+  RPG.init(); const n = RPG.slotsAt(me.lv);
+  m.innerHTML = `<p class="dim">Pick a slot, then a spell for it. ${TOUCH.on ? "The spell buttons" : "Z X C V"} cast them. More slots open at level 8 and 15.</p><div class="slots">`
+    + me.load.map((id, i) => { const s = RPG.SPELLS[id]; return `<button class="slot sslot${i === spellPick ? " sel" : ""}" data-sl="${i}" ${i < n ? "" : "disabled"}><kbd>${RPG.SLOTN[i]}</kbd><b>${i < n ? s ? s.n : "Empty" : "🔒 Lv " + (i === 2 ? 8 : 15)}</b>${s ? `<small class="dim">${s.mp} MP · ${s.cd} s</small>` : ""}</button>` }).join("") + `</div><h4>Known spells</h4>`
+    + me.spells.map(id => { const s = RPG.SPELLS[id]; if (!s) return ""; const at = me.shards[id]; return `<div class="row"><span><b>${s.n}</b> <small class="dim">${s.mp} MP · ${s.cd} s${at ? " · attuned: " + RPG.TREES[at].n : ""}</small><br><small>${s.d}</small></span><button class="btn small" data-sp="${id}">${me.load.indexOf(id) === spellPick ? "In " + RPG.SLOTN[spellPick] : "Set to " + RPG.SLOTN[spellPick]}</button></div>` }).join("")
+    + (me.spells.length < 2 ? `<p class="dim">Each guardian's Shard teaches a new spell.</p>` : "") + `<p class="row"><span></span><button class="btn small ghost" data-sp="">Clear slot ${RPG.SLOTN[spellPick]}</button></p>`;
+  m.querySelectorAll("[data-sl]").forEach(b => b.onclick = () => { spellPick = +b.dataset.sl; snd("ui-click"); tab("Spells") });
+  m.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => { RPG.setSlot(spellPick, b.dataset.sp || null); tab("Spells") });
+}
+function bestiaryTab(m) {
+  const F = STORY.D.bestiary || {}, types = Object.keys(typeof EDEF !== "undefined" ? EDEF : {});
+  const seen = types.filter(k => me.best[k]);
+  m.innerHTML = `<p class="dim">${seen.length} of ${types.length} kinds of foe defeated.</p>` + types.map(k => { const d = EDEF[k], n = me.best[k] || 0;
+    return `<div class="row"><span><b>${n ? d.n : "???"}</b>${n ? `<br><small class="dim">${F[k] || ""}</small>` : ""}</span><small>${n ? `HP ${d.hp} · ${n} defeated` : "Not met"}</small></div>` }).join("");
+}
+function featsTab(m) {
+  const got = RPG.FEATS.filter(f => me.feats[f.id]).length;
+  m.innerHTML = `<p class="dim">${got} of ${RPG.FEATS.length} feats.</p>` + RPG.FEATS.map(f => `<div class="row${me.feats[f.id] ? "" : " dim"}"><span>${me.feats[f.id] ? "🏆" : "▫️"} <b>${f.n}</b><br><small>${f.d}</small></span></div>`).join("");
+}
 
 /* ---------- Gear, bag, shops and the smithy (economy data and rules: js/craft.js) ---------- */
 const TYPE_N = { sword: "Sword", great: "Greatsword / hammer", spear: "Spear / scythe", dagger: "Dual daggers" };
@@ -265,7 +323,7 @@ function smithy(npc, box, draw) {
 const stepN = l => l === 0 ? "Forge" : "Upgrade to +" + l;
 function needText(c) { // what is still missing, shortest first
   const m = c.rows.filter(r => r.have < r.n).map(r => `${r.n - r.have} ${r.seen ? CRAFT.mats[r.id].n : "?"}`);
-  if (me.gold < c.gold) m.push(`${c.gold - me.gold} gold`); return m.join(", ");
+  if (me.gold < c.gold) m.push(`${c.gold - me.gold} gold`); if (!c.parentOk) m.unshift(econ.nameOf(c.parent) + " +1"); return m.join(", ");
 }
 function srow(id, sub, badge) { return `<button class="srow${SM.sel === id ? " sel" : ""}" data-sel="${id}">${ICO(id)}<span><b>${econ.nameOf(id)}</b><br><small class="dim">${sub}</small></span>${badge || ""}</button>` }
 function smithList(all) {
@@ -277,7 +335,7 @@ function smithList(all) {
   const nodes = id => { const have = econ.lvl(id), nx = econ.next(id), ok = nx != null && econ.check(id, nx).ok, n = CRAFT.R[id] ? CRAFT.R[id].length : 1;
     return `<span class="nodes">${["F", "+1", "+2"].slice(0, n).map((s, i) => `<i class="${i <= have ? "own" : i === nx && ok ? "ready" : ""}">${s}</i>`).join("")}</span>` };
   if (SM.tab === "weapons") return Object.keys(TYPE_N).map(t => `<h4>${TYPE_N[t]}</h4>` + Object.values(GEAR.weapons).filter(w => w.type === t).sort((a, b) => a.tier - b.tier)
-    .map(w => srow(w.id, w.tier ? SET_BOSS[Object.values(CRAFT.BOSS).find(b => b.w.includes(w.id)).set] : "Plaza steel · ore and gold", nodes(w.id))).join("")).join("");
+    .map(w => { const b = Object.values(CRAFT.BOSS).find(b => b.w.includes(w.id)), par = CRAFT.parentOf(w.id); return srow(w.id, (w.tier ? (b ? SET_BOSS[b.set] : "Guardian parts") : "Plaza steel · ore and gold") + (par ? " · from " + econ.nameOf(par) : ""), nodes(w.id)) }).join("")).join("");
   return Object.values(GEAR.sets).sort((a, b) => a.tier - b.tier).map(s => `<h4>${s.n} set <small class="dim">· ${SET_BOSS[s.id] || "starting gear"}</small></h4><p class="dim bonus">2 pieces: ${s.bonus[2].d}<br>3 pieces: ${s.bonus[3].d}</p>`
     + GEAR.SLOTS.map(sl => { const id = s.id + "-" + sl, a = GEAR.armor[id]; return srow(id, `${SLOT_N[sl]} · defence ${a.def} · HP +${a.hp}`, nodes(id)) }).join("")).join("");
 }
@@ -297,6 +355,7 @@ function smithDetail(id) {
   if (a) { const key = b => b.set + b.pieces, cb = cur.bonuses.map(key), nb = cand.bonuses.map(key);
     h += cand.bonuses.filter(b => !cb.includes(key(b))).map(b => `<p class="ok">+ ${GEAR.sets[b.set].n} ${b.pieces}-piece: ${b.d}</p>`).join("") + cur.bonuses.filter(b => !nb.includes(key(b))).map(b => `<p class="no">− ${GEAR.sets[b.set].n} ${b.pieces}-piece: ${b.d}</p>`).join("") }
   if (c) h += `<h4>${stepN(nx)}</h4>` + c.rows.map(r => `<div class="mrow" data-mat="${r.id}">${ICO(r.seen ? r.id : "?", 24)}<span>${r.seen ? `<b style="color:${CRAFT.RAR[CRAFT.mats[r.id].r].col}">${CRAFT.mats[r.id].n}</b>` : "<b>?</b>"}<br><small class="dim">${r.seen ? CRAFT.source(r.id) : "Not found yet · " + CRAFT.mats[r.id].from}</small></span><b class="${r.have >= r.n ? "ok" : "no"}">${r.have}/${r.n}</b></div>`).join("")
+    + (c.parent ? `<div class="mrow">${ICO(c.parent, 24)}<span>Grows from <b>${econ.nameOf(c.parent)} +1</b><br><small class="dim">You keep it</small></span><b class="${c.parentOk ? "ok" : "no"}">${c.parentOk ? "✔" : "✘"}</b></div>` : "")
     + `<div class="mrow"><span class="gico">🪙</span><span>Gold fee</span><b class="${me.gold >= c.gold ? "ok" : "no"}">${me.gold}/${c.gold}</b></div>`;
   else h += `<p class="dim">${w ? "Fully upgraded." : "You own this piece."}</p>`;
   h += `<div class="dbtn">${c ? `<button class="btn" id="sCraft" ${c.ok ? "" : "disabled"}>${nx ? "Upgrade to +" + nx : "Forge"} · 🪙 ${c.gold}</button>` : ""}${have >= 0 ? me.eq[slot] === id ? `<small class="ok">Equipped</small>` : `<button class="btn ghost" id="sEquip">Equip</button>` : ""}</div>`;
@@ -323,9 +382,10 @@ UI.loot = o => {
 // Quest Master Bram's ore on top of the quest gold (js/foes.js finishQuest pays the gold).
 if (typeof finishQuest === "function") { const fq = finishQuest; finishQuest = function () { const q = me.quest; fq.apply(this, arguments); econ.questDone(q) } }
 // F near a waystone (js/extras.js): nearestThing (js/foes.js) also returns the closest one.
-if (typeof nearestThing === "function") { const nt = nearestThing; nearestThing = function () { let best = nt.apply(this, arguments), bd = best ? dist(P.x, P.y, best.o.x, best.o.y) : 80; for (const w of WAYS) { const d = dist(P.x, P.y, w.x, w.y); if (d < bd) { bd = d; best = { k: "way", o: w } } } return best } }
+if (typeof nearestThing === "function") { const nt = nearestThing; nearestThing = function () { let best = nt.apply(this, arguments), bd = best ? dist(P.x, P.y, best.o.x, best.o.y) : 80; const l = STORY.near(); if (l && l.d < bd) { bd = l.d; best = l } for (const w of WAYS) { const d = dist(P.x, P.y, w.x, w.y); if (d < bd) { bd = d; best = { k: "way", o: w } } } return best } }
 function interact() {
   const n = nearestThing(); if (!n) return;
+  if (STORY.interact(n)) return; // named NPCs, quests and lore tablets (js/story.js)
   if (n.k === "way") return openTravel(n.o);
   if (n.k === "chest") return openChest(n.o);
   if (n.k === "sign") return UI.banner(n.o.n, "#ffe27a", n.o.d);
@@ -445,7 +505,7 @@ function ambient(dt, vx, vy, vw, vh) {
 
 /* ---------- HUD (drawn on the canvas in screen pixels) ---------- */
 let MINI = null;
-function buildMini() { if (MINI || MAPT.some(im => !im.complete)) return; MINI = document.createElement("canvas"); MINI.width = MINI.height = 512; const g = MINI.getContext("2d"); g.imageSmoothingEnabled = true; MAPT.forEach((im, i) => g.drawImage(im, (i % 8) * 64, (i / 8 | 0) * 64, 64, 64)) }
+function buildMini() { if (MINI || typeof MAPT === "undefined" || MAPT.some(im => !im.complete)) return; MINI = document.createElement("canvas"); MINI.width = MINI.height = 512; const g = MINI.getContext("2d"); g.imageSmoothingEnabled = true; MAPT.forEach((im, i) => g.drawImage(im, (i % 8) * 64, (i / 8 | 0) * 64, 64, 64)) }
 function rr(x, y, w, h, r, fill, stroke, lw) { cx.beginPath(); cx.roundRect(x, y, w, h, r); if (fill) { cx.fillStyle = fill; cx.fill() } if (stroke) { cx.lineWidth = lw || 3; cx.strokeStyle = stroke; cx.stroke() } }
 function txt(s, x, y, size, col, al, stroke) { cx.font = `bold ${size}px "Pixelify Sans",monospace`; cx.textAlign = al || "left"; if (stroke !== false) { cx.lineWidth = Math.max(3, size / 5); cx.strokeStyle = "#1a1230"; cx.strokeText(s, x, y) } cx.fillStyle = col; cx.fillText(s, x, y) }
 function bar(x, y, w, h, k, col, ghost) { rr(x, y, w, h, 4, "#1a1230cc", "#1a1230", 2); if (ghost !== undefined && ghost > k) { cx.fillStyle = "#fff6"; cx.fillRect(x + 2, y + 2, (w - 4) * ghost, h - 4) } cx.fillStyle = col; cx.fillRect(x + 2, y + 2, (w - 4) * clamp(k, 0, 1), h - 4); cx.fillStyle = "#ffffff30"; cx.fillRect(x + 2, y + 2, (w - 4) * clamp(k, 0, 1), (h - 4) / 3) }
@@ -462,15 +522,20 @@ function drawHUD(dt) {
   hpGhost.v = Math.max(me.hp / st.mhp, hpGhost.v - dt * .5);
   bar(px + 76, py + 34, 214, 16, me.hp / st.mhp, "#e0566b", hpGhost.v); txt(Math.ceil(Math.max(0, me.hp)) + "/" + st.mhp, px + 183, py + 47, 12, "#fff", "center");
   bar(px + 76, py + 54, 214, 12, me.mp / st.mmp, "#5a8ae0");
+  { const full = me.lv >= RPG.CAP, k = full ? 1 : me.xp / RPG.need(me.lv); rr(px + 76, py + 70, 214, 7, 3, "#1a1230cc"); cx.fillStyle = "#c8a0ff"; cx.fillRect(px + 77, py + 71, 212 * clamp(k, 0, 1), 5) // XP toward the next level
+    rr(px + 8, py + 58, 36, 18, 6, "#1a1230", "#c8a0ff", 2); txt("Lv" + me.lv, px + 26, py + 72, 12, "#c8a0ff", "center") }
   txt("🪙 " + me.gold, px + 78, py + 92, 14, "#ffe27a");
-  if (me.quest) { const q = me.quest; rr(px, py + 112, 300, 30, 8, "#241a3dd9", "#0f0a1e", 2); txt(`Quest: ${EDEF[q.type].n} ${q.got}/${q.need}`, px + 12, py + 132, 13, "#8affd0") }
+  if (me.pts || me.skp) { const a = .6 + .4 * Math.sin(T * 5); cx.globalAlpha = a; txt(`✦ ${me.pts ? me.pts + " stat" : ""}${me.pts && me.skp ? " · " : ""}${me.skp ? me.skp + " skill" : ""} (${TOUCH.on ? "☰" : "Esc"})`, px + 160, py + 92, 12, "#c8a0ff"); cx.globalAlpha = 1 }
+  if (me.quest && EDEF[me.quest.type]) { const q = me.quest; rr(px, py + 112, 300, 30, 8, "#241a3dd9", "#0f0a1e", 2); txt(`Bounty: ${EDEF[q.type].n} ${q.got}/${q.need}`, px + 12, py + 132, 13, "#ffe27a") }
+  STORY.hud(s, W, H, py + (me.quest ? 148 : 112)); // objective tracker and guide arrow (js/story.js)
   if (UI.saved > 0) { UI.saved -= dt; txt("✦ saved", px + 290, py + 92, 12, "#8affd0", "right") }
   // Ability bar. Dash: one pip per chained dash left (3, or 4 with the Keybearer set); the sweep is the cooldown after a chain.
   const dmax = (typeof DASH !== "undefined" ? DASH.max : 3) + (st.g && st.g.mod ? st.g.mod.dashes || 0 : 0);
   const slots = [
     ["LMB", "⚔", c.w === "bow" || c.w === "staff" ? "Shoot" : "Attack", P.atkCd > 0 ? P.atkCd / (UI.atkMax = Math.max(UI.atkMax || 0, P.atkCd)) : (UI.atkMax = 0)], ["RMB", "◈", "Parry", P.parryCd / .42], ["Shift", "»", "Dash", P.charges < dmax ? 1 - P.chargeT / st.dashT : 0, P.charges],
     ["Space", "⤒", "Jump", 0], ["E", "✦", gear.skill().n, P.skillCd / gear.skill().cd, me.mp < gear.skill().mp], ["R", "🔥", "Fireball", P.fireCd / .45, me.mp < 12], ["Q", "★", gear.ult().n, 1 - me.ult / 100, 0, me.ult >= 100],
-    ["1", "hp", "×" + me.items.hp], ["2", "mp", "×" + me.items.mp], ["3", "elixir", "×" + me.items.elixir]
+    ["1", "hp", "×" + me.items.hp], ["2", "mp", "×" + me.items.mp], ["3", "elixir", "×" + me.items.elixir],
+    ...RPG.slots().filter(q => q.open).map(q => [q.key, q.id ? "✧" : "·", q.n, q.cd, !!q.id && me.mp < q.mp]) // mana spells (js/rpg.js)
   ];
   const bw = 58, gap = 6, tw = slots.length * (bw + gap) - gap, bx = (W / s - tw) / 2, by = H / s - bw - 18;
   if (!TOUCH.on) slots.forEach((sl, i) => {
@@ -492,12 +557,13 @@ function drawHUD(dt) {
   // Minimap
   buildMini(); const mw = 168, mx = W / s - mw - 14, my = 14;
   rr(mx - 4, my - 4, mw + 8, mw + 30, 12, "#241a3dd9", "#0f0a1e", 3);
-  if (MINI) { cx.save(); cx.beginPath(); cx.roundRect(mx, my, mw, mw, 8); cx.clip(); const span = 2400, sx = clamp(P.x - span / 2, 0, MW - span) / 16, sy = clamp(P.y - span / 2, 0, MH - span) / 16; cx.drawImage(MINI, sx, sy, span / 16, span / 16, mx, my, mw, mw); const k = mw / span, ox = mx - sx * 16 * k, oy = my - sy * 16 * k;
+  if (MINI) { cx.save(); cx.beginPath(); cx.roundRect(mx, my, mw, mw, 8); cx.clip(); const MK = MW / 512, span = 2400, sx = clamp(P.x - span / 2, 0, MW - span) / MK, sy = clamp(P.y - span / 2, 0, MH - span) / MK; cx.drawImage(MINI, sx, sy, span / MK, span / MK, mx, my, mw, mw); const k = mw / span, ox = mx - sx * MK * k, oy = my - sy * MK * k;
     for (const bb of leads()) { const st = bossStatus(bb); if (st.s !== "fight" || Math.sin(T * 8) > -.3) txt("☠", ox + bb.hx * k, oy + bb.hy * k + 5, 14, statusCol(st), "center") } // world boss status: awake, fighting (blinks), down
     for (const w of WAYS) if (wayOn(w)) wayMark(ox + w.x * k, oy + w.y * k, 3.5, 1);
     for (const ch of CHESTS) if (!me.chests.includes(ch.id) && dist(ch.x, ch.y, P.x, P.y) < 1400) { cx.fillStyle = "#ffe27a"; cx.fillRect(ox + ch.x * k - 2, oy + ch.y * k - 2, 4, 4) }
     for (const e of FOES) if (!e.dead) { cx.fillStyle = "#ff6a7a"; cx.fillRect(ox + e.x * k - 1, oy + e.y * k - 1, 3, 3) }
     NET.dots(ox, oy, k, 2);
+    { const g = STORY.goal(); if (g) { cx.fillStyle = g.col; cx.fillRect(ox + clamp(g.x * k, sx * MK * k, (sx * MK + span) * k - 4) - 3 + (0), oy + clamp(g.y * k, sy * MK * k, (sy * MK + span) * k - 4) - 3, 6, 6) } }
     cx.save(); cx.translate(ox + P.x * k, oy + P.y * k); cx.rotate(P.aim); cx.fillStyle = "#ffffff"; cx.beginPath(); cx.moveTo(7, 0); cx.lineTo(-5, -5); cx.lineTo(-3, 0); cx.lineTo(-5, 5); cx.fill(); cx.restore(); cx.restore() }
   txt(REGION[regAt(P.x, P.y)].n, mx + mw / 2, my + mw + 20, 12, "#ffe9c4", "center");
   if (NET.on) txt(NET.peers.size + 1 + " online", mx + mw / 2, my + mw + 36, 12, "#8affd0", "center");
@@ -505,10 +571,10 @@ function drawHUD(dt) {
   if (zoneCard) { zoneCard.t += dt; const a = clamp(Math.min(zoneCard.t * 2, (3.2 - zoneCard.t) * 2), 0, 1); cx.globalAlpha = a; txt(zoneCard.n, W / s / 2, H / s * .22, 40, "#ffe9c4", "center"); txt(zoneCard.sub + " · " + zoneCard.lv, W / s / 2, H / s * .22 + 28, 15, "#d8c8f0", "center"); cx.fillStyle = "#ffe9c4"; cx.fillRect(W / s / 2 - 120 * a, H / s * .22 + 38, 240 * a, 2); cx.globalAlpha = 1; if (zoneCard.t > 3.2) zoneCard = null }
   if (bannerQ) { bannerQ.k += dt; const a = clamp(Math.min(bannerQ.k * 3, (bannerQ.life - bannerQ.k) * 2), 0, 1), sc = 1 + Math.max(0, .3 - bannerQ.k) * 1.5; cx.globalAlpha = a; cx.save(); cx.translate(W / s / 2, H / s * .4); cx.scale(sc, sc); txt(bannerQ.t, 0, 0, bannerQ.boss ? 52 : 44, bannerQ.col, "center"); if (bannerQ.sub) txt(bannerQ.sub, 0, 30, 17, "#ffffff", "center"); cx.restore(); cx.globalAlpha = 1; if (bannerQ.k > bannerQ.life) bannerQ = null }
   const n = nearestThing();
-  if (n && !paused) { const [vx, vy] = camView(), sx = (n.o.x - vx) * Z / s, sy = (n.o.y - vy - 96) * Z / s, lab = n.k === "way" ? "Travel" : n.k === "chest" ? "Open" : n.k === "sign" ? "Read" : n.o.shop ? ({ inn: "Rest", blacksmith: "Forge", mystic: "Trade", innkeeper: "Rest" }[n.o.id] || "Shop") : n.o.quest ? "Quest" : "Talk"; rr(sx - 46, sy - 16, 92, 24, 8, "#241a3dd9", "#ffe27a", 2); txt("F  " + lab, sx, sy + 2, 14, "#ffe27a", "center") }
+  if (n && !paused && !STORY.busy()) { const [vx, vy] = camView(), sx = (n.o.x - vx) * Z / s, sy = (n.o.y - vy - 96) * Z / s, lab = n.k === "way" ? "Travel" : n.k === "chest" ? "Open" : n.k === "sign" || n.k === "lore" ? "Read" : n.o.shop ? ({ inn: "Rest", blacksmith: "Forge", mystic: "Trade", innkeeper: "Rest" }[n.o.id] || "Shop") : n.o.quest ? "Quest" : "Talk"; rr(sx - 46, sy - 16, 92, 24, 8, "#241a3dd9", "#ffe27a", 2); txt("F  " + lab, sx, sy + 2, 14, "#ffe27a", "center") }
   cx.restore();
   // Cinematic letterbox bars for the boss awakening, drawn over the HUD; the boss name banner sits between them.
-  UI.lb = lerp(UI.lb || 0, CINE ? 1 : 0, 1 - Math.exp(-6 * dt));
+  UI.lb = lerp(UI.lb || 0, CINE || STORY.cine() ? 1 : 0, 1 - Math.exp(-6 * dt));
   if (UI.lb > .01) { const bh = Math.round(H * .13 * UI.lb); cx.fillStyle = "#0f0a1e"; cx.fillRect(0, 0, W, bh); cx.fillRect(0, H - bh, W, bh) }
   if (FX.flash > 0) { cx.globalAlpha = Math.min(1, FX.flash); cx.fillStyle = FX.flashCol; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; FX.flash -= dt * 2.5 }
 }
@@ -552,10 +618,12 @@ function frameBody(now) {
   const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; T += dt; // the first rAF time can be older than the load-time last, so never step backwards
   if (DEV && DEV.lab) { drawBossLab(); endFrameInput(); return } // ?bosslab: animation viewer instead of the game
   if (mode === "game") {
-    if (tapped("pause") || TPRESS.pause) { if (!$("#shop").hidden) closeShop(); else if (mapOpen) mapOpen = false; else if (!$("#menu").hidden) closeMenu(); else if ($("#death").hidden) openMenu(tapped("bag") ? "Bag" : "Hero") }
+    if (STORY.busy()) { /* a dialogue or cutscene takes the keys (js/story.js) */ }
+    else if (tapped("pause") || TPRESS.pause) { if (!$("#shop").hidden) closeShop(); else if (mapOpen) mapOpen = false; else if (!$("#menu").hidden) closeMenu(); else if ($("#death").hidden) openMenu(tapped("bag") ? "Bag" : "Hero") }
     else if (tapped("bag") && $("#shop").hidden) { if ($("#menu").hidden) openMenu("Bag"); else closeMenu() }
     if (tapped("map") && $("#menu").hidden && $("#shop").hidden) { mapOpen = !mapOpen; snd(mapOpen ? "ui-open" : "ui-close") }
     if (actTap("interact") && !paused) { if (mapOpen) { mapOpen = false; openTravel(null) } else interact() } // on the world map: the waystone list
+    STORY.tick(dt);
     let gdt = dt; if (FX.slow > 0) { FX.slow -= dt; gdt *= FX.slowK } if (FX.stop > 0) { FX.stop -= dt; gdt = 0 }
     if (!OPT.shake) FX.trauma = 0;
     if (!paused && !mapOpen) {
@@ -564,11 +632,13 @@ function frameBody(now) {
       const r = regAt(P.x, P.y);
       if (r !== P.zone) { const was = P.zone; P.zone = r; zoneCard = Object.assign({ t: 0 }, REGION[r]); if (was) UI.music(); if (window.AUDIO) { AUDIO.amb("amb-lava", r === "v" ? .5 : 0); AUDIO.amb("amb-wind", r === "s" ? .5 : r === "d" ? .35 : 0); AUDIO.amb("amb-water", r === "g" || r === "h" ? .35 : 0) } }
       if (activeBoss && activeBoss.state === "fight" && !UI.bossMusic) { UI.bossMusic = 1 } else if (!activeBoss && UI.bossMusic) { UI.bossMusic = 0 }
-      hintTick(dt); journalTick(); saveT += dt; if (saveT > 20 && !activeBoss) { saveT = 0; UI.save() }
+      hintTick(dt); journalTick(); RPG.tick(dt); saveT += dt; if (saveT > 20 && !activeBoss) { saveT = 0; UI.save() }
     } else if (NET.on && gdt > 0) { updFoes(gdt); updBosses(gdt); updProj(gdt); updHaz(gdt); updParts(gdt) } // online the world goes on behind menus; only your hero waits
     NET.update(dt);
     const lk = MOUSE.used && !TOUCH.on ? .18 : 0, [vx0, vy0] = camView();
+    const sc = STORY.cam();
     if (CINE) camUpdate(dt * .45, CINE.b.x, CINE.b.y - CINE.b.h * .45, 0, 0); // slow pan to the waking boss
+    else if (sc) camUpdate(dt * .6, sc.x, sc.y, 0, 0); // a story cutscene looks at its speaker
     else camUpdate(dt, P.x, P.y - 30, ((vx0 + MOUSE.x / Z) - P.x) * lk, ((vy0 + MOUSE.y / Z) - P.y) * lk);
     drawGame(dt);
     if (mapOpen) drawBigMap();
@@ -588,6 +658,7 @@ function drawGame(dt) {
   for (const e of FOES) if (e.x > vx - 100 && e.x < vx + vw + 100 && e.y > vy - 100 && e.y < vy + vh + 150) list.push({ y: e.y, d: () => drawFoe(e) });
   for (const b of BOSSES) { list.push({ y: b.y, d: () => drawBoss(b) }); if (b.props) for (const o of b.props) if (!o.gone) list.push({ y: o.y, d: () => drawProp(b, o) }) } // props: Boar trees, Yeti ice pillars
   list.push({ y: P.y, d: drawPlayer }); NET.drawables(list, vx, vy, vw, vh); // other players (js/net.js)
+  STORY.drawables(list); // lore tablets and your Remnant (js/story.js, js/rpg.js)
   list.sort((a, b) => a.y - b.y).forEach(o => o.d());
   bossOverlay(); // blizzard, held-hero prompts (js/bosses.js)
   drawProj(); drawBFX(false); if (OPT.nums) drawParts(false); else { PARTS = PARTS.filter(p => p.kind !== "txt"); drawParts(false) } drawParts(true);

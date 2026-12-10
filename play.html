@@ -95,8 +95,19 @@ h4{margin:12px 0 4px;color:var(--gold);font-size:16px}
 @keyframes lootIn{from{opacity:0;transform:translate(30px,-50%)}to{opacity:1;transform:translate(0,-50%)}}
 .dyes{display:flex;gap:14px;align-items:center;margin:10px 0}.dyes canvas{width:96px;height:112px;flex:none;image-rendering:pixelated;background:#1a1230;border:2px solid #4a3a6a;border-radius:10px}.dyes h4{margin-top:0}
 .sw{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}.sw button{width:34px;height:34px;border-radius:8px;border:3px solid #0f0a1e;box-shadow:0 0 0 2px #4a3a6a;cursor:pointer;padding:0}.sw button.on{box-shadow:0 0 0 3px #ffe27a}
+/* v2 RPG: level/XP, skill trees, spell slots, dialogue box (js/rpg.js, js/story.js, js/ui.js) */
+.xpbar{position:relative;height:16px;background:#1a1230;border:2px solid #4a3a6a;border-radius:8px;overflow:hidden;margin:6px 0}.xpbar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#c8a0ff,#8a5ad8)}.xpbar span{position:relative;display:block;text-align:center;font-size:12px;line-height:12px;text-shadow:0 1px 0 #0008}
+.trees{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.tree{display:flex;flex-direction:column;gap:6px}.tree h4{margin:0}
+.node{font:inherit;font-size:13px;line-height:1.25;color:var(--cream);text-align:left;background:#1a1230;border:2px solid #4a3a6a;border-radius:10px;padding:6px 8px;cursor:pointer}.node i{font-style:normal;float:right;color:var(--gold)}
+.node.own{border-color:var(--gold);box-shadow:inset 0 0 0 1px #ffe27a55}.node.lock{opacity:.5}.node[disabled]{cursor:default}.node:not([disabled]):hover{background:#3a2c5a}
+.att{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.sslot{font:inherit;color:var(--cream);cursor:pointer}.sslot.sel{box-shadow:inset 0 0 0 2px var(--gold)}.sslot[disabled]{opacity:.5;cursor:default}
+details summary{cursor:pointer;padding:4px 0}
+#dlg{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(720px,94vw);display:flex;gap:14px;align-items:flex-start;background:var(--panel);border:3px solid #0f0a1e;border-radius:12px;box-shadow:0 0 0 3px #4a3a6a,0 10px 30px #0008;padding:12px 14px;z-index:6;cursor:pointer;text-align:left}
+#dlg canvas{width:72px;height:72px;flex:none;image-rendering:pixelated;border:2px solid #4a3a6a;border-radius:8px;background:#1a1230}#dlg div{flex:1;min-width:0}#dlg b{color:var(--gold)}#dlg p{margin:4px 0 6px;font-size:17px}#dlg small{opacity:.6;font-size:12px}
+#dlg.cine{background:#0f0a1ef0;box-shadow:none;border-color:#0f0a1e;bottom:calc(2vh + env(safe-area-inset-bottom,0px))}
 /* phone: after the rules it overrides */
-@media (max-width:720px){.smith{grid-template-columns:1fr}.slist{max-height:none}.sdet{position:static;scroll-margin-top:8px}.slots{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:720px){.trees{grid-template-columns:1fr}#dlg canvas{width:48px;height:48px}#dlg p{font-size:15px}.smith{grid-template-columns:1fr}.slist{max-height:none}.sdet{position:static;scroll-margin-top:8px}.slots{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -104,7 +115,7 @@ h4{margin:12px 0 4px;color:var(--gold);font-size:16px}
 
 <section id="title" class="scr">
   <h1>ETERNAL<span>REALMS</span></h1>
-  <p class="tag">Twelve guardians. Four lands. One plaza at the heart of it all.</p>
+  <p class="tag">The gods are dead. Sixteen wardens still guard their hearts.</p>
   <form id="acct" class="box menu" hidden>
     <input id="aName" class="fld" type="text" maxlength="16" placeholder="Username" aria-label="Username" autocomplete="username" autocapitalize="off" spellcheck="false">
     <input id="aPass" class="fld" type="password" maxlength="128" placeholder="Password" aria-label="Password" autocomplete="current-password">
@@ -137,7 +148,8 @@ h4{margin:12px 0 4px;color:var(--gold);font-size:16px}
   <div class="row" style="border:0;margin-top:12px"><span><button class="btn ghost small" id="mSave">Save</button> <button class="btn ghost small" id="mQuit">Save &amp; quit to title</button></span><button class="btn" id="bClose">Resume (Esc)</button></div></div></div>
 <div id="shop" class="overlay" hidden><div class="box"></div></div>
 <div id="loot" hidden></div>
-<div id="death" class="overlay" hidden><div class="box" style="text-align:center"><h2>You fell</h2><p>The realm is not done with you. You wake in Aurelia Plaza.</p><button class="btn" id="bRise">Rise again</button></div></div>
+<div id="dlg" hidden><canvas width="64" height="64"></canvas><div><b></b><p></p><small></small></div></div>
+<div id="death" class="overlay" hidden><div class="box" style="text-align:center"><h2>You fell</h2><p id="deathMsg">The realm is not done with you.</p><button class="btn" id="bRise">Rise again</button></div></div>
 <div id="touch" hidden>
   <div id="stick"><div id="knob"></div></div>
   <div id="tbtns"><button data-a="skill">Skill</button><button data-a="fire">Fire</button><button data-a="ult">ULT</button><button data-a="parry">Parry</button><button data-a="jump">Jump</button><button data-a="dash">Dash</button><span></span><button data-a="interact">Use</button><button data-a="attack" title="Tap to attack, hold to charge">Attack</button></div>
@@ -159,6 +171,11 @@ h4{margin:12px 0 4px;color:var(--gold);font-size:16px}
 <script src="js/bosses.js"></script>
 <script src="js/worldboss.js"></script>
 <script src="js/net.js"></script>
+<script src="js/rpg.js"></script>
+<script src="js/story-data.js"></script>
+<script src="js/story.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/mobile.js"></script>
 </body>
 </html>

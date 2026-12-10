@@ -18,7 +18,7 @@ const CRAFT = (() => {
     keys: { n: "2011 Keys", reg: "s", set: "keybearer", w: ["keyblade", "lockbreaker"], m: ["brass-tooth", "lock-pin", "master-ward", "jupiter-tape"] }
   };
   // The other bosses: their area ore plus one common part of the nearest showcase boss in the same land.
-  const MINOR = { forge: ["Forgemaster", "golem"], boar: ["Thornback Boars", "stag"], mushroom: ["Mushroom King", "stag"], scarab: ["Scarab Queen and King", "pharaoh"], sandworm: ["Dune Sandworm", "pharaoh"], yeti: ["Frost Yeti", "wraith"] };
+  const MINOR = { forge: ["Forgemaster", "golem"], boar: ["Thornback Boars", "stag"], mushroom: ["Mushroom King", "stag"], goose: ["Honk Lord", "stag"], scarab: ["Scarab Queen and King", "pharaoh"], sandworm: ["Dune Sandworm", "pharaoh"], widow: ["Glass Widow", "pharaoh"], ashknight: ["Penitent Ashknight", "golem"], yeti: ["Frost Yeti", "wraith"], hierophant: ["Pale Hierophant", "wraith"] };
   const ORE = { v: "ash-ore", g: "wild-leather", d: "sand-glass", s: "frost-ore" };
   const LAND = { v: "Ashfall Volcano", g: "Whisperleaf Meadows", d: "Sunscar Dunes", s: "Frostpeak Highlands" };
   // Materials. ic: [shape, main colour, light colour] for the placeholder icons drawn below.
@@ -60,24 +60,27 @@ const CRAFT = (() => {
   for (const [r, id] of Object.entries(ORE)) mats[id].also = Object.values(MINOR).filter(([, near]) => BOSS[near].reg === r).map(([n]) => n).concat("Quest Master Bram").join(", ");
   const source = id => { const m = mats[id]; return m ? m.from + (m.also ? " · " + m.also : "") : "" };
 
+  // v2 (Monster Hunter pace, 10 Dec 2026): a guardian drops 1 common part (35%: a second), its uncommon at 30%, 1 ore and its
+  // rare at 4% (+3% per kill without one, certain on the 16th). A weapon takes parts from about 3 kills plus foe ore, and
+  // grows from a parent weapon you already own at +1 (PARENT: branching trees per weapon type).
   // Gold fees by gear tier (GEAR tiers: wanderer 0, cinder 1, inferno 2, storm 3, pharaoh 4, wraith 5, keybearer 6).
-  const FEE = { forge: 180, up1: 150, up2: 300, helm: 110, chest: 150, legs: 110 };
+  const FEE = { forge: 270, up1: 230, up2: 450, helm: 160, chest: 220, legs: 160 };
   const feeK = t => 1.45 ** (t - 1), r10 = v => Math.round(v / 10) * 10;
   const tierOf = id => (GEAR.weapons[id] || GEAR.armor[id] || {}).tier || 0;
   // Recipes: R[itemId] = [level 0 (forge), level 1, level 2]; each { mats: {id: n}, gold }. Armour has only level 0.
   const R = {};
   const WANDER = { "wanderer-sword": ["ash-ore", "wild-leather"], "wanderer-hammer": ["ash-ore", "wild-leather"], "wanderer-spear": ["wild-leather", "ash-ore"], "wanderer-daggers": ["wild-leather", "ash-ore"] };
-  for (const [id, [o1, o2]] of Object.entries(WANDER)) R[id] = [{ mats: { [o1]: 3 }, gold: 60 }, { mats: { [o1]: 3, [o2]: 1 }, gold: 80 }, { mats: { [o1]: 4, [o2]: 3 }, gold: 160 }];
+  for (const [id, [o1, o2]] of Object.entries(WANDER)) R[id] = [{ mats: { [o1]: 4 }, gold: 80 }, { mats: { [o1]: 5, [o2]: 2 }, gold: 140 }, { mats: { [o1]: 7, [o2]: 4 }, gold: 260 }];
   for (const b of Object.values(BOSS)) {
     const [A, B, U, Rr] = b.m, O = b.ore;
     b.w.forEach((id, i) => {
       const k = feeK(tierOf(id)), p = i ? B : A, q = i ? A : B; // the second weapon leans on the other common
-      R[id] = [{ mats: { [p]: 2, [q]: 1, [U]: 1 }, gold: r10(FEE.forge * k) }, { mats: { [p]: 2, [q]: 1, [O]: 3 }, gold: r10(FEE.up1 * k) }, { mats: { [q]: 1, [U]: 1, [Rr]: 1, [O]: 4 }, gold: r10(FEE.up2 * k) }];
+      R[id] = [{ mats: { [p]: 2, [q]: 2, [U]: 1, [O]: 5 }, gold: r10(FEE.forge * k) }, { mats: { [p]: 2, [q]: 1, [O]: 7 }, gold: r10(FEE.up1 * k) }, { mats: { [q]: 2, [U]: 1, [Rr]: 1, [O]: 9 }, gold: r10(FEE.up2 * k) }];
     });
     const k = feeK(GEAR.sets[b.set] ? GEAR.sets[b.set].tier : 1);
-    R[b.set + "-helm"] = [{ mats: { [A]: 1, [B]: 1 }, gold: r10(FEE.helm * k) }];
-    R[b.set + "-chest"] = [{ mats: { [A]: 1, [B]: 2, [U]: 1 }, gold: r10(FEE.chest * k) }];
-    R[b.set + "-legs"] = [{ mats: { [A]: 1, [B]: 1 }, gold: r10(FEE.legs * k) }];
+    R[b.set + "-helm"] = [{ mats: { [A]: 1, [B]: 1, [b.ore]: 2 }, gold: r10(FEE.helm * k) }];
+    R[b.set + "-chest"] = [{ mats: { [A]: 2, [B]: 1, [U]: 1, [b.ore]: 3 }, gold: r10(FEE.chest * k) }];
+    R[b.set + "-legs"] = [{ mats: { [A]: 1, [B]: 1, [b.ore]: 2 }, gold: r10(FEE.legs * k) }];
   }
   // Seren's exchange (Hades' Broker): swap commons, fold commons into the uncommon, uncommons into the rare.
   const TRADE = [];
@@ -86,13 +89,22 @@ const CRAFT = (() => {
     TRADE.push({ boss: bid, give: { [A]: 3 }, get: [B, 1], gold: 20 }, { boss: bid, give: { [B]: 3 }, get: [A, 1], gold: 20 },
       { boss: bid, give: { [A]: 3, [B]: 3 }, get: [U, 1], gold: r10(60 * k) }, { boss: bid, give: { [U]: 4 }, get: [Rr, 1], gold: r10(250 * k) });
   }
-  // Drops. Showcase boss: 2-3 commons (one of each, the third random), the uncommon at 60 %, 1-2 area ore, and the rare at
-  // 10 % + 5 % per kill without one, certain on the 8th. Minor boss: 2-3 area ore and 1 common (+25 % a second) of its showcase boss.
-  // Normal foe: 20 % one area ore, plus area bonus gold on top of its own coins.
-  const DROP = { u: .6, rare: .1, pityStep: .05, pityMax: 7, foeOre: .2, minorExtra: .25 };
-  const GOLD_BONUS = { g: 0, v: .25, d: .6, s: 1 };
+  // Drops (v2). Showcase boss: 1 common (35 %: a second), the uncommon at 30 %, 1 area ore, and the rare at 4 % + 3 % per
+  // kill without one, certain on the 16th. Minor boss: 1-2 area ore and a 50 % common of its showcase boss.
+  // Normal foe: 12 % one area ore, plus area bonus gold on top of its own coins.
+  const DROP = { u: .3, second: .35, rare: .04, pityStep: .03, pityMax: 15, foeOre: .12, minorPart: .5 };
+  const GOLD_BONUS = { g: 0, d: .5, v: 1, s: 1.5 };
+  // Weapon trees: forging a weapon needs its parent owned at +1. Weapons COMBAT adds later grow from the best lower-tier
+  // weapon of the same type.
+  const PARENT = { "cinder-blade": "wanderer-sword", "keyblade": "cinder-blade", "frost-blade": "wanderer-sword",
+    "cinder-hammer": "wanderer-hammer", "lockbreaker": "cinder-hammer", "inferno-greatsword": "wanderer-hammer",
+    "storm-spear": "wanderer-spear", "dragonfang-spear": "storm-spear", "pharaoh-scythe": "storm-spear", "wraith-scythe": "pharaoh-scythe",
+    "stormhorn-daggers": "wanderer-daggers", "sun-daggers": "wanderer-daggers" };
+  const parentOf = id => { const w = GEAR.weapons[id]; if (!w || !w.tier || !CRAFT_R_HAS(id)) return null; if (PARENT[id] && GEAR.weapons[PARENT[id]]) return PARENT[id];
+    const c = Object.values(GEAR.weapons).filter(x => x.type === w.type && x.tier < w.tier).sort((a, b) => b.tier - a.tier)[0]; return c ? c.id : null };
+  const CRAFT_R_HAS = id => !!R[id];
   const POTIONS = [{ k: "hp", p: 30 }, { k: "mp", p: 25 }, { k: "elixir", p: 160 }];
-  return { RAR, BOSS, MINOR, ORE, LAND, mats, source, R, TRADE, DROP, GOLD_BONUS, POTIONS, FEE };
+  return { RAR, BOSS, MINOR, ORE, LAND, mats, source, R, TRADE, DROP, GOLD_BONUS, POTIONS, FEE, PARENT, parentOf };
 })();
 
 const econ = (() => {
@@ -122,8 +134,8 @@ const econ = (() => {
     const r = l == null ? null : CRAFT.R[id][l]; if (!r) return null;
     let need = 0, got = 0; const rows = [];
     for (const [m, n] of Object.entries(r.mats)) { const c = count(m); need += n; got += Math.min(c, n); rows.push({ id: m, n, have: c, seen: seen(m) || c > 0 }) }
-    const gk = Math.min(1, S().gold / Math.max(1, r.gold));
-    return { id, l, r, rows, gold: r.gold, ok: got >= need && S().gold >= r.gold, matsOk: got >= need, close: (got / Math.max(1, need)) * .8 + gk * .2 };
+    const gk = Math.min(1, S().gold / Math.max(1, r.gold)), par = l === 0 ? CRAFT.parentOf(id) : null, parOk = !par || lvl(par) >= 1;
+    return { id, l, r, rows, gold: r.gold, parent: par, parentOk: parOk, ok: got >= need && S().gold >= r.gold && parOk, matsOk: got >= need, close: ((got / Math.max(1, need)) * .8 + gk * .2) * (parOk ? 1 : .5) };
   }
   // Every craft step there is (one per item: its next level), best first: ready, then closest.
   function list() {
@@ -163,7 +175,7 @@ const econ = (() => {
   // foes swept away by a boss's death (quiet) still pay gold but drop no ore.
   function foeKilled(e) {
     if (!e || e.boss || e.minion || e._econ) return; e._econ = 1; init();
-    const r = typeof regAt === "function" ? regAt(e.x, e.y) : null, gold = Math.round((e.gold || 0) * (1 + (CRAFT.GOLD_BONUS[r] || 0)));
+    const r = e.prov || (typeof regAt === "function" ? regAt(e.x, e.y) : null), gold = Math.round((e.gold || 0) * (1 + (CRAFT.GOLD_BONUS[r] || 0)));
     if (gold > 0 && typeof dropLoot === "function") dropLoot(e.x, e.y, gold);
     const ore = CRAFT.ORE[r]; if (ore && !e.quiet && Math.random() < CRAFT.DROP.foeOre) { const before = ready(); give(ore, 1); snd("loot"); const u = newlyReady(before); if (u.length && window.UI) UI.toast("Borin can now make: " + u.join(", ")) }
   }
@@ -179,10 +191,10 @@ const econ = (() => {
   function drops(bossId) {
     const D = CRAFT.DROP, b = CRAFT.BOSS[bossId];
     if (b) { const [A, B, U, Rr] = b.m, p = (me.pity || {})[bossId] || 0;
-      return [{ id: A, p: 1, n: "1-2" }, { id: B, p: 1, n: "1-2" }, { id: U, p: D.u, n: "1" }, { id: b.ore, p: 1, n: "1-2" }, { id: Rr, p: p >= D.pityMax ? 1 : D.rare + D.pityStep * p, n: "1", rare: 1 }] }
+      const pc = .5 + .5 * D.second; return [{ id: A, p: pc, n: "1" }, { id: B, p: pc, n: "1" }, { id: U, p: D.u, n: "1" }, { id: b.ore, p: 1, n: "1" }, { id: Rr, p: p >= D.pityMax ? 1 : D.rare + D.pityStep * p, n: "1", rare: 1 }] }
     const mi = CRAFT.MINOR[bossId]; if (!mi) return [];
-    const near = CRAFT.BOSS[mi[1]], one = 1 - .5 * (1 - D.minorExtra * .5); // each common: the first pick or the 25 % second pick
-    return [{ id: CRAFT.ORE[near.reg], p: 1, n: "2-3" }, { id: near.m[0], p: one, n: "1" }, { id: near.m[1], p: one, n: "1" }];
+    const near = CRAFT.BOSS[mi[1]], one = D.minorPart / 2;
+    return [{ id: CRAFT.ORE[near.reg], p: 1, n: "1-2" }, { id: near.m[0], p: one, n: "1" }, { id: near.m[1], p: one, n: "1" }];
   }
   // Every recipe and trade a material goes into, for tooltips: ["Cinder Blade", "Cinder Blade +1", ...].
   function usedIn(mat) {
@@ -191,23 +203,22 @@ const econ = (() => {
     return out;
   }
   function bossLoot(bossId, o = {}) {
-    init(); const id = /^boar\d$/.test(bossId) ? "boar" : bossId === "scarabking" ? "scarab" : bossId;
+    init(); const id = /^boar\d$/.test(bossId) ? "boar" : bossId === "scarabking" ? "scarab" : bossId === "wraithclone" ? "wraith" : bossId;
     if (lastLoot[id] && performance.now() - lastLoot[id] < 8000) return null; // one roll per fight, even if called per team member
     lastLoot[id] = performance.now();
     const before = ready(), got = {}, add = (m, n = 1) => got[m] = (got[m] || 0) + n, D = CRAFT.DROP, m = S();
     let rare = false, nm;
     if (CRAFT.BOSS[id]) {
       const b = CRAFT.BOSS[id], [A, B, U, Rr] = b.m; nm = b.n;
-      add(A); add(B); if (Math.random() < .5) add(Math.random() < .5 ? A : B);
+      const first = Math.random() < .5 ? A : B; add(first); if (Math.random() < D.second) add(first === A ? B : A);
       if (Math.random() < D.u) add(U);
       if (o.empowered) { add(Math.random() < .5 ? A : B); if (Math.random() < D.u) add(U) } // empowered boss: a second chance at each part
-      add(b.ore, Math.random() < .5 ? 1 : 2);
+      add(b.ore);
       const p = m.pity[id] || 0;
       if (p >= D.pityMax || Math.random() < D.rare + D.pityStep * p) { add(Rr); rare = true; m.pity[id] = 0 } else m.pity[id] = p + 1;
     } else if (CRAFT.MINOR[id]) {
       const [n, near] = CRAFT.MINOR[id], b = CRAFT.BOSS[near]; nm = n;
-      add(CRAFT.ORE[b.reg], Math.random() < .5 ? 2 : 3); add(b.m[Math.random() < .5 ? 0 : 1]);
-      if (Math.random() < D.minorExtra) add(b.m[Math.random() < .5 ? 0 : 1]);
+      add(CRAFT.ORE[b.reg], Math.random() < .5 ? 1 : 2); if (Math.random() < D.minorPart) add(b.m[Math.random() < .5 ? 0 : 1]);
     } else return null;
     const gold = typeof BOSSES !== "undefined" ? BOSSES.filter(x => (x.lead ? x.lead.id : x.id) === bossId || x.id === bossId).reduce((s, x) => s + (x.gold || 0), 0) : 0;
     if (gold > 0 && typeof dropLoot === "function") dropLoot(P.x, P.y - 20, gold);
