@@ -59,7 +59,7 @@ const COMBAT = { move: 210, atk: .85, bossPace: 1.15, mods: [] };
 // Spamming dash: the 4th dash goes below 0 and leaves the hero winded about 1.2 s. The Wanderer's Sword parry gives more.
 const STA = { max: 100, regen: 60, delay: .45, windDelay: 1, floor: -30, dash: 28, jump: 8, parry: 10, heavy: { dagger: 15, sword: 22, spear: 22, great: 30 }, full: 10,
   refund: 14, parryHit: 20, riposte: 15, winded: { dmg: 1.25, stun: .35 } };
-// Sprite scale: world px per hero art pixel. v1 art is 2; the v2 art (ART-HERO) is 1. A hero.json with "px" overrides it,
+// Sprite scale: world px per hero art pixel. v1 art is 2; the v2 art (ART-HERO) is 1. A hero.json with "wpp" overrides it,
 // so the new atlas switches the scale by itself. Weapon and effect sheets carry their own px (js/fx.js).
 const HERO_PX = 2;
 const heroPx = () => HERO.j && HERO.j.wpp || HERO_PX; // "wpp": world px per art px, the key the boss atlases use too
@@ -98,7 +98,7 @@ function staSpend(n) {
 // A refused action (no stamina): the bar shakes red and a dry click plays, at most every .25 s.
 function staDeny() { if (T - P.staDeny < .25) return; P.staDeny = T; snd("error", { vol: .35, rate: 1.4 }); burst(P.x, P.y - 4, 4, ["#8a8494", "#5a5466"], 50, .3, 3) }
 function updSta(dt, st) {
-  const mx = staMax(st); if (P.chgOn || P.windT > 0 || P.atkT > 0) P.staAt = T; // holding a charge or swinging keeps it from refilling
+  const mx = staMax(st); if (P.chgOn && !P.staOut || P.windT > 0 || P.atkT > 0) P.staAt = T; // holding a charge or swinging keeps it from refilling
   if (T - P.staAt > (P.staOut ? STA.windDelay : STA.delay)) P.sta = Math.min(mx, P.sta + STA.regen * st.staRegen * (st.stamRegenK || 1) * dt);
   if (P.staOut && P.sta > 0) P.staOut = 0;
   P.sta = Math.min(P.sta, mx); P.staMax = mx; // P.sta / P.staMax / P.staOut: the HUD's stamina bar (js/ui.js may draw its own)
@@ -201,9 +201,9 @@ function respawn() {
 // Damage an enemy or boss from the player. Returns damage dealt.
 function dealDmg(e, mult, o = {}) {
   if (!e || e.dead || e.inv) return 0;
-  const w = wid(), melee = !!o.melee; o.tags = o.tags || gear.weapon().tags; o.wpn = w; if (w === "lockbreaker" && melee) o.breach = 1; // v2: bosses read the weapon's tags in dmgMul(o) / immune(o); o.breach: Lockbreaker breaks shields
+  const w = wid(), melee = !!o.melee; o.tags = o.tags || (melee ? gear.weapon().tags : P.spellTags || []); o.wpn = w; // weapon tags on swings only; spells pass their element if (w === "lockbreaker" && melee) o.breach = 1; // v2: bosses read the weapon's tags in dmgMul(o) / immune(o); o.breach: Lockbreaker breaks shields
   if (e.immune && e.immune(o)) return 0; // boss hooks in js/bosses.js: shields, the Scarab King while his Queen lives
-  if (melee && w === "keyblade" && (e.keyN = (e.keyN || 0) + 1) >= 5) { e.keyN = 0; o.unlock = 1; popText(e.x, e.y - (e.h || 40) - 40, "UNLOCK!", "#ffd45c", true); ring(e.x, e.y - (e.h || 40) / 2, 6, 60, "#ffd45c", .3, 4); snd("level-up", { rate: 2, vol: .4 }) } // Unlock: every 5th hit
+  if (melee && w === "keyblade" && (e.keyN = (e.keyT > T ? e.keyN || 0 : 0) + 1, e.keyT = T + 4, e.keyN) >= 5) { e.keyN = 0; o.unlock = 1; popText(e.x, e.y - (e.h || 40) - 40, "UNLOCK!", "#ffd45c", true); ring(e.x, e.y - (e.h || 40) / 2, 6, 60, "#ffd45c", .3, 4); snd("level-up", { rate: 2, vol: .4 }) } // Unlock: every 5th hit
   const st = stats(), back = me.ci === 2 && !e.boss && Math.sign(P.x - e.x) === -Math.sign(e.face || 1); // Assassin: Backstab
   let crit = back || Math.random() < st.crit + (o.critBonus || 0) || P.counter > 0 && !o.noCounter;
   if (back) mult *= 1.5;
@@ -224,7 +224,7 @@ function dealDmg(e, mult, o = {}) {
   if (e.boss && window.NET) NET.dmg(e, d); // multiplayer: the other players in this fight take it off their copy too
   if (P.fury > 0) me.hp = Math.min(stats().mhp, me.hp + d * .1);
   if (melee && w === "wraith-scythe") { me.hp = Math.min(st.mhp, me.hp + d * .08); if (e.hp <= 0) { me.mp = Math.min(st.mmp, me.mp + 10); popText(P.x, P.y - 80, "+10 MP", "#9fc3ff") } } // Soul Harvest
-  if (crit && w === "sun-daggers" && inflict(e, "dazzle", e.boss ? 2 : 1.2)) glow(e.x, e.y - (e.h || 40) / 2, 40, "rgba(255,240,170,.9)", .2); // Dazzle
+  if (crit && melee && w === "sun-daggers" && inflict(e, "dazzle", e.boss ? 2 : 1.2)) glow(e.x, e.y - (e.h || 40) / 2, 40, "rgba(255,240,170,.9)", .2); // Dazzle
   const kb = o.kb ?? 60, a = o.ang ?? Math.atan2(e.y - P.y, e.x - P.x);
   if (!e.boss) { e.kx = Math.cos(a) * kb * 6; e.ky = Math.sin(a) * kb * 6 }
   // Damage number: pops in big and settles (grow < 0); crits bigger, gold, and flung higher.
@@ -263,9 +263,9 @@ function updPlayer(dt) {
   const st = stats(), c = CLS[me.ci], wp = WPN[st.g.type];
   for (const k of ["iframes", "dash", "dashCd", "atkCd", "atkT", "comboT", "parryT", "parryCd", "skillCd", "fireCd", "fury", "storm", "spin", "breath", "counter"]) P[k] -= dt;
   for (const k in P.buf) if ((P.buf[k] -= dt) <= 0) delete P.buf[k];
-  if (P.pin && P.pin(dt)) return; // held by a boss (grab, swallow, frozen): js/bosses.js runs it
+  updSta(dt, st); updStatus(dt); // before the pin: stamina refills and statuses tick while held or staggered
+  if (P.pin && P.pin(dt)) { chargeHum(-1); return } // held by a boss (grab, swallow, frozen): js/bosses.js runs it
   { const max = DASH.max + st.g.mod.dashes; if (P.dashCd <= 0 && T - (P.dashAt ?? -9) > DASH.win[1] + st.g.mod.perfect) P.dashN = 0; P.charges = P.dashCd > 0 ? Math.max(0, max - P.dashN) : max; P.chargeT = clamp(st.dashT - P.dashCd, 0, st.dashT) } // HUD dash pips (js/ui.js)
-  updSta(dt, st); updStatus(dt);
   me.mp = Math.min(st.mmp, me.mp + (4 + st.mmp * .02) * dt);
   if (T - P.lastHit > 5) me.hp = Math.min(st.mhp, me.hp + st.mhp * .012 * st.g.mod.regen * dt);
   P.aim = aimInput();
@@ -511,7 +511,7 @@ function traitHit(e, d, h) {
     e.frost = (e.frost || 0) + (h.chg ? 45 : h.fin ? 25 : 14);
     if (e.frost >= 100) { e.frost = 0; if (inflict(e, "freeze", e.boss ? 4 : 2)) { popText(e.x, top, e.boss ? "CHILLED" : "FROZEN", "#bfe6ff", true); ring(e.x, y, 6, 70, "#bfe6ff", .35, 5); burst(e.x, y, 14, ICE, 220, .5, 4); snd("ice-shatter", { vol: .6 }) } }
   } else if (w === "storm-spear") { // Static Charge: every 4th hit discharges and arcs
-    if ((e.stat = (e.stat || 0) + 1) >= 4) { e.stat = 0; bolt(e.x, y - 140, e.x, y, "#9fe3ff"); glow(e.x, y, 50, "rgba(160,220,255,.9)", .15); snd("hit-crit", { rate: .7 });
+    if ((e.stat = (e.statT > T ? e.stat || 0 : 0) + 1, e.statT = T + 4, e.stat) >= 4) { e.stat = 0; bolt(e.x, y - 140, e.x, y, "#9fe3ff"); glow(e.x, y, 50, "rgba(160,220,255,.9)", .15); snd("hit-crit", { rate: .7 });
       dealDmg(e, 1, { kb: 0, stop: .04, cols: STORM, noCounter: 1 }); inflict(e, "stun", .8);
       for (const f of near(e.x, e.y, 150).filter(f => f !== e).slice(0, 2)) { bolt(e.x, y, f.x, f.y - (f.h || 40) / 2, "#9fe3ff"); dealDmg(f, .6, { kb: 0, stop: 0, cols: STORM, noCounter: 1 }); inflict(f, "stun", .5) } }
   } else if (w === "pharaoh-scythe") { // Reap: bleed stacks, the 5th haemorrhages
@@ -541,7 +541,8 @@ function updStatus(dt) {
 // Stack pips over foes (heat, bleed, static, unlock) and the frost bar, drawn above everything.
 function drawStatus() {
   for (const e of allFoes()) {
-    if (e.dead) continue; const pips = [[e.heatT > T ? e.heat : 0, 4, "#ff8a3a"], [e.bleedT > T ? e.bleed : 0, 5, "#e0304a"], [e.stat, 4, "#9fe3ff"], [e.keyN, 5, "#ffd45c"]].filter(p => p[0] > 0);
+    if (e.dead || !(e.heatT > T || e.bleedT > T || e.statT > T || e.keyT > T || e.frost > 0)) continue;
+    const pips = [[e.heatT > T ? e.heat : 0, 4, "#ff8a3a"], [e.bleedT > T ? e.bleed : 0, 5, "#e0304a"], [e.statT > T ? e.stat : 0, 4, "#9fe3ff"], [e.keyT > T ? e.keyN : 0, 5, "#ffd45c"]].filter(p => p[0] > 0);
     const x0 = Math.round(e.x), y0 = Math.round(e.y - (e.h || 40) - (e.boss ? 24 : 14));
     pips.forEach(([n, mx, col], j) => { for (let i = 0; i < mx; i++) { cx.fillStyle = "#0f0a1e"; cx.fillRect(x0 - mx * 4 + i * 8, y0 - j * 7, 6, 5); if (i < n) { cx.fillStyle = col; cx.fillRect(x0 - mx * 4 + i * 8 + 1, y0 - j * 7 + 1, 4, 3) } } });
     if (e.frost > 0) { cx.fillStyle = "#0f0a1e"; cx.fillRect(x0 - 20, y0 + 6, 40, 4); cx.fillStyle = "#bfe6ff"; cx.fillRect(x0 - 19, y0 + 7, Math.round(38 * e.frost / 100), 2) }
@@ -754,11 +755,11 @@ const SPELLS = {
 };
 function castSpell(id, o = {}) {
   if (P.dead || P.cuts || !SPELLS[id]) return false;
-  const pw = o.power || 1, st = stats(), k = pw * (st.spellK || 1), a = o.aim ?? P.aim, tx = o.x ?? P.mx ?? P.x + Math.cos(a) * 160, ty = o.y ?? P.my ?? P.y + Math.sin(a) * 160;
+  const pw = o.power || 1, st = stats(), k = pw * (st.spellK || 1), a = o.aim ?? P.aim, aimPt = o.aim != null || !MOUSE.used || P.mx == null, tx = o.x ?? (aimPt ? P.x + Math.cos(a) * 160 : P.mx), ty = o.y ?? (aimPt ? P.y + Math.sin(a) * 160 : P.my);
   const ta = Math.atan2(ty - P.y, tx - P.x), sp = SPELLS[id], C = { fire: FIRE, frost: ICE, storm: STORM, shadow: ["#e0c8ff", "#8a5ad8", "#2a1a3e"], earth: SAND }[sp.el];
   P.castAt = T; P.casting = 1; heroPose("cast", .3); relay({ k: "sp", id, a: +a.toFixed(2) });
   popText(P.x, P.y - 86, sp.n, C[1], true); glow(P.x, P.y - 30, 40, "rgba(255,255,255,.5)", .15);
-  try { (SPELLFX[id])(k, a, tx, ty, ta, C) } finally { P.casting = 0 }
+  P.spellTags = [sp.el, "spell"]; try { (SPELLFX[id])(k, a, tx, ty, ta, C) } finally { P.casting = 0; P.spellTags = null } // instant spell hits carry the element as tags
   return true;
 }
 const SPELLFX = {
@@ -1133,16 +1134,17 @@ function chargeMotes(dt) {
 const HUM = {};
 function chargeHum(k) {
   try {
-    if (k < 0) { if (HUM.o) { const t = HUM.c.currentTime; HUM.g.gain.setTargetAtTime(0, t, .03); HUM.o.forEach(o => o.stop(t + .25)); HUM.o = null } return }
+    if (k < 0) { if (HUM.o) { const t = HUM.c.currentTime, f = HUM.f, g = HUM.g; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .03); HUM.o.forEach(o => o.stop(t + .25)); HUM.o[0].onended = () => { f.disconnect(); g.disconnect() }; HUM.o = null } return }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    if (!HUM.c) HUM.c = new AC(); const c = HUM.c, t = c.currentTime;
+    if (!HUM.c) HUM.c = new AC(); const c = HUM.c, t = c.currentTime; if (c.state === "suspended") c.resume(); // Safari starts it suspended
     if (!HUM.o) {
       const f = c.createBiquadFilter(), g = c.createGain(); f.type = "lowpass"; f.Q.value = 6; g.gain.value = 0; f.connect(g); g.connect(c.destination);
       HUM.o = ["sawtooth", "triangle"].map((ty, i) => { const o = c.createOscillator(); o.type = ty; o.detune.value = i ? 702 : 0; o.connect(f); o.start(); return o }); HUM.f = f; HUM.g = g;
     }
     const v = window.AUDIO && AUDIO.volumes ? AUDIO.volumes.master * AUDIO.volumes.sfx : .6;
     HUM.o.forEach(o => o.frequency.setTargetAtTime(90 + 260 * k * k + (k >= 1 ? 30 * Math.sin(T * 30) : 0), t, .04));
-    HUM.f.frequency.setTargetAtTime(300 + 2600 * k, t, .05); HUM.g.gain.setTargetAtTime(.035 * v * (.35 + .65 * k), t, .05);
+    HUM.f.frequency.setTargetAtTime(300 + 2600 * k, t, .05); HUM.g.gain.cancelScheduledValues(t); HUM.g.gain.setTargetAtTime(.035 * v * (.35 + .65 * k), t, .05);
+    HUM.g.gain.setTargetAtTime(0, t + .15, .05); // fades by itself unless the next frame calls again (pause, hidden tab, menus)
   } catch (e) { }
 }
 // Stamina bar under the hero: shows while not full (fades in), red and pulsing while exhausted, shakes on a refused dash.

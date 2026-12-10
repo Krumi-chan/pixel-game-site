@@ -82,7 +82,7 @@ const GEAR = (() => {
   for (const [id, n, type, tier, element, accent, x = {}] of W) {
     const t = TYPE[type], lv = [0, 1, 2].map(u => ({ dmg: Math.round(t.dmg * TIER_K ** tier * (1 + UP_K * u) * (x.dmg || 1)), spd: +(t.spd * (x.spd || 1)).toFixed(2), reach: +(t.reach * (x.reach || 1)).toFixed(2), element, accent, crit: x.crit || 0, parry: x.parry || 0, dashes: x.dashes || 0 }));
     const [sn, sd, mp, cd] = SK[id];
-    weapons[id] = { id, n, type, tier, element, accent, lv, skill: { n: sn, d: sd, mp, cd }, ult: ULTS[type], trait: { n: TR[id][0], d: TR[id][1] }, tags: [type, ...(element ? [element] : []), ...TR[id][2]], scythe: id.endsWith("scythe"), hammer: id === "cinder-hammer" } // hammer: the art is a maul (its own smear and slam sheets);
+    weapons[id] = { id, n, type, tier, element, accent, lv, skill: { n: sn, d: sd, mp, cd }, ult: ULTS[type], trait: { n: TR[id][0], d: TR[id][1] }, tags: Object.freeze([type, ...(element ? [element] : []), ...TR[id][2]]), scythe: id.endsWith("scythe"), hammer: id === "cinder-hammer" } // hammer: the art is a maul (its own smear and slam sheets);
   }
   // Armour: per set its tier, colour ramp (dark, mid, light) for the hero overlay, and 2- and 3-piece bonuses.
   // Bonus keys: atk (damage x), spd (move speed x), crit (+chance), def (+), hp (+), chg (charge speed x),
