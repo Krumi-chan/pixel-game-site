@@ -389,7 +389,7 @@ function journalTab(m) {
 // Fight tracking for the journal: met, and the start of the clock for the best time.
 function journalTick() {
   const b = activeBoss, L = b && (b.lead || b);
-  if (L && b.state === "fight" && !P.dead) { if (UI.fightK !== L.id) { UI.fightK = L.id; econ.fightStarted(L.id); if (!me.ringTip) { me.ringTip = 1; UI.toast(`Boss rings: ${TOUCH.on ? "tap Dash" : "dash (Shift)"} through them. Jumping won't clear them, but your dash makes you untouchable.`, 7000) } } } // first boss fight: one-time tip
+  if (L && b.state === "fight" && !P.dead) { if (UI.fightK !== L.id) { UI.fightK = L.id; econ.fightStarted(L.id); if (!me.ringTip) { me.ringTip = 1; UI.toast(`Boss rings: ${TOUCH.on ? "tap Dash" : "dash (Shift)"} through them. Red zones stay dangerous a moment after they flash: dash OUT of them, not in place. Jumping only clears low shockwave rings.`, 7000) } } } // first boss fight: one-time tip
   else if (!b || P.dead) { if (UI.fightK) econ.fightOver(); UI.fightK = null }
 }
 

@@ -75,20 +75,27 @@ const P = { x: SPAWN.x, y: SPAWN.y, z: 0, vz: 0, hw: 10, hh: 8, vx: 0, vy: 0, ai
 const PROJ = [], HAZ = [], LOOT = [], GHOST = [];
 
 /* ---------- Damage ---------- */
+// Boss movesets v2 (vault Design/Boss-Movesets-v2.md, section 2), on for bosses whose config has v2 (the Cinder Golem first):
+// a jump clears only attacks marked low, a swing parries only white projectiles, 0.45 s of i-frames after a hit,
+// heavy hits (28 % of max HP or more) stagger the hero 0.15 s, and a full dash chain takes 0.8 s to refill.
+const bossV2 = () => typeof activeBoss !== "undefined" && !!activeBoss && !!activeBoss.cfg && !!activeBoss.cfg.v2 && activeBoss.state === "fight";
 function hurtPlayer(raw, src, kind) {
   if (P.dead || P.iframes > 0 || P.cuts) return false;
-  if (kind !== "area" && P.z > 14 && kind !== "air" && !(src && src.noJump)) return false; // boss shots and hazards set noJump: only rolling dodges them
+  const v2 = bossV2();
+  if (kind !== "area" && P.z > 14 && kind !== "air" && !(src && src.noJump) && !(v2 && !(src && src.low))) return false; // boss shots and hazards set noJump: only rolling dodges them
   const sx = src ? src.x : P.x, sy = src ? src.y : P.y;
   // Parry: dedicated window from any side, or a slash whose arc faces the attack.
   if (kind !== "area" && kind !== "unparryable") {
     const ang = Math.atan2(sy - P.y, sx - P.x);
     if (P.parryT > 0) { doParry(src, P.parryT > .1); return "parry" }
-    if (P.atkT > 0 && P.hit && Math.abs(angDiff(ang, P.aim)) < clamp(P.hit.arc, 1.2, 3.6) / 2 + .3) { doParry(src, false); return "parry" }
+    if (P.atkT > 0 && P.hit && !(v2 && kind !== "proj") && Math.abs(angDiff(ang, P.aim)) < clamp(P.hit.arc, 1.2, 3.6) / 2 + .3) { doParry(src, false); return "parry" }
   }
   let guard = 1; // Paladin Holy Guard: a held shield soaks frontal hits
   if (me.ci === 5 && (act("parry") || MOUSE.r) && Math.abs(angDiff(Math.atan2(sy - P.y, sx - P.x), P.aim)) < 1.3) { guard = .3; sparks(P.x + Math.cos(P.aim) * 20, P.y - 30 + Math.sin(P.aim) * 20, 8, ["#fff7c0", "#ffd45c"], 260); snd("parry", { rate: .7, vol: .6 }) }
   const st = stats(), d = Math.max(1, Math.round(raw * guard * 50 / (50 + st.def)));
-  me.hp -= d; P.iframes = .7; P.lastHit = T; heroPose("hurt", .25); shake(.35); hitstop(.06); flash(.25, "#ff4d6a");
+  me.hp -= d; P.iframes = v2 ? .45 : .7; P.lastHit = T;
+  if (v2 && d >= st.mhp * .28 && !P.pin) { P.stunT = .15; P.pin = dt => (P.stunT -= dt) > 0 || (P.pin = null, false) } // heavy hit: a short stagger
+  heroPose("hurt", .25); shake(.35); hitstop(.06); flash(.25, "#ff4d6a");
   const a = Math.atan2(P.y - sy, P.x - sx); if (src) moveEnt(P, Math.cos(a) * 26, Math.sin(a) * 26);
   popText(P.x, P.y - 70, "-" + d, "#ff7a8a"); burst(P.x, P.y - 30, 10, ["#ff6a7a", "#ffffff"], 160, .4, 4); snd("hurt");
   if (me.hp <= 0) playerDie();
@@ -286,7 +293,7 @@ function doDash(ix, iy, st, chain) {
   const m = st.g.mod, max = DASH.max + m.dashes;
   P.dashN = chain ? P.dashN + 1 : 1; P.dashAt = T; P.dashMiss = 0; delete P.buf.dash;
   P.dash = DASH.t; P.iframes = Math.max(P.iframes, DASH.ifr + (chain === 2 ? .06 : 0));
-  P.dashCd = DASH.t + (P.dashN >= max ? DASH.cd : DASH.rest) * m.dashCd;
+  P.dashCd = DASH.t + (P.dashN >= max ? (bossV2() ? .66 : DASH.cd) : DASH.rest) * m.dashCd; // v2 boss fight: a full chain refills in 0.8 s
   P.atkCd = Math.min(P.atkCd, .05); P.windT = 0; P.queued = 0; P.mash = 0; P.comboT = 0;
   let dx = ix, dy = iy; if (!dx && !dy) { dx = Math.cos(P.aim); dy = Math.sin(P.aim) } const l = Math.hypot(dx, dy); P.dashV = [dx / l, dy / l];
   P.dashEnd = DASH.t + .14; P.rollAt = T; P.sq = .15;
@@ -646,7 +653,7 @@ function updHaz(dt) {
   for (let i = HAZ.length - 1; i >= 0; i--) {
     const h = HAZ[i]; if (!h) continue; // same for HAZ
     h.t += dt;
-    if (h.kind === "wave") { h.r += h.sp * dt; if (!h.hit && (bossHaz(h) || P.z < 10) && Math.abs(edist(h.x, h.y, P.x, P.y) - h.r) < h.w / 2 + 6 && (!h.arc || Math.abs(angDiff(Math.atan2(P.y - h.y, P.x - h.x), h.ang)) < h.arc)) { if (hurtPlayer(h.dmg, h, "area")) h.hit = true } }
+    if (h.kind === "wave") { h.r += h.sp * dt; if (!h.hit && ((bossHaz(h) && !h.low) || P.z < 10) && Math.abs(edist(h.x, h.y, P.x, P.y) - h.r) < h.w / 2 + 6 && (!h.arc || Math.abs(angDiff(Math.atan2(P.y - h.y, P.x - h.x), h.ang)) < h.arc)) { if (hurtPlayer(h.dmg, h, "area")) h.hit = true } }
     else if (h.kind === "line") { h.d += h.sp * dt; const px = h.x + Math.cos(h.ang) * h.d, py = h.y + Math.sin(h.ang) * h.d; h.px = px; h.py = py; if (!h.hit && (bossHaz(h) || P.z < 10)) { const qx = P.x - px, qy = P.y - py, along = qx * Math.cos(h.ang) + qy * Math.sin(h.ang), side = -qx * Math.sin(h.ang) + qy * Math.cos(h.ang); if (Math.abs(along) < 16 && Math.abs(side) < h.len / 2) { if (hurtPlayer(h.dmg, { x: px, y: py }, "area")) h.hit = true } } if (Math.random() < .6) part({ x: px + rand(-h.len / 2, h.len / 2) * -Math.sin(h.ang), y: py + rand(-h.len / 2, h.len / 2) * Math.cos(h.ang), vy: -rand(40, 100), life: .4, size: 4, col: pick(h.cols), g: 200 }) }
     else if (h.kind === "pool") { h.tick -= dt; if (h.tick <= 0 && dist(h.x, h.y, P.x, P.y) < h.r && (bossHaz(h) || P.z < 10)) { h.tick = .5; hurtPlayer(h.dmg, null, "area") } if (Math.random() < .3) part({ x: h.x + rand(-h.r, h.r) * .8, y: h.y + rand(-h.r, h.r) * .45, vy: -rand(20, 50), life: .8, size: 4, col: pick(h.cols), a: .5 }) }
     else if (h.kind === "rain") { h.tick -= dt; for (let k = 0; k < 3; k++) part({ x: h.x + rand(-h.r, h.r), y: h.y + rand(-h.r * .6, h.r * .6) - 200, vy: 1400, life: .14, size: 3, col: "#e9ffcf", kind: "spark", add: 1, front: true }); if (h.tick <= 0) { h.tick = .14; for (const e of allFoes()) if (!e.dead && dist(h.x, h.y, e.x, e.y) < h.r + (e.r || 16)) dealDmg(e, .5, { kb: 5, stop: 0, ultGain: 0, mag: 1 }) } }
