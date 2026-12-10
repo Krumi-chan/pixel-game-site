@@ -98,6 +98,7 @@ function extrasDraw(out) {
 }
 function extrasUpdate(dt) {
   if (!me.ways) me.ways = { plaza: 1 };
+  if (!extrasUpdate.placed) { extrasUpdate.placed = 1; placeBosses() } // boss homes from the v2 layout (js/foes.js)
   DUMMY.wob = Math.max(0, DUMMY.wob - dt * 3);
   // the spawner drops far foes and a respawn clears them all: put the dummy back when the hero is near the plaza
   if (dist(P.x, P.y, DUMMY_AT.x, DUMMY_AT.y) < 1500 && !FOES.some(e => e.dummy)) FOES.push(makeDummy());
