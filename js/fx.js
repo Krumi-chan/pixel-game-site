@@ -4,7 +4,10 @@
    Effects live in world space, update with the game dt (so the game's hit-stop freezes them too) and draw with
    nearest-neighbour on two layers: back (under characters, from drawHaz) and front (over them, from drawParts).
    Also draws the weapon atlas (assets/sprites/weapons.png, tools/weapons/build.js): in hand, in swings, shop icon.
-   Everything here hangs off the FX object from js/engine.js, so it adds no top-level names. */
+   Everything here hangs off the FX object from js/engine.js, so it adds no top-level names.
+   Pixel scale (v2): a sheet or atlas json may say "wpp" (world px per art pixel; v1 art is 2, v2 art is 1). Callers keep
+   passing v1 scales (scale: 2 = one art pixel per 2 world px); a sheet with wpp 1 is drawn at half that, so the new finer
+   art keeps the same size on screen. Gear weapon art follows its own wpp, else the hero's (heroPx in js/game.js). */
 (() => {
   const S = {}, LIVE = [];
   // Every load is retried once after 2 s when the json or an image fails (a flaky network must not leave art missing).
@@ -18,8 +21,12 @@
   const GA = { j: null, im: null };
   atlas("assets/sprites/weapons-gear.json", (j, im) => { GA.j = j; GA.im = im });
   const gearSp = id => GA.j && GA.j.weapons[id];
-  function blitUp(g, sp, x, y, ang, mirror) { // grip at (x, y), turned ang from straight up
-    g.save(); g.translate(x, y); if (ang) g.rotate(ang); if (mirror) g.scale(-1, 1);
+  // v2 longer sword: v1 sword art (wpp 2) is stretched along the blade to 3 world px per art px (whole pixels, the
+  // reach went from 66-74 to 88-98 px in js/game.js WPN); v2 art is drawn long already, so it is not stretched.
+  const longK = id => (GEAR.weapons[id] || {}).type === "sword" && !(GA.j && GA.j.wpp === 1) ? 1.5 : 1;
+  const gaPx = () => GA.j && GA.j.wpp || (typeof heroPx === "function" ? heroPx() : SPRS);
+  function blitUp(g, sp, x, y, ang, mirror, ly = 1) { // grip at (x, y), turned ang from straight up; ly stretches the length
+    g.save(); g.translate(x, y); if (ang) g.rotate(ang); if (mirror) g.scale(-1, 1); if (ly !== 1) g.scale(1, ly);
     g.drawImage(GA.im, sp.r[0], sp.r[1], sp.r[2], sp.r[3], -sp.g[0], -sp.g[1], sp.r[2], sp.r[3]); g.restore();
   }
 
@@ -29,7 +36,7 @@
   function play(name, x, y, o = {}) {
     const s = S[String(name).replace(/^fx\//, "")]; if (!s) return null;
     const m = s.m, at = o.at ?? (o.sync && m.act && m.act.hits.length ? Math.max(0, m.act.hits[0].t - 1 / m.fps) : 0);
-    const e = { s, x, y, t: 0, ang: o.ang || 0, flip: !!o.flip, sc: o.scale ?? 2, sp: (o.speed || 1) * (m.speed || 1), loop: o.loop ?? m.loop, back: !!o.back, follow: o.follow, alpha: o.alpha ?? 1, born: T };
+    const e = { s, x, y, t: 0, ang: o.ang || 0, flip: !!o.flip, sc: (o.scale ?? 2) * (m.wpp ?? 2) / 2, sp: (o.speed || 1) * (m.speed || 1), loop: o.loop ?? m.loop, back: !!o.back, follow: o.follow, alpha: o.alpha ?? 1, born: T };
     e.t = at / e.sp;
     // A looping sheet started without o.loop or o.follow (e.g. the sword charge in the combat code) plays at least one
     // cycle and keeps going while the caller repeats the call, which moves it instead of stacking copies.
@@ -170,7 +177,7 @@
     const gs = gearSp(w);
     if (gs) { // held up and tilted forward; dual daggers: a mirrored twin in the other hand
       if (GEAR.weapons[w].type === "dagger") blitUp(g, gs, hx - 11, hy + 1, -.5, true);
-      blitUp(g, gs, hx, hy, .4, false); return true;
+      blitUp(g, gs, hx, hy, .4, false, longK(w)); return true;
     }
     const sp = sprite(w); if (!sp) return false;
     blit(g, sp, hx, hy, w === "bow" ? 0 : -Math.PI / 2 + .45, look(w).sc); return true;
@@ -178,7 +185,7 @@
   // drawSwing(): the weapon sprite turned round its grip at the hand, same art-pixel scale as the hero (SPRS).
   function swing(w, px, py, a) {
     const gs = gearSp(w);
-    if (gs) { cx.save(); cx.imageSmoothingEnabled = false; cx.translate(Math.round(px), Math.round(py)); cx.rotate(a); if (Math.cos(a) < 0) cx.scale(1, -1); cx.rotate(Math.PI / 2); cx.scale(SPRS, SPRS);
+    if (gs) { cx.save(); cx.imageSmoothingEnabled = false; cx.translate(Math.round(px), Math.round(py)); cx.rotate(a); if (Math.cos(a) < 0) cx.scale(1, -1); cx.rotate(Math.PI / 2); cx.scale(gaPx(), gaPx() * longK(w));
       cx.drawImage(GA.im, gs.r[0], gs.r[1], gs.r[2], gs.r[3], -gs.g[0], -gs.g[1], gs.r[2], gs.r[3]); cx.restore(); return true }
     const sp = sprite(w); if (!sp || !S["swing-sword"]) return false;
     cx.save(); cx.imageSmoothingEnabled = false; cx.translate(Math.round(px), Math.round(py)); cx.rotate(a); if (Math.cos(a) < 0) cx.scale(1, -1);
