@@ -117,15 +117,17 @@ const STORY = (() => {
     if (d.level) return (me.lv || 1) >= d.level;
     return false; // talk: done when talking (interact)
   }
+  // Balance pass (11 Dec): quest XP in story-data.js x0.6, so a hero who clears about half the camps meets each guardian at its level.
+  const QXP = .6;
   function reward(r, title) {
-    if (!r) return; if (r.gold) { me.gold += r.gold } if (r.xp) RPG.gainXp(r.xp); if (r.item && me.items[r.item] !== undefined) me.items[r.item]++;
+    if (!r) return; r = Object.assign({}, r, r.xp ? { xp: Math.round(r.xp * QXP) } : {}); if (r.gold) { me.gold += r.gold } if (r.xp) RPG.gainXp(r.xp); if (r.item && me.items[r.item] !== undefined) me.items[r.item]++;
     UI.toast(`${title}: ${[r.gold && `+${r.gold} gold`, r.xp && `+${r.xp} XP`, r.item && "+1 " + ITEMS[r.item].n].filter(Boolean).join(" · ")}`, 3500);
   }
   function advance() {
     const q = step(); if (!q) return; const s = S();
     s.main++; snd("quest"); reward(q.reward, "Quest complete");
     const nx = step();
-    const go = () => { if (nx) { UI.banner(nx.title, "#8affd0", nx.obj); if (nx.start) cut(nx.start) } else UI.banner("To be continued…", "#5ae0ff", "The ship waits for a key that fits") };
+    const go = () => { if (nx) { UI.banner(fill(nx.title), "#8affd0", fill(nx.obj)); if (nx.start) cut(nx.start) } else UI.banner("To be continued…", "#5ae0ff", "The ship waits for a key that fits") };
     if (q.end) cut(q.end, go); else go();
     UI.save();
   }
@@ -161,7 +163,7 @@ const STORY = (() => {
       if (st && st.st === "on") { const p = sideProg(sq);
         if (p && p.got >= p.n) { if (sq.need.mat) me.inv.mats[sq.need.mat] -= sq.need.n; st.st = "done"; open(sq.doneLines || ["Thank you."], { who: n.id, done: () => { reward(sq.reward, sq.title); UI.save() } }); return true }
         open([{ who: n.id, say: sq.obj + (p ? ` (${p.got}/${p.n})` : "") }], { who: n.id }); return true }
-      if (!st && sideOpen(sq)) { open(sq.offer || [sq.obj], { who: n.id, done: () => { s.side[sq.id] = { st: "on", got: 0 }; UI.banner(sq.title, "#ffe27a", "Side quest · " + sq.obj); snd("ui-open"); UI.save() } }); return true }
+      if (!st && sideOpen(sq)) { open(sq.offer || [sq.obj], { who: n.id, done: () => { s.side[sq.id] = { st: "on", got: 0 }; UI.banner(fill(sq.title), "#ffe27a", "Side quest · " + fill(sq.obj)); snd("ui-open"); UI.save() } }); return true }
     }
     if (n.shop || n.quest) return false; // shops and the bounty board keep their own screens
     const lines = d && d.talk && q && d.talk[q.id] || null;

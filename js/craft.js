@@ -77,9 +77,9 @@ const CRAFT = (() => {
       const p = i ? B : A, q = i ? A : B; // the second weapon leans on the other common
       R[id] = [{ mats: { [p]: 3, [q]: 2, [O]: 4 }, gold: r10(FEE.forge * k) }, { mats: { [p]: 2, [U]: 2, [O]: 6 }, gold: r10(FEE.up1 * k) }, { mats: { [q]: 2, [U]: 1, [Rr]: 1, [O]: 8 }, gold: r10(FEE.up2 * k) }];
     });
-    R[b.set + "-helm"] = [{ mats: { [A]: 2, [B]: 1, [b.ore]: 2 }, gold: r10(FEE.helm * k) }];
-    R[b.set + "-chest"] = [{ mats: { [A]: 2, [B]: 2, [U]: 1, [b.ore]: 3 }, gold: r10(FEE.chest * k) }];
-    R[b.set + "-legs"] = [{ mats: { [A]: 2, [B]: 1, [b.ore]: 2 }, gold: r10(FEE.legs * k) }];
+    R[b.set + "-helm"] = [{ mats: { [A]: 2, [B]: 1, [b.ore]: 1 }, gold: r10(FEE.helm * k) }];
+    R[b.set + "-chest"] = [{ mats: { [A]: 2, [B]: 1, [U]: 1, [b.ore]: 2 }, gold: r10(FEE.chest * k) }];
+    R[b.set + "-legs"] = [{ mats: { [A]: 2, [B]: 1, [b.ore]: 1 }, gold: r10(FEE.legs * k) }];
   }
   // Seren's exchange (Hades' Broker): swap commons, fold commons into the uncommon, uncommons into the rare.
   const TRADE = [];
@@ -92,7 +92,7 @@ const CRAFT = (() => {
   // the first kill), 1 area ore (50 %: a 2nd), and the rare at 10 % + 8 % per kill without one, certain on the 6th. Minor boss:
   // 1-2 area ore and a 50 % common of its showcase boss. Normal foe: 15 % one area ore (elites: 1 for sure).
   // Boss gold: [first kill, repeat] by province. Each player rolls their own.
-  const DROP = { u: .45, extra: .3, rare: .1, pityStep: .08, pityMax: 5, foeOre: .15, minorPart: .5 };
+  const DROP = { u: .6, extra: .3, rare: .15, pityStep: .1, pityMax: 4, foeOre: .15, minorPart: .5 }; // balance pass 11 Dec: weapon +2 in ~5 kills, weapon and set in ~6
   const BOSS_GOLD = { g: [300, 150], d: [600, 300], v: [1200, 600], s: [2400, 1200] };
   const GOLD_BONUS = { g: 0, d: .5, v: 1, s: 1.5 };
   // Weapon trees: forging a weapon needs its parent owned at +2. Weapons COMBAT adds later grow from the best lower-tier
@@ -214,7 +214,7 @@ const econ = (() => {
       add(A, Math.random() < D.extra ? 3 : 2); add(B, Math.random() < D.extra ? 2 : 1);
       if (Math.random() < D.u) add(U); if (!(jour(id).k)) add(U); // the first kill: one uncommon for sure
       if (o.empowered) { add(Math.random() < .5 ? A : B); if (Math.random() < .25) add(U) } // empowered boss: one more common, 25 % another uncommon
-      add(b.ore, Math.random() < .5 ? 2 : 1);
+      add(b.ore, Math.random() < .5 ? 3 : 2);
       const p = m.pity[id] || 0;
       if (p >= D.pityMax || Math.random() < D.rare + D.pityStep * p) { add(Rr); rare = true; m.pity[id] = 0 } else m.pity[id] = p + 1;
     } else if (CRAFT.MINOR[id]) {

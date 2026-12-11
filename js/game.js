@@ -21,7 +21,7 @@ const WPN = {
     { m: 1, wind: .05, rec: .22, step: 16, rng: 88, arc: 2.3, kb: 45, stop: .05, side: 1 },
     { m: 1.15, wind: .05, rec: .22, step: 18, rng: 88, arc: 2.3, kb: 50, stop: .05, side: -1 },
     { m: 2, wind: .08, rec: .4, step: 30, rng: 98, arc: 2.9, kb: 120, stop: .085, side: 1, fin: 1, shake: .1 }] },
-  great: { win: .2, cm: 2.4, chg: { rng: 1.3, arc: 9 }, hits: [
+  great: { win: .2, cm: 1.8, chg: { rng: 1.3, arc: 9 }, hits: [ // cm 2.4 -> 1.8 (11 Dec): with stamina off, charge-spam was 1.55x the light combo; now ~1.3x
     { m: 2, wind: .2, rec: .42, step: 22, rng: 84, arc: 2.9, kb: 170, stop: .11, side: 1, shake: .25, stag: .5, act: .2 },
     { m: 3.4, wind: .26, rec: .55, step: 34, rng: 92, arc: 3.5, kb: 240, stop: .14, side: -1, fin: 1, shake: .45, stag: 1.1, act: .22 }] },
   spear: { win: .17, cm: 1.5, chg: { rng: 1.2, arc: 1.8, step: 16 }, hits: [ // charged: a 360° spin sweep
@@ -38,6 +38,12 @@ const wtype = () => gear.weapon().type, wacc = () => gear.weapon().accent, wid =
 // Melee timing shared by all melee weapons: lock is the lockout added by a too-early press, grace the time after
 // recovery in which a press still chains the combo.
 const MEL = { lock: .15, grace: .1 };
+// Without stamina (11 Dec) nothing paid for a parry: a parry window (.2 s every .42 s) that catches nothing now locks the
+// parry for PARRY_WHIFF s more, so mashing parry covers ~30% of the time instead of ~48%. A landed parry resets it at once.
+const PARRY_WHIFF = .45;
+// Plunge (attack in the air): needs height plunge.z (no instant plunge off a tiny hop), lands with rec s of recovery; the
+// Dragonfang dive (Dragoon) at most every dive s, a plain plunge in between.
+const PLUNGE = { z: 24, rec: .45, dive: 1.5 };
 // Hold to charge (melee): charging shows after start s of holding; half and full are the hold times for each level.
 // mult is the damage of the charged slash against cm; counter is the charged parry's damage for each level.
 const CHG = { start: .2, half: .6, full: 1.2, mult: [1, 1.8, 3], wind: .07, kb: [0, 170, 240], stop: [0, .1, .15], counter: [0, 2.2, 3.5], heal: [0, 0, 0] };
@@ -115,6 +121,7 @@ function updSta(dt, st) {
 function perfectDodge(src) {
   if (P.dodgeAt === P.dashAt) return; P.dodgeAt = P.dashAt;
   P.sta = Math.min(P.staMax || STA.max, P.sta + STA.refund); if (P.sta > 0) P.staOut = 0; me.ult = Math.min(100, me.ult + 6);
+  if (P.dashN > 0) { P.dashN--; P.dashCd = Math.min(P.dashCd, DASH.t + DASH.rest) } // dashes are charges now (stamina off): a perfect dodge gives one back
   popText(P.x, P.y - 80, "DODGE", "#cfe6ff"); ring(P.x, P.y - 26, 6, 44, "#cfe6ff", .25, 3); snd("dash-perfect", { rate: 1.25, vol: .5 }); if (!lowFx()) slowmo(.12, .5);
   if (wid() === "stormhorn-daggers" && src && src.x !== undefined) {
     const a = Math.atan2(src.y - P.y, src.x - P.x), r = (src.r || 16) + 34, nx = src.x + Math.cos(a) * r, ny = src.y + Math.sin(a) * r;
@@ -161,7 +168,8 @@ function hurtPlayer(raw, src, kind) {
   return true;
 }
 function doParry(src, perfect) {
-  P.parryT = 0; P.parryCd = .05; P.dashCd = 0; P.dashN = 0; P.iframes = Math.max(P.iframes, .35); P.counter = 1.2;
+  P.parryT = 0; P.parryOpen = 0; P.parryCd = .05; P.dashCd = 0; P.dashN = 0; P.iframes = Math.max(P.iframes, .35); P.counter = 1.2;
+  if (wid() === "wanderer-sword") me.ult = Math.min(100, me.ult + 8); // Riposte
   P.sta = Math.min(P.staMax || STA.max, P.sta + STA.parryHit + (wid() === "wanderer-sword" ? STA.riposte : 0)); if (P.sta > 0) P.staOut = 0; // a parry that lands pays back (Riposte: more)
   me.ult = Math.min(100, me.ult + (perfect ? 18 : 12));
   const x = src ? (src.x + P.x) / 2 : P.x, y = src ? (src.y + P.y) / 2 - 28 : P.y - 30;
@@ -271,6 +279,7 @@ function updPlayer(dt) {
   for (const k of ["iframes", "dash", "dashCd", "atkCd", "atkT", "comboT", "parryT", "parryCd", "skillCd", "fireCd", "fury", "storm", "spin", "breath", "counter"]) P[k] -= dt;
   for (const k in P.buf) if ((P.buf[k] -= dt) <= 0) delete P.buf[k];
   updSta(dt, st); updStatus(dt); // before the pin: stamina refills and statuses tick while held or staggered
+  if (P.parryOpen && P.parryT <= 0) { P.parryOpen = 0; P.parryCd = Math.max(P.parryCd, PARRY_WHIFF) } // a parry that caught nothing: longer lockout, so mashing it is not a shield
   if (P.pin && P.pin(dt)) { chargeHum(-1); return } // held by a boss (grab, swallow, frozen): js/bosses.js runs it
   { const max = DASH.max + st.g.mod.dashes; if (P.dashN && T - (P.dashAt ?? -9) > DASH.t + st.dashT) P.dashN = 0; P.charges = Math.max(0, max - P.dashN); P.chargeT = clamp(T - (P.dashAt ?? -9) - DASH.t, 0, st.dashT) } // a charge holds max dashes and refills dashT s after the last one // HUD dash pips (js/ui.js)
   me.mp = Math.min(st.mmp, me.mp + (4 + st.mmp * .02) * dt);
@@ -316,7 +325,7 @@ function updPlayer(dt) {
     P.z = 0; if (!boxHits(P.x, P.y, P.hw, P.hh, false, 0)) { P.hop = false; land() }
   }
   if (P.dashEnd !== undefined) P.dashEnd -= dt;
-  if (P.buf.parry && P.parryCd <= 0 && !P.cuts && P.sta > 0) { delete P.buf.parry; staSpend(STA.parry); P.parryT = .2 + st.g.mod.parry; P.parryCd = .42; snd("swing", { rate: 1.5, vol: .5 }); ring(P.x, P.y - 28, 30, 18, "rgba(255,246,216,.9)", .18, 3) }
+  if (P.buf.parry && P.parryCd <= 0 && !P.cuts && P.sta > 0) { delete P.buf.parry; staSpend(STA.parry); P.parryT = .2 + st.g.mod.parry; P.parryCd = .42; P.parryOpen = 1; snd("swing", { rate: 1.5, vol: .5 }); ring(P.x, P.y - 28, 30, 18, "rgba(255,246,216,.9)", .18, 3) }
   // Attacks
   meleeInput(dt, st, wp);
   if (P.atkT > 0) meleeHits(st, wp);
@@ -344,10 +353,10 @@ function land() {
   if (P.plunge) {
     P.plunge = false; const st = stats(); shake(.45); hitstop(.06); ring(P.x, P.y, 8, 110, "#ffffff", .4, 6); ring(P.x, P.y, 8, 80, CLS[me.ci].ac, .5, 4); sparks(P.x, P.y, 18, ["#ffffff", CLS[me.ci].ac], 420);
     snd("boss-slam", { vol: .6, rate: 1.4 });
-    const dragoon = wid() === "dragonfang-spear"; // Dragoon: the plunge is a diving strike
+    const dragoon = wid() === "dragonfang-spear" && T - (P.diveAt ?? -9) > PLUNGE.dive; if (dragoon) P.diveAt = T; // Dragoon: the plunge is a diving strike
     if (dragoon) { ring(P.x, P.y, 8, 140, "#ff9a4a", .45, 6); burst(P.x, P.y - 6, 24, FIRE, 300, .5, 6, -60); trFx(P.x, P.y - 10, 4); snd("fireball-explode", { vol: .6 }); FX.zoom = Math.max(FX.zoom, lowFx() ? 0 : .05) }
     for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < (dragoon ? 130 : 100) + (e.r || 16)) { dealDmg(e, dragoon ? 3.5 : 2, { kb: 120, stop: dragoon ? .08 : 0, melee: 1 }); if (dragoon) inflict(e, "burn", 3) }
-    P.atkCd = .3;
+    P.atkCd = PLUNGE.rec;
   }
 }
 // A dash press: chains inside the window (perfect in its middle), is dropped with a rest when too early, or starts a
@@ -389,7 +398,7 @@ function footDust() { part({ x: P.x + rand(-6, 6), y: P.y, vx: rand(-15, 15), vy
 function meleeInput(dt, st, wp) {
   const press = P.buf.atk, down = act("attack") || MOUSE.l; delete P.buf.atk; // melee never buffers: a press counts only at the moment it lands
   if (press && !P.cuts) {
-    if (P.z > 0) { if (P.atkCd <= 0 && P.dash <= 0) { P.plunge = true; P.vz = Math.min(P.vz, -500) } }
+    if (P.z > 0) { if (P.atkCd <= 0 && P.dash <= 0 && P.z > PLUNGE.z) { P.plunge = true; P.vz = Math.min(P.vz, -500) } }
     else {
       P.held = 1; P.chgT = 0;
       if (P.dash > 0) P.queued = 2; // dash into attack: a lunge
@@ -634,8 +643,13 @@ function updProj(dt) {
     if (gone) { if (p.onGone) p.onGone(p); if (p.kind === "fire" && p.life > 0 && !p.mine) explode(p.x, p.y, 40, 0, ["#ffd27a", "#ff8a3a"], false); else burst(p.x, p.y, 5, [p.tint || p.col || "#ffffff"], 120, .25, 3); PROJ.splice(i, 1) }
   }
 }
+// Behind a boss (the y-sort draws it over the hero) the hero shows as a faint light silhouette, so melee range stays readable.
+function heroXray() {
+  const b = activeBoss; if (!b || P.dead || !P.lastF || b.y <= P.y || b.y - P.y > (b.h || 90) || Math.abs(b.x - P.x) > (b.r || 40) + 24) return;
+  cx.globalAlpha = .4; drawHero(cx, P.x, P.y - P.z, heroPx(), P.lastF, null, null, { tint: "#fff6d8", sq: P.sq }); cx.globalAlpha = 1;
+}
 function drawProj() {
-  drawStatus();
+  drawStatus(); heroXray();
   for (const p of PROJ) {
     const a = Math.atan2(p.vy, p.vx);
     if (p.lob) { shadow(lerp(p.sx, p.tx, p.lt / p.ld), lerp(p.sy, p.ty, p.lt / p.ld), p.r, .25) }
