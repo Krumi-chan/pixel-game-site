@@ -739,5 +739,309 @@
   "act": null,
   "wpp": 1,
   "ext": 16
+ },
+ "sk-wanderer-sword": {
+  "id": "sk-wanderer-sword",
+  "file": "assets/fx/v2-sk-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   4,
+   52
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 36
+ },
+ "sk-wanderer-hammer": {
+  "id": "sk-wanderer-hammer",
+  "file": "assets/fx/v2-sk-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 15,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "sk-wanderer-spear": {
+  "id": "sk-wanderer-spear",
+  "file": "assets/fx/v2-sk-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   1,
+   38
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 41
+ },
+ "sk-wanderer-daggers": {
+  "id": "sk-wanderer-daggers",
+  "file": "assets/fx/v2-sk-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   9,
+   37
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 35
+ },
+ "sk-cinder-blade": {
+  "id": "sk-cinder-blade",
+  "file": "assets/fx/v2-sk-b.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   2,
+   50
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 37
+ },
+ "sk-frost-blade": {
+  "id": "sk-frost-blade",
+  "file": "assets/fx/v2-sk-b.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "sk-keyblade": {
+  "id": "sk-keyblade",
+  "file": "assets/fx/v2-sk-b.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 12,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 19
+ },
+ "sk-cinder-hammer": {
+  "id": "sk-cinder-hammer",
+  "file": "assets/fx/v2-sk-b.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 12,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "sk-inferno-greatsword": {
+  "id": "sk-inferno-greatsword",
+  "file": "assets/fx/v2-sk-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 20
+ },
+ "sk-lockbreaker": {
+  "id": "sk-lockbreaker",
+  "file": "assets/fx/v2-sk-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 15,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "sk-dragonfang-spear": {
+  "id": "sk-dragonfang-spear",
+  "file": "assets/fx/v2-sk-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   1,
+   41
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 42
+ },
+ "sk-storm-spear": {
+  "id": "sk-storm-spear",
+  "file": "assets/fx/v2-sk-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   2,
+   41
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 42
+ },
+ "sk-pharaoh-scythe": {
+  "id": "sk-pharaoh-scythe",
+  "file": "assets/fx/v2-sk-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 10,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "sk-wraith-scythe": {
+  "id": "sk-wraith-scythe",
+  "file": "assets/fx/v2-sk-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 19
+ },
+ "sk-stormhorn-daggers": {
+  "id": "sk-stormhorn-daggers",
+  "file": "assets/fx/v2-sk-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 19
+ },
+ "sk-sun-daggers": {
+  "id": "sk-sun-daggers",
+  "file": "assets/fx/v2-sk-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
  }
 }

@@ -40,6 +40,15 @@ ROWS = {  # (ids, fps, how) per row. how: "slash" = pivot at the left middle of 
              (["tr-sun-daggers"], 16, "centre")],
     # the last v1 smears: slam ("hand" = the left edge at the cell's middle height: the dust sits below the hand),
     # charged spear spin, charged dagger flurry, dash wake
+    # weapon skills on E (js/gear.js SK): played by js/game.js SKILLS. "slash" rows are launches from the hand
+    "sk-a": [(["sk-wanderer-sword"], 18, "slash"), (["sk-wanderer-hammer"], 15, "centre"), (["sk-wanderer-spear"], 18, "slash"),
+             (["sk-wanderer-daggers"], 18, "slash")],
+    "sk-b": [(["sk-cinder-blade"], 16, "slash"), (["sk-frost-blade"], 14, "centre"), (["sk-keyblade"], 12, "centre"),
+             (["sk-cinder-hammer"], 12, "centre")],
+    "sk-c": [(["sk-inferno-greatsword"], 14, "centre"), (["sk-lockbreaker"], 15, "centre"), (["sk-dragonfang-spear"], 14, "slash"),
+             (["sk-storm-spear"], 18, "slash")],
+    "sk-d": [(["sk-pharaoh-scythe"], 10, "centre"), (["sk-wraith-scythe"], 16, "centre"), (["sk-stormhorn-daggers"], 16, "centre"),
+             (["sk-sun-daggers"], 14, "centre")],
     "fx-e": [(["gs-great-h"], 15, "hand"), (["gs-spear-c"], 18, "centre"), (["gs-dagger-c"], 20, "slash"),
              (["dash-trail"], 20, "centre")],
 }

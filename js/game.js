@@ -68,6 +68,8 @@ const heroPx = () => HERO.j && HERO.j.wpp || HERO_PX; // "wpp": world px per art
 // Effects from js/fx.js (weapon-fx) when it is loaded; drawCharge keeps its own glow when it is not.
 const fxOn = () => typeof (window.FX || FX).play === "function";
 const fxPlay = (n, x, y, o) => { if (fxOn()) (window.FX || FX).play(n, x, y, o) };
+const skFx = (x, y, sc, o) => fxPlay("sk-" + wid(), x, y, Object.assign({ scale: sc || 2 }, o)); // the weapon skill's effect (E)
+const skAim = a => ({ ang: a, flip: Math.cos(a) < 0 }); // a launch from the hand, kept upright
 const trFx = (x, y, sc, o) => fxPlay("tr-" + wid(), x, y, Object.assign({ scale: sc || 2 }, o)); // the weapon trait's own effect (assets/fx/v2-tr-*.png)
 // Reduced effects: OPT.lowFx (Settings checkbox in js/ui.js) trims particles, slow-mo, zoom punches and camera kicks.
 const lowFx = () => typeof OPT !== "undefined" && !!OPT.lowFx;
@@ -710,31 +712,31 @@ function rush(a, len, m, cols, onHit) {
 const ICE = ["#ffffff", "#bfe6ff", "#8fd0ff"], FIRE = ["#fff2c0", "#ffb347", "#ff6a3d"], GOLD = ["#ffffff", "#fff2a8", "#ffd45c"], SAND = ["#fff2c8", "#ffcf5a", "#c8963a"], STORM = ["#ffffff", "#9fe3ff", "#f4ff7a"];
 // Signature skills by weapon id: (aim, accent colour, stats). Wanderer weapons get simple ones; boss weapons show their boss.
 const SKILLS = {
-  "wanderer-sword": (a, c) => { slashFx(P.x, P.y - 26, a, 80, 2.6, c, .3, 18); shoot({ x: P.x, y: P.y - 26, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, kind: "crescent", mine: true, mult: 1.8, pierce: 99, r: 30, life: .6, ghost: 1, col: c }); snd("swing-sword") },
-  "wanderer-hammer": (a, c) => { fxPlay("gs-great-h", P.x, P.y - 26, { ang: Math.cos(a) < 0 ? Math.PI : 0, scale: 3 }); blast(P.x + Math.cos(a) * 30, P.y + Math.sin(a) * 20, 105, 2, ["#e8d8b8", "#b8a890", "#ffffff"], { kb: 200 }); snd("hit-heavy"); hitstop(.06) },
-  "wanderer-spear": (a, c) => { rush(a, 150, 1.6, ["#ffffff", c, "#ffffff"]); fxPlay("gs-spear-l", P.x, P.y - 26, { ang: a + Math.PI, scale: 4 }); snd("dash-chain") },
-  "wanderer-daggers": (a, c) => { for (let i = -2; i <= 2; i++) { const b = a + i * .18; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 700, vy: Math.sin(b) * 700, kind: "arrow", mine: true, mult: .7, pierce: 0, life: .5, trail: c }) } snd("swing-dagger", { rate: 1.2 }) },
-  "cinder-blade": (a) => { slashFx(P.x, P.y - 26, a, 80, 2.6, "#ff7a3a", .3, 18); const p = shoot({ x: P.x, y: P.y - 26, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, kind: "crescent", mine: true, mult: 2.2, pierce: 99, r: 34, life: .65, ghost: 1, col: "#ff7a3a", trail: "#ffb347" });
+  "wanderer-sword": (a, c) => { slashFx(P.x, P.y - 26, a, 80, 2.6, c, .3, 18); skFx(P.x, P.y - 26, 2, skAim(a)); shoot({ x: P.x, y: P.y - 26, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, kind: "crescent", mine: true, mult: 1.8, pierce: 99, r: 30, life: .6, ghost: 1, col: c }); snd("swing-sword") },
+  "wanderer-hammer": (a, c) => { fxPlay("gs-great-h", P.x, P.y - 26, { ang: Math.cos(a) < 0 ? Math.PI : 0, scale: 3 }); skFx(P.x + Math.cos(a) * 30, P.y + Math.sin(a) * 20, 4); blast(P.x + Math.cos(a) * 30, P.y + Math.sin(a) * 20, 105, 2, ["#e8d8b8", "#b8a890", "#ffffff"], { kb: 200 }); snd("hit-heavy"); hitstop(.06) },
+  "wanderer-spear": (a, c) => { skFx(P.x, P.y - 26, 2, skAim(a)); rush(a, 150, 1.6, ["#ffffff", c, "#ffffff"]); snd("dash-chain") },
+  "wanderer-daggers": (a, c) => { skFx(P.x, P.y - 28, 2, skAim(a)); for (let i = -2; i <= 2; i++) { const b = a + i * .18; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 700, vy: Math.sin(b) * 700, kind: "arrow", mine: true, mult: .7, pierce: 0, life: .5, trail: c }) } snd("swing-dagger", { rate: 1.2 }) },
+  "cinder-blade": (a) => { slashFx(P.x, P.y - 26, a, 80, 2.6, "#ff7a3a", .3, 18); skFx(P.x, P.y - 26, 2, skAim(a)); const p = shoot({ x: P.x, y: P.y - 26, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, kind: "crescent", mine: true, mult: 2.2, pierce: 99, r: 34, life: .65, ghost: 1, col: "#ff7a3a", trail: "#ffb347" });
     p.burn = 3; snd("swing-sword"); snd("fireball-explode", { vol: .4, rate: 1.4 }) },
-  "frost-blade": () => { const R = 140; blast(P.x, P.y - 10, R, 1.6, ICE, { glow: "rgba(180,230,255,.7)", hit: e => { if (!e.boss) e.frozen = 2.2 } });
+  "frost-blade": () => { const R = 140; skFx(P.x, P.y - 10, 4); blast(P.x, P.y - 10, R, 1.6, ICE, { glow: "rgba(180,230,255,.7)", hit: e => { if (!e.boss) e.frozen = 2.2 } });
     if (!lowFx()) for (let i = 0; i < 24; i++) { const k = i / 24 * 6.283; part({ x: P.x, y: P.y - 20, vx: Math.cos(k) * 420, vy: Math.sin(k) * 250, life: .4, size: 6, col: pick(ICE), drag: 5 }) } snd("ice-shatter"); hitstop(.06) },
-  "keyblade": () => { P.keys = { t: 6, cool: new Map() }; ring(P.x, P.y - 24, 10, 70, "#ffd45c", .4, 4); burst(P.x, P.y - 30, 16, GOLD, 220, .5, 4); snd("level-up", { rate: 1.5, vol: .6 }) },
-  "cinder-hammer": (a) => { fxPlay("gs-great-h", P.x, P.y - 26, { ang: Math.cos(a) < 0 ? Math.PI : 0, scale: 3 }); blast(P.x + Math.cos(a) * 30, P.y + Math.sin(a) * 20, 95, 2, FIRE, { glow: "rgba(255,150,70,.7)" }); snd("hit-heavy"); hitstop(.07);
+  "keyblade": () => { P.keys = { t: 6, cool: new Map() }; skFx(P.x, P.y - 24, 2); ring(P.x, P.y - 24, 10, 70, "#ffd45c", .4, 4); burst(P.x, P.y - 30, 16, GOLD, 220, .5, 4); snd("level-up", { rate: 1.5, vol: .6 }) },
+  "cinder-hammer": (a) => { fxPlay("gs-great-h", P.x, P.y - 26, { ang: Math.cos(a) < 0 ? Math.PI : 0, scale: 3 }); skFx(P.x + Math.cos(a) * 60, P.y + Math.sin(a) * 40, 4); blast(P.x + Math.cos(a) * 30, P.y + Math.sin(a) * 20, 95, 2, FIRE, { glow: "rgba(255,150,70,.7)" }); snd("hit-heavy"); hitstop(.07);
     for (const s of [-.45, 0, .45]) for (let i = 1; i <= 3; i++) later(i * .08, () => zone({ x: P.x + Math.cos(a + s) * 55 * i, y: P.y + Math.sin(a + s) * 40 * i, r: 26, life: 3, every: .4, m: .15, burn: 2, cols: ["#ff6a3d", "#ffb347", "#3a1a1a"] })) },
-  "inferno-greatsword": (a) => { const x = P.x, y = P.y; for (let i = 1; i <= 3; i++) later(i * .12, () => { const wx = x + Math.cos(a) * 70 * i, wy = y + Math.sin(a) * 50 * i; blast(wx, wy, 60 + 10 * i, 1.1, FIRE, { glow: "rgba(255,120,50,.8)", kb: 60, hit: e => { e.burn = Math.max(e.burn || 0, 2) } }); fxPlay("gs-great-c", wx, wy - 20, { ang: a, scale: 1.6 }); snd("fireball-explode", { vol: .7 }) }); snd("swing-great") },
+  "inferno-greatsword": (a) => { const x = P.x, y = P.y; for (let i = 1; i <= 3; i++) later(i * .12, () => { const wx = x + Math.cos(a) * 70 * i, wy = y + Math.sin(a) * 50 * i; blast(wx, wy, 60 + 10 * i, 1.1, FIRE, { glow: "rgba(255,120,50,.8)", kb: 60, hit: e => { e.burn = Math.max(e.burn || 0, 2) } }); fxPlay("sk-inferno-greatsword", wx, wy - 20, { scale: 2 }); snd("fireball-explode", { vol: .7 }) }); snd("swing-great") },
   "lockbreaker": (a) => { const L = Math.min(190, dist(P.x, P.y, P.mx ?? P.x, P.my ?? P.y) || 150); P.z = 1; P.vz = 520; P.iframes = Math.max(P.iframes, .6); moveEnt(P, Math.cos(a) * L, Math.sin(a) * L); snd("swing-great", { rate: .8 });
-    later(.32, () => { blast(P.x, P.y, 130, 3, GOLD, { glow: "rgba(255,230,140,.8)", kb: 220, hit: e => { if (e.boss) e.poise = (e.poise || 0) + 8 } }); fxPlay("impact", P.x, P.y - 20, { scale: 3 }); snd("hit-heavy"); snd("charge-release"); hitstop(.1); FX.zoom = Math.max(FX.zoom, lowFx() ? 0 : .06) }) },
-  "dragonfang-spear": () => { P.breath = .8; P.breathK = 1; snd("fire-breath") },
-  "storm-spear": (a) => { const hit = rush(a, 170, 1.6, STORM); let from = [...hit][0], left = 4; const done = new Set(hit); snd("dash-perfect"); snd("hit-crit", { rate: .7 });
+    later(.32, () => { blast(P.x, P.y, 130, 3, GOLD, { glow: "rgba(255,230,140,.8)", kb: 220, hit: e => { if (e.boss) e.poise = (e.poise || 0) + 8 } }); fxPlay("sk-lockbreaker", P.x, P.y, { scale: 4 }); snd("hit-heavy"); snd("charge-release"); hitstop(.1); FX.zoom = Math.max(FX.zoom, lowFx() ? 0 : .06) }) },
+  "dragonfang-spear": () => { skFx(P.x, P.y - 26, 2, skAim(P.aim)); P.breath = .8; P.breathK = 1; snd("fire-breath") },
+  "storm-spear": (a) => { skFx(P.x, P.y - 26, 2, skAim(a)); const hit = rush(a, 170, 1.6, STORM); let from = [...hit][0], left = 4; const done = new Set(hit); snd("dash-perfect"); snd("hit-crit", { rate: .7 });
     const jump = () => { if (!from || left-- <= 0) return; const nx = near(from.x, from.y, 160).filter(e => !done.has(e)).sort((p, q) => dist(from.x, from.y, p.x, p.y) - dist(from.x, from.y, q.x, q.y))[0]; if (!nx) return;
       bolt(from.x, from.y - 30, nx.x, nx.y - 30, "#9fe3ff"); done.add(nx); dealDmg(nx, .8, { kb: 40, stop: .02, cols: STORM }); from = nx; later(.07, jump) }; later(.05, jump) },
-  "pharaoh-scythe": (a) => { const x = P.x + Math.cos(a) * 130, y = P.y + Math.sin(a) * 90; zone({ x, y, r: 70, life: 2.5, every: .3, m: .35, pull: 150, cols: SAND }); ring(x, y, 10, 90, "#ffcf5a", .5, 5); fxPlay("gs-spear-c", x, y - 20, { scale: 2.6 }); snd("sand-rumble") },
+  "pharaoh-scythe": (a) => { const x = P.x + Math.cos(a) * 130, y = P.y + Math.sin(a) * 90; zone({ x, y, r: 70, life: 2.5, every: .3, m: .35, pull: 150, cols: SAND }); ring(x, y, 10, 90, "#ffcf5a", .5, 5); fxPlay("sk-pharaoh-scythe", x, y, { scale: 4 }); snd("sand-rumble") },
   "wraith-scythe": (a) => { const x0 = P.x, y0 = P.y; GHOST.push({ x: x0, y: y0, z: 0, dir: P.dir, f: P.lastF, t: .8, col: "#bff3ff" }); moveEnt(P, Math.cos(a) * 140, Math.sin(a) * 140); P.iframes = Math.max(P.iframes, .3);
-    smoke(x0, y0 - 20, "#bfe6ff", .5); fxPlay("gs-spear-c", P.x, P.y - 26, { scale: 3.4 }); blast(P.x, P.y - 10, 110, 1.8, ICE, { glow: "rgba(180,230,255,.6)" }); snd("swing-spear");
+    smoke(x0, y0 - 20, "#bfe6ff", .5); fxPlay("sk-wraith-scythe", P.x, P.y - 20, { scale: 4 }); blast(P.x, P.y - 10, 110, 1.8, ICE, { glow: "rgba(180,230,255,.6)" }); snd("swing-spear");
     later(.8, () => { blast(x0, y0 - 10, 85, 1.2, ICE, { hit: e => { if (!e.boss) e.frozen = 1.5 } }); snd("ice-shatter") }) },
-  "stormhorn-daggers": () => { const list = allFoes().filter(e => !e.dead && dist(P.x, P.y, e.x, e.y) < 360).sort((a, b) => dist(P.x, P.y, a.x, a.y) - dist(P.x, P.y, b.x, b.y)).slice(0, 4);
+  "stormhorn-daggers": () => { skFx(P.x, P.y - 28, 2); const list = allFoes().filter(e => !e.dead && dist(P.x, P.y, e.x, e.y) < 360).sort((a, b) => dist(P.x, P.y, a.x, a.y) - dist(P.x, P.y, b.x, b.y)).slice(0, 4);
     if (!list.length) { rush(P.aim, 150, 1, STORM); return } P.cuts = { t: .05, list, m: 1.1, cols: STORM, bolt: 1 }; snd("dash-perfect") },
-  "sun-daggers": () => { flash(lowFx() ? .1 : .3, "#fff2c8"); glow(P.x, P.y - 30, 150, "rgba(255,230,150,.9)", .3);
+  "sun-daggers": () => { skFx(P.x, P.y - 28, 4); flash(lowFx() ? .1 : .3, "#fff2c8"); glow(P.x, P.y - 30, 150, "rgba(255,230,150,.9)", .3);
     for (let i = 0; i < 10; i++) { const b = i / 10 * 6.283; shoot({ x: P.x, y: P.y - 28, vx: Math.cos(b) * 620, vy: Math.sin(b) * 620, kind: "arrow", mine: true, mult: .8, pierce: 1, life: .45, trail: "#ffcf5a" }) } snd("charge-release") },
 };
 // Mana spells (v2). js/rpg.js owns the list, unlocks, loadout (Z X C V), MP and cooldowns and calls
