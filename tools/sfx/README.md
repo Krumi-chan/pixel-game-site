@@ -12,7 +12,7 @@ designs are our own) in one file, `souls.py`, which also holds one ambience loop
 | `souls.json` | The layer spec `souls.py` writes (kept so the sounds can be read and rendered without running Python). |
 | `chirp.mjs` | Runs chirp's TypeScript CLI on Node 22.11 (chirp's own bin needs 22.18+); used by `music.py`. |
 | `build.py` | Renders `souls.json` and encodes the one-shots mono into `assets/audio/sfx/` and the ambience loops stereo into `assets/audio/amb/` (OGG and MP3). `--only a,b` re-encodes just those names; `--render DIR` reuses a render. |
-| `music.cx.js` | The seven boss themes as chirp songs (one motif and tempo per boss). |
+| `music.cx.js` | The eleven boss themes as chirp songs (one motif and tempo per boss). |
 | `music.py` | Renders `music.cx.js`, levels each theme to -18 LUFS (the old music's loudness), encodes OGG (q1.5) and MP3 (56 kbps) into `assets/audio/music/`, and checks each loop seam. `python3.13 tools/sfx/music.py [boss-golem ...]` |
 | `audition.html` | Plays every sound and theme through `js/audio.js`. Serve the repo root and open `/tools/sfx/audition.html`; `?test` runs a self-check. |
 

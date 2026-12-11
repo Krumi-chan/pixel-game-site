@@ -113,9 +113,10 @@ const MOBILE = {
     [["s0", 158], ["s1", 134], ["s2", 110], ["s3", 86]].forEach(([id, d]) => set(id, ...pol(176, d)));
     if (W > H * 1.1) { set("jump", ax - 164 * u, ay + 8 * u); set("use", ax - 226 * u, ay + 8 * u) } // wide: a bottom row, Use, Jump, Dash, Attack
     else { set("jump", ...pol(240, 128)); set("use", ...pol(240, 102)) } // tall: above the spells, clear of the stick
-    // Potions under the hero panel (a row on short screens); Menu, Map and Chat beside the minimap (under it when tall).
-    const hs = clamp(Math.min(W, H) / 720, .7, 1.4), top = hs * 120 + 10, wide = W > H;
-    ["hp", "mp", "elixir"].forEach((id, i) => wide ? set(id, 10 + 27 * u + i * 60 * u, top + 27 * u) : set(id, 10 + 27 * u, top + 27 * u + i * 60 * u));
+    // Potions beside the hero panel when wide, else under the hero panel and quest tracker (both drawn by the HUD);
+    // Menu, Map and Chat beside the minimap (under it when tall).
+    const hs = clamp(Math.min(W, H) / 720, .7, 1.4), top = hs * 230 + 10, wide = W > H;
+    ["hp", "mp", "elixir"].forEach((id, i) => wide ? set(id, hs * 310 + 10 + 27 * u + i * 60 * u, 10 + 27 * u) : set(id, 10 + 27 * u, top + 27 * u + i * 60 * u));
     ["menu", "map", "chat"].forEach((id, i) => wide ? set(id, W - hs * 196 - 30 * u - i * 54 * u, 10 + 25 * u) : set(id, W - 30 * u, hs * 236 + 34 * u + i * 54 * u));
     this.homeStick();
   },

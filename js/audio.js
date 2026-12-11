@@ -16,7 +16,8 @@ const AUDIO = (() => {
     'spore-burst', 'fire-breath', 'key-summon', 'key-dart', 'key-die', 'roar-goose', 'goose-honk', 'goose-flap',
     'roar-widow', 'widow-silk', 'widow-shards', 'roar-ashknight', 'ash-clank', 'ash-ember', 'ash-bell',
     'roar-hierophant', 'hiero-candle', 'hiero-smite', 'foe-growl', 'foe-chitter', 'foe-clank', 'foe-hiss',
-    'foe-die-beast', 'foe-die-bug', 'foe-die-stone', 'foe-die-spirit'];
+    'foe-die-beast', 'foe-die-bug', 'foe-die-stone', 'foe-die-spirit', 'foe-squelch', 'foe-die-slime', 'foe-creak',
+    'foe-die-plant', 'foe-grunt', 'foe-die-human', 'foe-rattle', 'foe-die-bone', 'heal', 'bomb-fuse'];
   // Sounds with several takes (files name-1 … name-N), one picked at random per play, never the same twice running.
   // Counts come from tools/sfx/build.py, which rebuilds every file here.
   const VARIANTS = {
@@ -30,7 +31,8 @@ const AUDIO = (() => {
     'key-dart': 3, 'key-die': 3, 'roar-goose': 2, 'goose-honk': 3, 'goose-flap': 2, 'roar-widow': 2, 'widow-silk': 3,
     'widow-shards': 2, 'ash-clank': 4, 'ash-ember': 3, 'ash-bell': 2, 'hiero-candle': 2, 'hiero-smite': 2,
     'foe-growl': 3, 'foe-chitter': 3, 'foe-clank': 3, 'foe-hiss': 3, 'foe-die-beast': 3, 'foe-die-bug': 3,
-    'foe-die-stone': 2, 'foe-die-spirit': 2 };
+    'foe-die-stone': 2, 'foe-die-spirit': 2, 'bomb-fuse': 2, 'foe-creak': 3, 'foe-die-bone': 3, 'foe-die-human': 3,
+    'foe-die-plant': 3, 'foe-die-slime': 3, 'foe-grunt': 3, 'foe-rattle': 3, 'foe-squelch': 3 };
   // Loaded on first use rather than at start (phones decode fewer files up front): spells, boss-specific and foe sounds.
   const LAZY = /^(spell-|roar-|goose-|widow-|ash-|hiero-|foe-|key-)/;
   // Province ambience (stereo loops in assets/audio/amb/), chosen by where the hero stands; see zone() below.
@@ -39,7 +41,8 @@ const AUDIO = (() => {
   const LOOPS = ['title', 'hub', 'grassland', 'snow', 'volcano', 'desert', 'boss', 'victory', ...AMBS];
   // Boss themes, synthesized in-house (tools/sfx/music.cx.js): OGG Vorbis with an MP3 fallback, seamless loops.
   // music('boss') plays the theme of the boss being fought (activeBoss, js/foes.js), or boss-generic.
-  const THEMES = ['boss-golem', 'boss-dragon', 'boss-stag', 'boss-pharaoh', 'boss-wraith', 'boss-keys', 'boss-generic'];
+  const THEMES = ['boss-golem', 'boss-dragon', 'boss-stag', 'boss-pharaoh', 'boss-wraith', 'boss-keys', 'boss-goose', 'boss-widow',
+    'boss-ashknight', 'boss-hierophant', 'boss-generic'];
   LOOPS.push(...THEMES);
   // Big hits duck the music 3.5 dB for a moment, so they read without the music dropping out.
   const DUCK = new Set(['hit-heavy', 'charge-release', 'boss-slam', 'parry', 'dash-perfect', 'hit-crit', 'boss-respawn', 'stagger',
@@ -141,13 +144,27 @@ const AUDIO = (() => {
 
   function sfx(name, o = {}) {
     if (!ctx) return;
-    if (name === 'boss-roar') { const id = bossId(); if (id && SFX.includes(`roar-${id}`)) name = `roar-${id}`; } // the new bosses' own roars
+    if (name === 'boss-roar') { const id = bossId(); if (id && SFX.includes(`roar-${id}`)) { name = `roar-${id}`; o = { ...o, rate: 1 }; } } // the new bosses' own roars, at their own pitch
     if (!buffers[name]) { // a lazy sound's first call: play it if it arrives within 0.25 s
       if (!SFX.includes(name)) return;
       const t = performance.now(); fetchSfx(name).then((ok) => { if (ok && performance.now() - t < 250) play(name, o); });
       return;
     }
     play(name, o);
+  }
+
+  // Area foes by family: what each sounds like when it spots you ('alert') and when it dies ('die').
+  const FOE_FAM = { slime: 'slime', sproutling: 'plant', cactling: 'plant', mossback: 'bug', wispmoth: 'bug', scorpion: 'bug',
+    rimebat: 'bug', bramblehog: 'beast', sandlurker: 'beast', vulture: 'beast', cinderhound: 'beast', frostwolf: 'beast',
+    snowlurker: 'beast', poacher: 'human', suncultist: 'human', flamecaller: 'human', skeleton: 'bone', tombhusk: 'bone',
+    emberimp: 'spirit', icesprite: 'spirit', revenant: 'spirit', obsidianbrute: 'stone', golemite: 'stone', ashbomber: 'bomb' };
+  const FOE_SND = { beast: ['foe-growl', 'foe-die-beast'], bug: ['foe-chitter', 'foe-die-bug'], stone: ['foe-clank', 'foe-die-stone'],
+    spirit: ['foe-hiss', 'foe-die-spirit'], slime: ['foe-squelch', 'foe-die-slime'], plant: ['foe-creak', 'foe-die-plant'],
+    human: ['foe-grunt', 'foe-die-human'], bone: ['foe-rattle', 'foe-die-bone'], bomb: ['bomb-fuse', 'fireball-explode'] };
+  function foe(e, kind) {
+    const f = FOE_SND[FOE_FAM[e && e.type]];
+    if (kind === 'die') { sfx(f ? f[1] : 'enemy-die', { vol: 0.8 }); if (f) sfx('enemy-die', { vol: 0.35 }); }
+    else if (f) sfx(f[0], { vol: 0.55 });
   }
 
   function play(name, { vol: v = 1, rate = 1, vary = 0.08 } = {}) {
@@ -230,7 +247,7 @@ const AUDIO = (() => {
   }
 
   // `ready` lists which sound names have loaded, `track` the music playing (for tests and dev tools).
-  return Object.freeze({ unlock, sfx, music, amb, setVolume, get volumes() { return { ...vol }; }, get track() { return cur ? cur.name : null; },
+  return Object.freeze({ unlock, sfx, foe, music, amb, setVolume, get volumes() { return { ...vol }; }, get track() { return cur ? cur.name : null; },
     get ready() { return SFX.filter((n) => buffers[n]); }, names: SFX });
 })();
 window.AUDIO = AUDIO; // a top-level const is not a window property, and the game checks window.AUDIO
