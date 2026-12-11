@@ -23,6 +23,8 @@ ROWS = {  # (ids, fps, how) per row. how: "slash" = pivot at the left middle of 
     "fx-b": [(["gs-dagger-l"], 20, "slash-m"), (["gs-dagger-h"], 18, "slash"),
              (["hit-spark", "hit-sword", "hit-dagger", "hit-spear", "hit-axe", "hit-mace"], 20, "centre"),
              (["crit-star", "charge-full", "crit-sword", "crit-dagger", "crit-spear", "crit-axe", "crit-mace"], 16, "centre")],
+    "fx-c": [(["charge-release"], 18, "slash"), (["parry-flash"], 18, "centre"), (["dash-perfect"], 16, "centre"),
+             (["impact"], 18, "centre")],
 }
 
 def main():
