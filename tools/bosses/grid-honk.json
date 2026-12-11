@@ -2,7 +2,6 @@
  "out": "assets/sprites/bosses/honk-lord",
  "src": "~/er-local/art-raw/v2/bosses/honk",
  "wpp": 1,
- "_todo": "Do not pack until every sequence in V2-SEQUENCES.md exists: a missing sequence draws nothing. Still needed: fx-honk, fx-feather, fx-shadow, fx-splash.",
  "sheets": [
   {
    "file": "honk-id.png",
@@ -361,6 +360,57 @@
       1,
       2,
       3
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "honk-fx-1.png",
+   "cell": 174,
+   "base": 87,
+   "rows": [
+    [
+     "fx-honk",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "fx-feather",
+     1,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ],
+    [
+     "fx-shadow",
+     2,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ],
+    [
+     "fx-splash",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
      ]
     ]
    ]
