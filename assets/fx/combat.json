@@ -226,54 +226,60 @@
  },
  "charge-release": {
   "id": "charge-release",
-  "file": "assets/fx/gear-combat.png",
-  "w": 64,
-  "h": 64,
+  "file": "assets/fx/v2-fx-c.png",
+  "w": 87,
+  "h": 87,
   "cols": 6,
   "row": 0,
   "frames": 6,
-  "fps": 20,
+  "fps": 18,
   "loop": false,
   "pivot": [
-   32,
-   32
+   8,
+   51
   ],
   "speed": 1,
-  "act": null
+  "act": null,
+  "wpp": 1,
+  "ext": 39
  },
  "parry-flash": {
   "id": "parry-flash",
-  "file": "assets/fx/gear-combat.png",
-  "w": 64,
-  "h": 64,
-  "cols": 4,
+  "file": "assets/fx/v2-fx-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
   "row": 1,
-  "frames": 4,
-  "fps": 20,
+  "frames": 6,
+  "fps": 18,
   "loop": false,
   "pivot": [
-   32,
-   32
+   43,
+   43
   ],
   "speed": 1,
-  "act": null
+  "act": null,
+  "wpp": 1,
+  "ext": 20
  },
  "dash-perfect": {
   "id": "dash-perfect",
-  "file": "assets/fx/gear-combat.png",
-  "w": 64,
-  "h": 64,
-  "cols": 5,
+  "file": "assets/fx/v2-fx-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
   "row": 2,
-  "frames": 5,
-  "fps": 20,
+  "frames": 6,
+  "fps": 16,
   "loop": false,
   "pivot": [
-   32,
-   32
+   43,
+   43
   ],
   "speed": 1,
-  "act": null
+  "act": null,
+  "wpp": 1,
+  "ext": 14
  },
  "dash-trail": {
   "id": "dash-trail",
@@ -313,20 +319,22 @@
  },
  "impact": {
   "id": "impact",
-  "file": "assets/fx/gear-combat.png",
-  "w": 64,
-  "h": 64,
-  "cols": 5,
-  "row": 5,
-  "frames": 5,
-  "fps": 20,
+  "file": "assets/fx/v2-fx-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 18,
   "loop": false,
   "pivot": [
-   32,
-   32
+   43,
+   43
   ],
   "speed": 1,
-  "act": null
+  "act": null,
+  "wpp": 1,
+  "ext": 18
  },
  "crit-star": {
   "id": "crit-star",
@@ -346,5 +354,81 @@
   "act": null,
   "wpp": 1,
   "ext": 18
+ },
+ "el-fire": {
+  "id": "el-fire",
+  "file": "assets/fx/v2-fx-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 19
+ },
+ "el-frost": {
+  "id": "el-frost",
+  "file": "assets/fx/v2-fx-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "el-storm": {
+  "id": "el-storm",
+  "file": "assets/fx/v2-fx-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 19
+ },
+ "el-shadow": {
+  "id": "el-shadow",
+  "file": "assets/fx/v2-fx-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
  }
 }
