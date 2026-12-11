@@ -9,7 +9,7 @@ const AUDIO = (() => {
     'dash-perfect', 'roll', 'jump', 'land', 'footstep', 'stamina-empty', 'arrow-shoot', 'arrow-hit', 'fireball-cast',
     'fireball-explode', 'magic-cast', 'ultimate', 'spell-mend', 'spell-boar', 'spell-stag', 'spell-mushroom',
     'spell-meadow5', 'spell-scarab', 'spell-sandworm', 'spell-dune9', 'spell-pharaoh', 'spell-golem',
-    'spell-volcano13', 'spell-forge', 'spell-dragon', 'spell-yeti', 'spell-wraith', 'spell-frost19', 'spell-keys',
+    'spell-volcano13', 'spell-forge', 'spell-dragon', 'spell-yeti', 'spell-wraith', 'spell-frost19', 'spell-keys', 'spell-void', 'spell-drain',
     'potion', 'coin', 'buy', 'chest', 'loot', 'loot-rare', 'craft', 'equip', 'level-up', 'save', 'souls-drop',
     'souls-recover', 'quest', 'shard', 'ui-click', 'ui-hover', 'ui-open', 'ui-close', 'error', 'chat', 'boss-roar',
     'boss-slam', 'boss-tell', 'telegraph', 'boss-teleport', 'boss-respawn', 'ice-shatter', 'sand-rumble',
