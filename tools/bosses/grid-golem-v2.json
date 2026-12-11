@@ -1,12 +1,4 @@
 {
- "_note": "DRAFT, not packed: only golem-id exists (S 1.021, idle 190 px). Pack once the attack sheets exist; the live cinder-golem atlas stays until then.",
- "_todo": [
-  "golem-atk-1: rows 1-2 atk-fist 12, rows 3-4 atk-ember 12",
-  "golem-atk-2: atk-slam3 12, atk-vent 12",
-  "golem-atk-3: atk-roll 12, atk-meteor 12",
-  "golem-atk-4: atk-core 6, atk-topple 6, atk-down 6, cool 4",
-  "old fx kept below at sc 2 (old art drawn at scale 2)"
- ],
  "out": "assets/sprites/bosses/cinder-golem",
  "src": "~/er-local/art-raw/v2/bosses/golem",
  "wpp": 1,
@@ -175,6 +167,224 @@
      {
       "hue": -12
      }
+    ]
+   ]
+  },
+  {
+   "file": "golem-atk-1.png",
+   "cell": 251,
+   "base": 221,
+   "rows": [
+    [
+     "atk-fist",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-fist",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-ember",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-ember",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "golem-atk-2.png",
+   "cell": 251,
+   "base": 221,
+   "rows": [
+    [
+     "atk-slam3",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-slam3",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-vent",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-vent",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "golem-atk-3.png",
+   "cell": 251,
+   "base": 221,
+   "rows": [
+    [
+     "atk-roll",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-roll",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-meteor",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-meteor",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "golem-atk-4.png",
+   "cell": 251,
+   "base": 221,
+   "rows": [
+    [
+     "atk-core",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-topple",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-down",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "cool",
+     3,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
     ]
    ]
   }
