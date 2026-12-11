@@ -159,18 +159,6 @@
      {
       "hue": -12
      }
-    ],
-    [
-     "atk-pray",
-     3,
-     [
-      0,
-      0,
-      1,
-      1,
-      0,
-      0
-     ]
     ]
    ]
   },
@@ -226,36 +214,6 @@
       4,
       5
      ]
-    ],
-    [
-     "atk-whirl",
-     2,
-     [
-      0,
-      1,
-      2,
-      3,
-      4,
-      5
-     ],
-     {
-      "hue": -12
-     }
-    ],
-    [
-     "atk-whirl",
-     0,
-     [
-      0,
-      1,
-      2,
-      3,
-      4,
-      5
-     ],
-     {
-      "hue": -12
-     }
     ]
    ]
   },
@@ -368,7 +326,50 @@
      ]
     ]
    ]
+  },
+  {
+   "file": "ashknight-atk-4.png",
+   "cell": 200,
+   "base": 176,
+   "rows": [
+    [
+     "atk-pray",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-whirl",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-whirl",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
   }
  ],
- "_note": "atk-pray uses the kneeling dormant frames; atk-whirl reuses slam+flail frames (hue -12) until a real whirl sheet exists; fx (hook, chain, embers, smoke, anchor) stay code-drawn."
+ "_note": "fx (hook, chain, embers, smoke, anchor) stay code-drawn until an fx sheet exists."
 }
