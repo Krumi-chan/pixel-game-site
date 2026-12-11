@@ -29,7 +29,7 @@ const GEAR = (() => {
     ["storm-spear", "Storm Spear", "spear", 1, "storm", "#7ad8ff", { spd: 1.05 }],
     ["pharaoh-scythe", "Pharaoh's Scythe", "spear", 2, "sand", "#ffcf5a", { reach: .92 }],
     ["wraith-scythe", "Wraith Scythe", "spear", 5, "ice", "#a8f0ff", { reach: .92 }],
-    ["wanderer-daggers", "Wanderer's Daggers", "dagger", 0, null, "#b0b0c8"],
+    ["wanderer-daggers", "Wanderer's Daggers", "dagger", 0, null, "#b0b0c8", { dashCd: .7 }],
     ["stormhorn-daggers", "Stormhorn Daggers", "dagger", 1, "storm", "#7ad8ff", { dashes: 1 }],
     ["sun-daggers", "Sun Daggers", "dagger", 2, "sand", "#ffcf5a", { crit: .12 }],
   ];
@@ -61,7 +61,7 @@ const GEAR = (() => {
   //   reach, anti-air (bonus vs flyers and airborne foes), burn, freeze (chill bosses), shock, bleed, blind,
   //   parry (wider parry window), poise (hyper armour), mobility, crit, lifesteal, mana, aoe, ranged, counter.
   const TR = {
-    "wanderer-sword": ["Riposte", "Parry window +0.06 s; ripostes and parry counters deal 50% more; parries that land give 15 more stamina back.", ["parry", "counter"]],
+    "wanderer-sword": ["Riposte", "Parry window +0.06 s; ripostes and parry counters deal 50% more; parries that land fill 8% more ultimate.", ["parry", "counter"]],
     "cinder-blade": ["Ember Edge", "Hits stack heat on a foe; the 4th stack ignites: a fire burst around it and 4 s of burning.", ["burn", "aoe"]],
     "frost-blade": ["Rime", "Hits build frost. Full frost freezes normal foes for 2 s and chills bosses for 4 s (slower, and they take 15% more damage).", ["freeze", "expose"]],
     "keyblade": ["Unlock", "Every 5th hit on the same foe unlocks it: a sure critical hit that ignores armour.", ["crit", "armor-break"]],
@@ -74,13 +74,13 @@ const GEAR = (() => {
     "storm-spear": ["Static Charge", "Every 4th hit on a foe discharges lightning: it arcs to others, stuns normal foes, breaks boss poise; 25% more vs flyers.", ["shock", "anti-air", "reach"]],
     "pharaoh-scythe": ["Reap", "Hits make foes bleed; the 5th bleed stack haemorrhages for a heavy burst.", ["bleed", "aoe"]],
     "wraith-scythe": ["Soul Harvest", "Steals 8% of the damage dealt as HP; every 8th hit and every kill restore 10 MP; hits chill normal foes.", ["lifesteal", "mana", "freeze"]],
-    "wanderer-daggers": ["Light Step", "Dashes cost 35% less stamina; the first hit within 0.3 s after a dash is a critical hit.", ["mobility", "crit"]],
+    "wanderer-daggers": ["Light Step", "Dashes refill 30% faster; the first hit within 0.3 s after a dash is a critical hit.", ["mobility", "crit"]],
     "stormhorn-daggers": ["Flicker", "A perfect dodge blinks you behind the attacker and charges your next hit (shock crit, 1.5x). +1 chained dash.", ["mobility", "counter", "shock"]],
     "sun-daggers": ["Dazzle", "+12% critical chance; critical hits dazzle: normal foes stunned 1.2 s, bosses slowed to act and take 10% more for 2 s.", ["crit", "blind"]],
   };
   const weapons = {};
   for (const [id, n, type, tier, element, accent, x = {}] of W) {
-    const t = TYPE[type], lv = [0, 1, 2].map(u => ({ dmg: Math.round(t.dmg * TIER_K ** tier * (1 + UP_K * u) * (x.dmg || 1)), spd: +(t.spd * (x.spd || 1)).toFixed(2), reach: +(t.reach * (x.reach || 1)).toFixed(2), element, accent, crit: x.crit || 0, parry: x.parry || 0, dashes: x.dashes || 0 }));
+    const t = TYPE[type], lv = [0, 1, 2].map(u => ({ dmg: Math.round(t.dmg * TIER_K ** tier * (1 + UP_K * u) * (x.dmg || 1)), spd: +(t.spd * (x.spd || 1)).toFixed(2), reach: +(t.reach * (x.reach || 1)).toFixed(2), element, accent, crit: x.crit || 0, parry: x.parry || 0, dashes: x.dashes || 0, dashCd: x.dashCd || 1 }));
     const [sn, sd, mp, cd] = SK[id];
     weapons[id] = { id, n, type, tier, element, accent, lv, skill: { n: sn, d: sd, mp, cd }, ult: ULTS[type], trait: { n: TR[id][0], d: TR[id][1] }, tags: Object.freeze([type, ...(element ? [element] : []), ...TR[id][2]]), scythe: id.endsWith("scythe"), hammer: id === "cinder-hammer" } // hammer: the art is a maul (its own smear and slam sheets);
   }
@@ -142,7 +142,7 @@ const gear = {
   stats(override) {
     const eq = gear.eq(override), w = GEAR.weapons[eq.weapon] || GEAR.weapons["wanderer-sword"], wl = w.lv[override && override.weapon ? (override.level ?? gear.level(w.id)) : gear.level(w.id)];
     const out = { dmg: wl.dmg, spd: wl.spd, reach: wl.reach, wcrit: wl.crit || 0, tags: w.tags, type: w.type, element: wl.element, accent: wl.accent, weapon: w.id, def: 0, hp: 0, bonuses: [], mod: { atk: 1, spd: 1, crit: 0, chg: 1, dashCd: 1, perfect: 0, parry: 0, regen: 1, dashes: 0 } };
-    out.mod.parry += wl.parry || 0; out.mod.dashes += wl.dashes || 0; // weapon traits: Riposte's wider parry, Flicker's extra dash
+    out.mod.parry += wl.parry || 0; out.mod.dashes += wl.dashes || 0; out.mod.dashCd *= wl.dashCd || 1; // weapon traits: Riposte's wider parry, Flicker's extra dash
     const count = {};
     for (const s of GEAR.SLOTS) { const a = GEAR.armor[eq[s]]; if (!a) continue; out.def += a.def; out.hp += a.hp; count[a.set] = (count[a.set] || 0) + 1 }
     for (const [set, n] of Object.entries(count)) for (const k of [2, 3]) if (n >= k) {
