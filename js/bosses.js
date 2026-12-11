@@ -371,7 +371,7 @@ const BCFG = {
   //   Phase 2: quill burst (a ring of quills, some stick as mines), piglet stampede (lanes flash 0.8 s, one gap).
   //   Phase 3: rage stomp x3, then a short charge at you.
   boar: {
-    scale: 2, r: 54, h: 100, enrageSeq: "atk-rager", wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.1, .95, .8],
+    scale: 1, r: 54, h: 100, enrageSeq: "atk-rager", wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.1, .95, .8],
     ms: { dormant: 650, idle: 200, move: 110 }, punish: ["tusk", "lunge"],
     always: (b, dt) => { updMines(b, dt); if (b.flipReq && b.state === "fight" && b.mode !== "phase") { b.flipReq = 0; boarFlip(b) } },
     busy: b => !b.enraged && b.mates.filter(m => m.act && m.state === "fight" && m.act.k !== "close").length >= (b.phase < 2 ? 1 : 2),
@@ -457,7 +457,7 @@ const BCFG = {
         strike: (b, a) => { const p = bFront(b, a.seq, 2), q = aimAt(a, () => towardP(b, p.x, p.y)); snd("swing", { rate: 1.3 }); for (let i = 0; i < nPh(b, [2, 3]) + Math.min(2, coop(b)); i++) { const s = i % 2 ? 1 : -1; bq(b, i * .12, () => boomApex(b, bshot(b, "fx-gold", p.x, p.y, q - s * rand(.8, 1.05), 320, { curve: s * 1.3, curveT: .55, life: 3.2, r: 11, bfx: { rot: "spin" } }))) } } },
       // Flit: a short hop away when you crowd her (then a recovery you can punish).
       // Triple flit dive (phase 2): three short dives, each re-aiming in its own wind-up; the 3rd stops short, then a tail whip.
-      dive: { seq: "atk-dive", ph: 2, rng: [100, 650], cd: 6, w: 2, stages: () => { const s = []; for (let i = 0; i < 3; i++) s.push({ f: 0, d: .4, tell: 1, face: 1, ev: "diveAim", tick: diveTrack }, { f: [2, 3], d: .3, ev: "diveGo" }); s.push({ f: 1, d: .35, ev: "whipTell" }, { f: [2, 3], d: .2, ev: "whip" }, { f: [4, 5], d: 1, rec: 1 }); return s } },
+      dive: { seq: "atk-dive", ph: 2, rng: [100, 650], cd: 6, w: 2, stages: () => { const s = []; for (let i = 0; i < 3; i++) s.push({ f: 0, d: .4, tell: 1, face: 1, ev: "flitAim", tick: diveTrack }, { f: [2, 3], d: .3, ev: "flitGo" }); s.push({ f: 1, d: .35, ev: "scWhipTell" }, { f: [2, 3], d: .2, ev: "scWhip" }, { f: [4, 5], d: 1, rec: 1 }); return s } },
       // Swarm carpet (phase 2): a band of tiny scarabs crosses the floor with one gap.
       swarm: { seq: "atk-swarm", ph: 2, stages: (b, a) => stdA(b, a, .45, .35, .1, .2, 1.0), rng: [0, 900], cd: 9, w: 2, strike: b => swarmCarpet(b) },
       flit: { seq: "atk-flit", rng: [0, 140], cd: 3, w: 4, stages: () => leapSt(.45), hold: b => { b.leapT = spotNear(b.x * 2 - BT.x, b.y * 2 - BT.y, 0, 60) || spotNear(b.x, b.y, 150, 230) || { x: b.x, y: b.y } }, strike: b => { snd("jump", { rate: .9 }); bjump(b, b.leapT.x, b.leapT.y, .45, 90, () => burst(b.x, b.y, 10, ["#f1d3a0", "#d9b07a"], 160, .4, 5), true) } }
@@ -910,12 +910,12 @@ function boomApex(b, g) { if (!g) return; bq(b, .55, () => { if (g.mine) return;
 // MARK AND CHARGE: the King's marked charge runs into the Queen: both crash, she is stunned 2.5 s.
 function royalCrash(k, q) { shake(.7); snd("boss-slam", { rate: .9 }); popText(q.x, q.y - q.h - 20, "ROYAL CRASH!", "#ffe27a", true); burst(q.x, q.y - 40, 20, ["#ffd27a", "#ffffff"], 260, .5, 6);
   if (q.act) endAct(q, true); q.stagger = 2.5; if (window.NET) NET.stg(q, 2.5) }
-BEV.diveAim = (b, a) => { a.n = (a.n || 0) + 1; a.dh = telegraph(b, { x: BT.x, y: BT.y, r: 58, t: a.stages[a.si].d / a.spd * a.tellK + .3 / a.spd }); snd("boss-tell", { rate: 1.6, vol: .4 }) };
+BEV.flitAim = (b, a) => { a.n = (a.n || 0) + 1; a.dh = telegraph(b, { x: BT.x, y: BT.y, r: 58, t: a.stages[a.si].d / a.spd * a.tellK + .3 / a.spd }); snd("boss-tell", { rate: 1.6, vol: .4 }) };
 function diveTrack(b, a) { if (a.dh && a.stages[a.si].d / a.spd * a.tellK - a.st > lockT(b)) { a.dh.x = BT.x; a.dh.y = BT.y } }
-BEV.diveGo = (b, a) => { const h = a.dh, k = a.n === 3 ? .6 : 1, tx = b.x + (h.x - b.x) * k, ty = b.y + (h.y - b.y) * k; if (k < 1) h.t = h.life; snd("jump", { rate: 1.2 });
+BEV.flitGo = (b, a) => { const h = a.dh, k = a.n === 3 ? .6 : 1, tx = b.x + (h.x - b.x) * k, ty = b.y + (h.y - b.y) * k; if (k < 1) h.t = h.life; snd("jump", { rate: 1.2 });
   bjump(b, walkable(tx, ty) ? tx : b.x, walkable(tx, ty) ? ty : b.y, .28 / a.spd, 45, () => { bImpact(b, b.x, b.y, .6); areaHit(b, b.x, b.y, 56, .9) }, true) };
-BEV.whipTell = (b, a) => { b.face = BT.x < b.x ? -1 : 1; telegraph(b, { shape: "cone", x: b.x, y: b.y, ang: b.face > 0 ? 0 : Math.PI, half: 1.1, r: 130, t: a.stages[a.si].d / a.spd }) };
-BEV.whip = b => { snd("swing-heavy", { rate: 1.3 }); arcHit(b, 130, 1.1, 1) };
+BEV.scWhipTell = (b, a) => { b.face = BT.x < b.x ? -1 : 1; telegraph(b, { shape: "cone", x: b.x, y: b.y, ang: b.face > 0 ? 0 : Math.PI, half: 1.1, r: 130, t: a.stages[a.si].d / a.spd }) };
+BEV.scWhip = b => { snd("swing-heavy", { rate: 1.3 }); arcHit(b, 130, 1.1, 1) };
 // Swarm carpet: lanes of scarabs cross the floor side by side; one lane pair is a gap.
 function swarmCarpet(b) { const g = pick([0, 1.571, 3.142, 4.712]), c = Math.cos(g), s = Math.sin(g), gap = Math.floor(rand(2, 6)), n = 9 + 2 * coop(b), x0 = BT.x - c * 430, y0 = BT.y - s * 430; snd("sand-rumble", { rate: 1.5 });
   for (let i = 0; i < n; i++) { if (i === gap || i === gap + 1) continue; const o = (i - (n - 1) / 2) * 56, x = x0 - s * o, y = y0 + c * o;
