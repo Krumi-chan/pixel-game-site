@@ -790,5 +790,42 @@
       49
     ],
     "px": 1
+  },
+  "ashbomber": {
+    "file": "assets/sprites/ashbomber.png",
+    "fw": 54,
+    "fh": 50,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 220
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 110
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "ms": 90
+      },
+      "death": {
+        "row": 4,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      26,
+      45
+    ],
+    "px": 1
   }
 }
