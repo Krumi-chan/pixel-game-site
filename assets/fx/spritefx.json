@@ -161,35 +161,41 @@
  },
  "heal": {
   "id": "heal",
-  "file": "assets/fx/heal.png",
-  "w": 48,
-  "h": 69,
-  "cols": 44,
-  "frames": 44,
-  "fps": 30,
+  "file": "assets/fx/v2-fx-f.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 10,
   "loop": false,
   "pivot": [
-   24,
-   48
+   43,
+   53
   ],
   "speed": 1,
-  "act": null
+  "act": null,
+  "wpp": 1,
+  "ext": 16
  },
  "land_dust": {
   "id": "land_dust",
-  "file": "assets/fx/land_dust.png",
-  "w": 42,
-  "h": 25,
-  "cols": 26,
-  "frames": 26,
-  "fps": 30,
+  "file": "assets/fx/v2-fx-f.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 16,
   "loop": false,
   "pivot": [
-   21,
-   18
+   43,
+   66
   ],
   "speed": 1,
-  "act": null
+  "act": null,
+  "wpp": 1,
+  "ext": 19
  },
  "level_up": {
   "id": "level_up",
@@ -241,18 +247,21 @@
  },
  "roll_dust": {
   "id": "roll_dust",
-  "file": "assets/fx/roll_dust.png",
-  "w": 28,
-  "h": 20,
-  "cols": 30,
-  "frames": 30,
-  "fps": 30,
+  "file": "assets/fx/v2-fx-f.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 18,
   "loop": false,
   "pivot": [
-   14,
-   14
+   43,
+   55
   ],
   "speed": 1,
-  "act": null
+  "act": null,
+  "wpp": 1,
+  "ext": 12
  }
 }

@@ -1119,5 +1119,24 @@
   "act": null,
   "wpp": 1,
   "ext": 21
+ },
+ "jump_dust": {
+  "id": "jump_dust",
+  "file": "assets/fx/v2-fx-f.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 17
  }
 }

@@ -237,6 +237,7 @@
   function watch() {
     if (typeof P === "undefined" || typeof mode === "undefined" || mode !== "game" || P.dead === undefined) return;
     if (P.rollAt !== was.roll) { if (was.roll !== undefined && P.rollAt) play("roll_dust", P.x, P.y, { back: true }); was.roll = P.rollAt } // dash puff (the dash plays its own sound)
+    if (P.jumpAt !== was.jump) { if (was.jump !== undefined && P.jumpAt && S.jump_dust) play("jump_dust", P.x, P.y, { back: true }); was.jump = P.jumpAt }
     if (P.landAt !== was.land) { if (was.land !== undefined && P.landAt) play("land_dust", P.x, P.y, { back: true }); was.land = P.landAt }
     if (P.pose && P.pose.n === "drink" && P.pose !== was.pose) play("heal", P.x, P.y, { follow: e => { e.x = P.x; e.y = P.y } }); was.pose = P.pose;
     if (P.counter > was.counter + .5) play("parry_flash", P.x + Math.cos(P.aim) * 16, P.y - 30, { scale: 2 }); was.counter = P.counter || 0;

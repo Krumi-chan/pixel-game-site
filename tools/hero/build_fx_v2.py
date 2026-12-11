@@ -51,6 +51,9 @@ ROWS = {  # (ids, fps, how) per row. how: "slash" = pivot at the left middle of 
              (["sk-sun-daggers"], 14, "centre")],
     # ultimates on Q, per weapon type (js/game.js ultBody)
     "ul": [(["ul-sword"], 14, "centre"), (["ul-great"], 12, "centre"), (["ul-spear"], 12, "centre"), (["ul-dagger"], 16, "centre")],
+    # feet effects (js/fx.js watch): the hero's feet are the cell centre
+    # ("foot" = the bottom of the row's drawings, less 5 px: dust rests on the ground there)
+    "fx-f": [(["land_dust"], 16, "foot"), (["roll_dust"], 18, "foot"), (["jump_dust"], 16, "centre"), (["heal"], 10, "foot")],
     "fx-e": [(["gs-great-h"], 15, "hand"), (["gs-spear-c"], 18, "centre"), (["gs-dagger-c"], 20, "slash"),
              (["dash-trail"], 20, "centre")],
 }
@@ -70,7 +73,7 @@ def main():
             b = im.crop((f * C, r * CH, (f + 1) * C, (r + 1) * CH)).getbbox()
             if b: box = b if not box else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
         box = box or (0, 0, C, CH)
-        pv = [box[0], (box[1] + box[3]) // 2] if how.startswith("slash") else [box[0], CH // 2] if how == "hand" else [C // 2, CH // 2]
+        pv = [box[0], (box[1] + box[3]) // 2] if how.startswith("slash") else [box[0], CH // 2] if how == "hand" else [C // 2, box[3] - 5] if how == "foot" else [C // 2, CH // 2]
         reach = max(1, box[2] - pv[0])
         for i in ids:
             m = {"id": i, "file": rel, "w": C, "h": CH, "cols": 6, "row": r, "frames": 6, "fps": fps, "loop": False,
