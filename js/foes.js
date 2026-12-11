@@ -211,7 +211,7 @@ for (const k in EDEF) EDEF[k].parry = true;
 function foeParried(e, perfect) { e.stagger = perfect ? 1.6 : 1; e.st = "rec"; e.t = e.stagger; e.under = 0; const a = Math.atan2(e.y - P.y, e.x - P.x); e.kx = Math.cos(a) * 520; e.ky = Math.sin(a) * 520; dealDmg(e, perfect ? 1.2 : .5, { kb: 0, stop: 0, noCounter: 1 }) }
 function drawFoe(e) {
   if (e.d.draw) return e.d.draw(e);
-  const d = e.d, k = e.dead ? e.deadT / .45 : 1, wind = e.st === "wind";
+  const d = e.d; let k = e.dead ? e.deadT / .45 : 1; const wind = e.st === "wind";
   if (e.under && !e.dead) { // burrowed: only a moving mound of earth or snow shows
     const w = e.r + 6 + Math.sin(e.anim * 14) * 2; cx.fillStyle = d.col2; cx.beginPath(); cx.ellipse(Math.round(e.x), Math.round(e.y - 3), w, 7, 0, 0, 6.283); cx.fill();
     cx.fillStyle = d.col; cx.beginPath(); cx.ellipse(Math.round(e.x), Math.round(e.y - 6), w - 4, 5, 0, 0, 6.283); cx.fill(); return;
@@ -223,7 +223,9 @@ function drawFoe(e) {
     if (d.ai === "hop") { cx.fillStyle = "rgba(255,90,90,.25)"; cx.beginPath(); cx.ellipse(P.x, P.y, 30, 16, 0, 0, 6.283); cx.fill() }
   }
   const y = e.y - e.z, sq = wind ? .12 * Math.sin(T * 40) : e.st === "act" && d.ai === "hop" ? -.15 : Math.sin(e.anim * 6) * .04;
-  const anim = e.st === "wind" || e.st === "act" ? "attack" : e.st === "chase" ? "move" : "idle", fr = e.st === "wind" ? { frame: e.t > .2 ? 0 : 1 } : e.st === "act" ? { frame: 2 } : {};
+  const sa = SPR[e.type] ? SPR[e.type].anims : {}, die = e.dead && sa.death, hurt = !e.dead && e.flash > 0 && sa.hurt && e.st !== "wind";
+  const anim = die ? "death" : hurt ? "hurt" : e.st === "wind" || e.st === "act" ? "attack" : e.st === "chase" ? "move" : "idle", fr = die ? { frame: Math.floor((1 - k) * sa.death.frames) } : e.st === "wind" ? { frame: e.t > .2 ? 0 : 1 } : e.st === "act" ? { frame: 2 } : {};
+  if (die) k = 1; // the death row plays instead of the fade
   if (e.dead) cx.globalAlpha = k;
   const o = Object.assign({ sq, white: e.flash > 0 || (wind && Math.floor(T * 16) % 2 === 0 && e.t < .25) }, fr);
   if (!drawSpr(e.type, anim, e.anim, e.x, y, e.face < 0, o)) drawFoeFallback(e, y, sq, o.white);
