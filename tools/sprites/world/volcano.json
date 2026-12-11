@@ -31,8 +31,60 @@
    "ms": 200
   }
  },
- "props": [],
- "prop_info": {},
+ "props": [
+  {
+   "file": "volcano-props-1-px.png",
+   "min": 20,
+   "gap": 1,
+   "foot": true,
+   "names": [
+    "tree-charred",
+    "basalt-column",
+    "lava-rock",
+    "crystal-red",
+    "-",
+    "-",
+    "ash-tuft",
+    "vent*4"
+   ]
+  }
+ ],
+ "prop_info": {
+  "tree-charred": {
+   "foot": [
+    24,
+    10
+   ]
+  },
+  "basalt-column": {
+   "foot": [
+    50,
+    16
+   ]
+  },
+  "lava-rock": {
+   "foot": [
+    60,
+    20
+   ]
+  },
+  "crystal-red": {
+   "foot": [
+    36,
+    12
+   ]
+  },
+  "ash-tuft": {
+   "flat": true
+  },
+  "vent": {
+   "foot": [
+    50,
+    16
+   ],
+   "ms": 140
+  }
+ },
  "face": {
   "cliff": {
    "file": "volcano-faces-64-px.png",

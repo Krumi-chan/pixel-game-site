@@ -245,7 +245,7 @@ def build(cfg_path):
         frames = {}  # name -> list of images
         for sh in cfg["props"]:
             im = img(sh["file"])
-            parts = split_props(im, [], sh.get("min", 40), sh.get("gap", 3))
+            parts = split_props(im, [], sh.get("min", 40), sh.get("gap", 3), sh.get("foot", False))
             names = []
             for n in sh["names"]:
                 k = n.split("*"); names += [k[0]] * (int(k[1]) if len(k) > 1 else 1)
@@ -275,7 +275,7 @@ def build(cfg_path):
         print("props", atlas.size, sorted(pj))
 
 
-def split_props(im, names, min_px=40, gap=3):
+def split_props(im, names, min_px=40, gap=3, foot=False):
     a = np.asarray(im.convert("RGBA")); op = a[..., 3] > 0
     h, w = op.shape
     # Grow by `gap` so detached bits of one prop (leaves, sparks) stay with it.
@@ -296,8 +296,14 @@ def split_props(im, names, min_px=40, gap=3):
                             lab[yy, xx] = n; st.append((yy, xx))
                 if cnt >= min_px: boxes.append((y0, x0, y1, x1, n))
     # Reading order: group into rows by vertical centre.
-    boxes.sort(key=lambda b: (b[0] + b[2]) / 2)
-    rows = []
+    if foot:  # rows share a baseline: group by bottom edge (tall smoke etc. does not split a row)
+        boxes.sort(key=lambda b: b[2]); rows = []
+        for b in boxes:
+            if rows and b[2] - rows[-1][0][2] < 16: rows[-1].append((*b, 0))
+            else: rows.append([(*b, 0)])
+        boxes = []
+    else: boxes.sort(key=lambda b: (b[0] + b[2]) / 2)
+    rows = rows if foot else []
     for b in boxes:
         if rows and abs((b[0] + b[2]) / 2 - rows[-1][-1][5]) < (b[2] - b[0]) / 2 + 8: rows[-1].append((*b, rows[-1][-1][5]))
         else: rows.append([(*b, (b[0] + b[2]) / 2)])
