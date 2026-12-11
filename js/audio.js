@@ -199,7 +199,8 @@ const AUDIO = (() => {
   function bossTheme() { const id = bossId(); return THEMES.includes(`boss-${id}`) ? `boss-${id}` : 'boss-generic'; }
 
   function music(name, { fade = 1.2 } = {}) {
-    if (name === 'boss') name = bossTheme();
+    // boss-generic too: worldboss.js asks for it for bosses it has no theme for, though some now have their own.
+    if (name === 'boss' || name === 'boss-generic') name = bossTheme();
     if (name && !LOOPS.includes(name)) return;
     if (!ctx) { wantMusic = name; return; }
     if (cur ? cur.name === name : !name) return;
