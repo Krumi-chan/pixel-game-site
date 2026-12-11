@@ -1,0 +1,223 @@
+{
+ "area": "meadows",
+ "src": "~/er-local/art-raw/v2/world/meadows",
+ "seed": 1,
+ "ground": {
+  "floor": {
+   "file": "meadows-ground-px.png",
+   "box": 0
+  },
+  "floor2": {
+   "file": "meadows-ground-px.png",
+   "box": 1
+  },
+  "path": {
+   "file": "meadows-ground-px.png",
+   "box": 2
+  },
+  "rock": {
+   "file": "meadows-ground-px.png",
+   "box": 3
+  },
+  "woods": {
+   "file": "meadows-ground-px.png",
+   "box": 4
+  }
+ },
+ "anim": {
+  "water": {
+   "file": "meadows-ground-px.png",
+   "box": 5,
+   "ms": 180
+  }
+ },
+ "props": [
+  {
+   "file": "meadows-props-1-px.png",
+   "min": 20,
+   "names": [
+    "tree-oak",
+    "tree-birch",
+    "tree-dead",
+    "bush",
+    "stump",
+    "log",
+    "mushrooms",
+    "flowers",
+    "grass-tuft"
+   ]
+  },
+  {
+   "file": "common-props-px.png",
+   "min": 20,
+   "gap": 1,
+   "names": [
+    "ruin-pillar",
+    "ruin-wall",
+    "cave-mouth",
+    "tent",
+    "rock-l",
+    "rock-m",
+    "palisade",
+    "banner",
+    "crate",
+    "lantern-post",
+    "rock-s",
+    "bones",
+    "pebbles",
+    "campfire*4"
+   ]
+  }
+ ],
+ "prop_info": {
+  "tree-oak": {
+   "foot": [
+    22,
+    10
+   ]
+  },
+  "tree-birch": {
+   "foot": [
+    12,
+    8
+   ]
+  },
+  "tree-dead": {
+   "foot": [
+    18,
+    8
+   ]
+  },
+  "bush": {
+   "foot": [
+    26,
+    8
+   ]
+  },
+  "stump": {
+   "foot": [
+    22,
+    8
+   ]
+  },
+  "log": {
+   "foot": [
+    56,
+    10
+   ]
+  },
+  "mushrooms": {
+   "flat": true
+  },
+  "flowers": {
+   "flat": true
+  },
+  "grass-tuft": {
+   "flat": true
+  },
+  "ruin-pillar": {
+   "foot": [
+    30,
+    12
+   ]
+  },
+  "ruin-wall": {
+   "foot": [
+    100,
+    14
+   ]
+  },
+  "cave-mouth": {
+   "foot": [
+    120,
+    20
+   ]
+  },
+  "tent": {
+   "foot": [
+    50,
+    14
+   ]
+  },
+  "rock-l": {
+   "foot": [
+    56,
+    14
+   ]
+  },
+  "rock-m": {
+   "foot": [
+    32,
+    10
+   ]
+  },
+  "rock-s": {
+   "foot": [
+    18,
+    6
+   ]
+  },
+  "palisade": {
+   "foot": [
+    56,
+    8
+   ]
+  },
+  "banner": {
+   "foot": [
+    8,
+    6
+   ]
+  },
+  "crate": {
+   "foot": [
+    24,
+    10
+   ]
+  },
+  "lantern-post": {
+   "foot": [
+    8,
+    6
+   ]
+  },
+  "bones": {
+   "flat": true
+  },
+  "pebbles": {
+   "flat": true
+  },
+  "campfire": {
+   "foot": [
+    30,
+    10
+   ],
+   "ms": 120
+  }
+ },
+ "face": {
+  "cliff": {
+   "file": "meadows-faces-64-px.png",
+   "box": [
+    14,
+    63,
+    354,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  },
+  "woods": {
+   "file": "meadows-faces-64-px.png",
+   "box": [
+    14,
+    127,
+    354,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  }
+ },
+ "dim": 0.94
+}

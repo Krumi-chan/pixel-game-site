@@ -1,0 +1,99 @@
+{
+ "area": "city",
+ "src": "~/er-local/art-raw/v2/world/city",
+ "seed": 1,
+ "ground": {
+  "floor": {
+   "file": "city-ground-px.png",
+   "box": 0
+  },
+  "floor2": {
+   "file": "city-ground-px.png",
+   "box": 1
+  },
+  "path": {
+   "file": "city-ground-px.png",
+   "box": 2
+  },
+  "garden": {
+   "file": "city-ground-px.png",
+   "box": 4
+  }
+ },
+ "anim": {
+  "water": {
+   "file": "city-ground-px.png",
+   "box": 3,
+   "ms": 180
+  }
+ },
+ "dim": 0.8,
+ "props": [
+  {
+   "file": "city-props-1-px.png",
+   "min": 20,
+   "gap": 1,
+   "names": [
+    "statue",
+    "-",
+    "fountain",
+    "stall-1",
+    "stall-2",
+    "well",
+    "lamp",
+    "planter",
+    "bench"
+   ]
+  }
+ ],
+ "prop_info": {
+  "statue": {
+   "foot": [
+    40,
+    14
+   ]
+  },
+  "fountain": {
+   "foot": [
+    150,
+    50
+   ]
+  },
+  "stall-1": {
+   "foot": [
+    120,
+    30
+   ]
+  },
+  "stall-2": {
+   "foot": [
+    110,
+    30
+   ]
+  },
+  "well": {
+   "foot": [
+    50,
+    18
+   ]
+  },
+  "lamp": {
+   "foot": [
+    8,
+    6
+   ]
+  },
+  "planter": {
+   "foot": [
+    40,
+    14
+   ]
+  },
+  "bench": {
+   "foot": [
+    56,
+    10
+   ]
+  }
+ }
+}

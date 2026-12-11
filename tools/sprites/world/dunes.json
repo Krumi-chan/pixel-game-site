@@ -1,0 +1,50 @@
+{
+ "area": "dunes",
+ "src": "~/er-local/art-raw/v2/world/dunes",
+ "seed": 1,
+ "ground": {
+  "floor": {
+   "file": "dunes-ground-px.png",
+   "box": 0
+  },
+  "floor2": {
+   "file": "dunes-ground-px.png",
+   "box": 1
+  },
+  "path": {
+   "file": "dunes-ground-px.png",
+   "box": 2
+  },
+  "rock": {
+   "file": "dunes-ground-px.png",
+   "box": 3
+  },
+  "mud": {
+   "file": "dunes-ground-px.png",
+   "box": 5
+  }
+ },
+ "anim": {
+  "water": {
+   "file": "dunes-ground-px.png",
+   "box": 4,
+   "ms": 180
+  }
+ },
+ "dim": 0.7,
+ "props": [],
+ "prop_info": {},
+ "face": {
+  "cliff": {
+   "file": "dunes-faces-64-px.png",
+   "box": [
+    14,
+    0,
+    354,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  }
+ }
+}
