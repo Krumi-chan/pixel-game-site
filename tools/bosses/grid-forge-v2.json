@@ -5,8 +5,8 @@
  "sheets": [
   {
    "file": "forge-id.png",
-   "cell": 157,
-   "base": 138,
+   "cell": 188,
+   "base": 166,
    "rows": [
     [
      "idle",
@@ -136,8 +136,8 @@
   },
   {
    "file": "forge-atk-1.png",
-   "cell": 157,
-   "base": 138,
+   "cell": 188,
+   "base": 166,
    "rows": [
     [
      "atk-forge",
@@ -179,8 +179,8 @@
   },
   {
    "file": "forge-atk-2.png",
-   "cell": 157,
-   "base": 138,
+   "cell": 188,
+   "base": 166,
    "rows": [
     [
      "atk-lunge",
@@ -234,8 +234,8 @@
   },
   {
    "file": "forge-atk-3.png",
-   "cell": 157,
-   "base": 138,
+   "cell": 188,
+   "base": 166,
    "rows": [
     [
      "atk-bare",
@@ -289,8 +289,8 @@
   },
   {
    "file": "forge-atk-4.png",
-   "cell": 157,
-   "base": 138,
+   "cell": 188,
+   "base": 166,
    "rows": [
     [
      "move-spear",
@@ -344,8 +344,8 @@
   },
   {
    "file": "forge-atk-5.png",
-   "cell": 157,
-   "base": 138,
+   "cell": 188,
+   "base": 166,
    "rows": [
     [
      "atk-throw",
@@ -399,8 +399,8 @@
   },
   {
    "file": "forge-atk-6.png",
-   "cell": 157,
-   "base": 138,
+   "cell": 188,
+   "base": 166,
    "rows": [
     [
      "atk-sthrow",
@@ -454,7 +454,7 @@
   },
   {
    "file": "forge-fx-1.png",
-   "cell": 157,
+   "cell": 188,
    "base": "f0",
    "rows": [
     [
@@ -469,7 +469,7 @@
       5
      ],
      {
-      "sc": 1.4
+      "sc": 1.17
      }
     ],
     [
@@ -483,7 +483,7 @@
       4
      ],
      {
-      "sc": 1.25
+      "sc": 1.04
      }
     ],
     [
@@ -495,15 +495,15 @@
       5
      ],
      {
-      "sc": 1.5
+      "sc": 1.25
      }
     ]
    ]
   },
   {
    "file": "forge-fx-1.png",
-   "cell": 157,
-   "base": 78,
+   "cell": 188,
+   "base": 94,
    "rows": [
     [
      "fx-sparks",
@@ -524,14 +524,14 @@
       3
      ],
      {
-      "sc": 1.4
+      "sc": 1.17
      }
     ]
    ]
   },
   {
    "file": "forge-fx-2.png",
-   "cell": 157,
+   "cell": 188,
    "base": "f0",
    "rows": [
     [
@@ -547,8 +547,8 @@
   },
   {
    "file": "forge-fx-2.png",
-   "cell": 157,
-   "base": 78,
+   "cell": 188,
+   "base": 94,
    "rows": [
     [
      "fx-heat",
