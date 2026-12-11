@@ -177,7 +177,12 @@
     const gs = gearSp(w);
     if (gs) { // held up and tilted forward; dual daggers: a mirrored twin in the other hand
       if (GEAR.weapons[w].type === "dagger") blitUp(g, gs, hx - 11, hy + 1, -.5, true);
-      blitUp(g, gs, hx, hy, .4, false, longK(w)); return true;
+      blitUp(g, gs, hx, hy, .4, false, longK(w));
+      if (gs.glow && P.chgOn) { // v2 charge: accent outline brightening with the level, near-white flicker at full (tools/hero/build_weapons_v2.py)
+        g.save(); g.globalAlpha = [.45, .75, 1][P.chg] ?? 1; blitUp(g, { r: gs.glow, g: gs.g }, hx, hy, .4, false);
+        if (P.chg === 2 && T % .25 < .06) { g.globalAlpha = .8; blitUp(g, { r: gs.flash, g: gs.g }, hx, hy, .4, false) } g.restore();
+      }
+      return true;
     }
     const sp = sprite(w); if (!sp) return false;
     blit(g, sp, hx, hy, w === "bow" ? 0 : -Math.PI / 2 + .45, look(w).sc); return true;

@@ -1,0 +1,22 @@
+{
+  "about": "Eternal Realms v2 master palette. Every ramp runs dark to light and is hue-shifted: shadows cooler (toward blue/violet), lights warmer (toward yellow). Sprites snap to these colours with tools/hero/v2_raw.py. See the V2 style bible.",
+  "ramps": {
+    "outline": ["#0b0910", "#120e1a"],
+    "shade": ["#1b1626", "#2a2338", "#3d344c", "#564b63", "#76697e", "#9d8f9c", "#c7b9bd"],
+    "cloak": ["#1e0c1a", "#341325", "#521c2f", "#73293a", "#953d45", "#b65a52"],
+    "skin": ["#3a2230", "#673d45", "#99625c", "#c48e77", "#e2b896"],
+    "steel": ["#161a28", "#262d40", "#3d4759", "#5e6a7d", "#8a96a5", "#b9c3c9", "#e2e9e6"],
+    "leather": ["#211612", "#36251d", "#53392a", "#74533a", "#97734f"],
+    "gold": ["#3f2a17", "#6e4a22", "#a37632", "#d2a64e", "#f0d488"],
+    "moss": ["#141a18", "#1f2a24", "#2f3d31", "#44533e", "#5f6c4c", "#828a5e"],
+    "stone": ["#17151c", "#24212b", "#35313d", "#4a4552", "#635c69", "#837a85"],
+    "accent_amber": ["#7a3a12", "#c8661e", "#f29a32", "#ffc65a", "#ffe9a6"],
+    "fx_player": ["#8c3a24", "#c8693a", "#f2b85a", "#ffe9a8", "#fffbea"],
+    "fx_fire": ["#5e1a26", "#b8342e", "#f0743a", "#ffc061", "#fff1c2"],
+    "fx_frost": ["#23395f", "#3b7aa8", "#6fc3d8", "#bdf0f2", "#f4ffff"],
+    "fx_storm": ["#2a2366", "#5442b8", "#8a7cf0", "#c9c4ff", "#fbfaff"],
+    "fx_shadow": ["#1a0b2a", "#3a1a5c", "#6e3aa0", "#b07ad8", "#f2d9ff"],
+    "fx_blood": ["#2d0f13", "#562d3a", "#8c2b3a", "#d24a4f", "#ff9a8a"],
+    "fx_dust": ["#3a3036", "#5a4c4c", "#7e6c66", "#a39184", "#c9b8a4"]
+  }
+}

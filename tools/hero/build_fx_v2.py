@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""v2 effect sheets: a processed 6 x 4 effect sheet -> assets/fx/v2-<name>.png + its entries ("wpp": 1).
+
+    python3 tools/hero/build_fx_v2.py fx-a ~/er-local/art-raw/v2/fx/fx-a.png [--fps 18]
+
+The sheet is the v2_raw.py output of a ChatGPT effect sheet: 6 frames per row, 4 rows, every effect drawn round the
+cell centre (the pivot: the hand for slashes, the hit point for sparks), facing right. ROWS names the effects each
+row becomes; an id that already exists in assets/fx/{pixelfx,spritefx,combat}.json is replaced in that file (the
+names the combat code plays stay the same), a new one goes to combat.json.
+ext = half the row's reach in art px: callers size a smear as scale = reach / ext with v1 scales, and js/fx.js draws
+a wpp 1 sheet at half the caller's scale, so the drawn reach matches the hit's range.
+"""
+import argparse, json, os
+from PIL import Image
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+FX = os.path.join(REPO, "assets/fx")
+ROWS = {  # (ids, fps, how) per row. how: "slash" = pivot at the left middle of the row's drawings (the arc's base,
+    # where the hand is), "centre" = the cell centre (sparks, stars); "-m" mirrors the row left-right first (ChatGPT
+    # drew the crescent bulging toward the hero)
+    "fx-a": [(["gs-sword-l", "gs-spear-h"], 18, "slash-m"), (["gs-sword-h", "gs-sword-c"], 16, "slash"),
+             (["gs-great-l", "gs-great-c"], 15, "slash-m"), (["gs-spear-l"], 18, "slash")],
+    "fx-b": [(["gs-dagger-l"], 20, "slash"), (["gs-dagger-h"], 18, "slash"),
+             (["hit-spark", "hit-sword", "hit-dagger", "hit-spear", "hit-axe", "hit-mace"], 20, "centre"),
+             (["crit-star", "charge-full", "crit-sword", "crit-dagger", "crit-spear", "crit-axe", "crit-mace"], 16, "centre")],
+}
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("name", choices=ROWS); ap.add_argument("sheet")
+    a = ap.parse_args()
+    im = Image.open(a.sheet).convert("RGBA"); C = im.width // 6; CH = im.height // 4
+    rel = "assets/fx/v2-%s.png" % a.name
+    files = {f: json.load(open(os.path.join(FX, f + ".json"))) for f in ("pixelfx", "spritefx", "combat")}; touched = set()
+    for r, (ids, fps, how) in enumerate(ROWS[a.name]):
+        if how.endswith("-m"):
+            for f in range(6):
+                b = (f * C, r * CH, (f + 1) * C, (r + 1) * CH); im.paste(im.crop(b).transpose(Image.FLIP_LEFT_RIGHT), b[:2])
+        box = None
+        for f in range(6):
+            b = im.crop((f * C, r * CH, (f + 1) * C, (r + 1) * CH)).getbbox()
+            if b: box = b if not box else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+        box = box or (0, 0, C, CH)
+        pv = [box[0], (box[1] + box[3]) // 2] if how.startswith("slash") else [C // 2, CH // 2]
+        reach = max(1, box[2] - pv[0])
+        for i in ids:
+            m = {"id": i, "file": rel, "w": C, "h": CH, "cols": 6, "row": r, "frames": 6, "fps": fps, "loop": False,
+                 "pivot": pv, "speed": 1, "act": None, "wpp": 1, "ext": max(1, reach // 2)}
+            home = next((f for f, j in files.items() if i in j), "combat"); files[home][i] = m; touched.add(home)
+        print(a.name, "row", r, ids[0], "pivot", pv, "reach", reach)
+    im.save(os.path.join(REPO, rel))
+    for f in touched: json.dump(files[f], open(os.path.join(FX, f + ".json"), "w"), indent=1)
+
+main()
