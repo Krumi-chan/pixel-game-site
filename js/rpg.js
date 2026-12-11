@@ -117,7 +117,7 @@ const RPG = (() => {
       atk: (1 + .015 * s.str + .05 * rank("keen") + .02 * attuned("w")) * (lowHp ? 1 + .12 * rank("fury") : 1) * (now < B.edge ? 1.3 : 1),
       crit: .003 * s.dex + .03 * rank("cruel") + (now < B.opp ? .15 : 0),
       mhp: 6 * ((me.lv || 1) - 1) + 4 * s.vit, mhpK: 1 + .05 * rank("hide"), mmp: 2 * ((me.lv || 1) - 1) + 2 * s.ene,
-      def: 6 * rank("steady"), spd: (1 + .005 * Math.min(30, s.dex) + .03 * rank("swift") + .02 * attuned("g")) * (now < B.tail ? 1.2 : 1) * (now < B.phase ? 1.35 : 1),
+      def: 6 * rank("steady"), spd: Math.min(1.25, 1 + .005 * Math.min(30, s.dex) + .03 * rank("swift") + .02 * attuned("g")) * (now < B.tail ? 1.2 : 1) * (now < B.phase ? 1.35 : 1), // passive speed capped at +25% (balance pass 11 Dec)
       dr: 1 - (1 - .05 * rank("will")) * (1 - .02 * attuned("b")) * (now < B.stone ? .5 : 1),
       steal: .02 * rank("thirst"), mpHit: .6 * rank("flow"), dashCd: 1 - .15 * rank("wind"), dashes: rank("light") ? 1 : 0,
       spellK: 1 + .015 * s.ene
@@ -292,7 +292,8 @@ const RPG = (() => {
     const s = base.apply(this, arguments); if (!me.sp) return s; const m = mods();
     s.mhp = Math.round((s.mhp + m.mhp) * m.mhpK); s.mmp = Math.round(s.mmp + m.mmp); s.atk *= m.atk; s.crit = (s.crit || 0) + m.crit; s.def = (s.def || 0) + m.def; s.spd = (s.spd || 1) * m.spd;
     s.spellK = m.spellK; if (s.dashT) s.dashT *= m.dashCd;
-    if (m.dashes && s.g && s.g.mod) s.g = Object.assign({}, s.g, { mod: Object.assign({}, s.g.mod, { dashes: s.g.mod.dashes + m.dashes }) }); // copy: gear.stats() may be shared
+    // Second Wind and Light Step act on the gear mods game.js reads when dashing (dashCd: the refill lock, dashes: the chain). A copy: gear.stats() may be shared.
+    if ((m.dashes || m.dashCd !== 1) && s.g && s.g.mod) s.g = Object.assign({}, s.g, { mod: Object.assign({}, s.g.mod, { dashes: s.g.mod.dashes + m.dashes, dashCd: s.g.mod.dashCd * m.dashCd }) });
     return s;
   });
   wrap("dealDmg", base => function (e, mult, o) {
