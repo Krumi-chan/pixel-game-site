@@ -41,7 +41,8 @@ const AUDIO = (() => {
   const LOOPS = ['title', 'hub', 'grassland', 'snow', 'volcano', 'desert', 'boss', 'victory', ...AMBS];
   // Boss themes, synthesized in-house (tools/sfx/music.cx.js): OGG Vorbis with an MP3 fallback, seamless loops.
   // music('boss') plays the theme of the boss being fought (activeBoss, js/foes.js), or boss-generic.
-  const THEMES = ['boss-golem', 'boss-dragon', 'boss-stag', 'boss-pharaoh', 'boss-wraith', 'boss-keys', 'boss-generic'];
+  const THEMES = ['boss-golem', 'boss-dragon', 'boss-stag', 'boss-pharaoh', 'boss-wraith', 'boss-keys', 'boss-goose', 'boss-widow',
+    'boss-ashknight', 'boss-hierophant', 'boss-generic'];
   LOOPS.push(...THEMES);
   // Big hits duck the music 3.5 dB for a moment, so they read without the music dropping out.
   const DUCK = new Set(['hit-heavy', 'charge-release', 'boss-slam', 'parry', 'dash-perfect', 'hit-crit', 'boss-respawn', 'stagger',

@@ -274,3 +274,106 @@ const HALL = () => [chorus({ mix: 0.25 }), reverb({ size: 0.75, damp: 0.45, mix:
     track("brass", B(rest(8), call, call, call.map((b) => b.replace(/([A-G]#?b?)(\d)/g, (m, n, o) => n + (+o + 1))), call, rest(8))),
     track("choir", B(rest(16), rep(pads.map((p) => p.replace(/3/g, "4")), 2), rest(8))))
 }
+
+// ================================================================ v2 (Dec 2026): the four new bosses
+inst("organ", (f, d) => [                                     // cathedral organ (hierophant): stacked octaves and a fifth
+  tone({ wave: "square", duty: 0.5, freq: f, dur: d, env: [0.06, 0.2, 0.9, 0.5], filter: { type: "lp", cutoff: 1500 }, vol: 0.07, pan: -0.3 }),
+  tone({ wave: "saw", freq: f * 2, dur: d, env: [0.08, 0.2, 0.85, 0.5], filter: { type: "lp", cutoff: 2200 }, vol: 0.04, pan: 0.3 }),
+  tone({ wave: "triangle", freq: f * 1.5, dur: d, env: [0.08, 0.2, 0.85, 0.5], vol: 0.04 }),
+  tone({ wave: "sine", freq: f / 2, dur: d, env: [0.1, 0.2, 0.9, 0.5], vol: 0.06 }),
+])
+inst("toll", (f, d, a) => [                                   // a great bell tolling (ashknight, hierophant)
+  tone({ wave: "fm", fm: { ratio: 2.41, index: 4, decay: 1.4 }, freq: f, dur: 0.1, env: [0.001, 2.2, 0, 2.4], vol: a ? 0.2 : 0.14 }),
+  tone({ wave: "sine", freq: f / 2, dur: 0.1, env: [0.002, 2.6, 0, 2.6], vol: 0.12 }),
+])
+const up1 = (bars) => bars.map((b) => b.replace(/([A-G]#?b?)(\d)/g, (m, n, o) => n + (+o + 1)))
+
+// ---------------------------------------------------------------- Honk Lord: 132 bpm, G minor, a lurching grotesque march
+// Motif: two blunt honks on G then a lunge up to D and a fall through C - Bb - A: the bully of the meadows.
+{
+  STEPS = 16
+  const oom = (r, f) => `${r}! . ${f} . ${r} . ${f} . ${r}! . ${f} . ${r} ${f} ${r} .`
+  const ooms = [oom("G1", "D2"), oom("G1", "D2"), oom("Eb2", "Bb2"), oom("D2", "A2")]
+  const pz = (a, b, c) => `. ${a} . ${b} . ${a} . ${c} . ${a} . ${b} . ${c} . ${b}`
+  const pzs = [pz("G3", "Bb3", "D4"), pz("G3", "Bb3", "D4"), pz("G3", "Bb3", "Eb4"), pz("F#3", "A3", "D4")]
+  const honk = ["G3! . G3! . . . D4! - - - C4 - Bb3 - A3 -", "G3 - - - . . . . F#3! - - - . . . .",
+    "G3! . G3! . . . Bb3! - - - D4 - Eb4 - D4 -", "C4! - Bb3 - A3 - G3 - F#3! - - - D3 - - -"]
+  const tk = ["G1! . . . G1 . . . G1! . . . G1 . G1 .", "G1! . . . G1 . . . G1! . . G1 G1! . G1 G1"]
+  song("boss-goose", { bpm: 132, bars: 32, vol: 0.45, fx: HALL() },
+    track("bassaw", B(rep(ooms, 8))),
+    track("sub", B(rep([held("G0"), held("G0"), held("Eb1"), held("D1")], 8))),
+    track("pluck", B(rep(pzs, 8))),
+    track("taiko", B(rep(tk, 16))),
+    track("snr", B(rest(4), rep(". . . . X . . . . . . . X . . .", 20), rep(". . . . X . . X . . . . X . X X", 8))),
+    track("brass", B(rest(8), honk, honk, rest(4), up1(honk), honk, rest(4))),
+    track("str", B(rest(16), rep(["G2! . G2 . D3 . G2 . Bb2! . G2 . D3 . G2 .", "Eb2! . Eb2 . Bb2 . Eb2 . D2! . D2 . A2 . F#2 ."], 6), rest(4))),
+    track("choir", B(rest(24), held(chord("Gm", 4)), held(chord("Gm", 4)), held(chord("Eb", 4)), held("D4+F#4+A4"), rest(4))))
+}
+
+// ---------------------------------------------------------------- Glass Widow: 108 bpm, F# minor, brittle and creeping
+// Motif: a chromatic creep F# - G - F# - E# - F#, then a leap to C#: legs on glass. Bells spin the web.
+{
+  STEPS = 16
+  const web = (a, b, c, d) => `${a}! ${b} ${c} ${d} ${c} ${b} ${a} ${b} ${c} ${d} ${c} ${b} ${a} ${c} ${b} ${d}`
+  const webs = [web("F#5", "A5", "C#6", "G6"), web("F#5", "A5", "C#6", "F#6"), web("D5", "F#5", "A5", "D6"), web("C#5", "E#5", "G#5", "C#6")]
+  const creep = ["F#4! - G4 - F#4 - E#4 - F#4 - - - C#5! - - -", "D5 - C#5 - B4 - A4 - G#4 - - - E#4 - - -",
+    "F#4! - G4 - F#4 - E#4 - F#4 - A4 - C#5 - D5 -", "C#5! - - - - - - - E#4 - - - - - - -"]
+  const pads = [held("F#2+A2+C#3"), held("G2+B2+D3"), held("D2+F#2+A2"), held("C#2+E#2+G#2")]
+  const tick = ". x . . x . x . . x . . x . x x"
+  const crawl = (r) => `${r}! . . ${r} . . ${r} . . ${r} . . ${r} . ${r} .`
+  song("boss-widow", { bpm: 108, bars: 32, vol: 0.5, fx: [chorus({ mix: 0.3 }), reverb({ size: 0.85, damp: 0.3, mix: 0.26 }), limiter({ ceiling: 0.9 })] },
+    track("bell", B(rep(webs, 8)), { vol: 0.8 }),
+    track("pad", B(rep(pads, 8))),
+    track("sub", B(rep([held("F#0"), held("G0"), held("D1"), held("C#1")], 8))),
+    track("hat", B(rep(tick, 32)), { vol: 0.35 }),
+    track("str", B(rest(8), rep(["F#2", "G2", "D2", "C#2"].map(crawl), 6))),
+    track("trem", B(rest(8), rep(pads.map((p) => p.replace(/(\d)/g, (o) => +o + 1)), 2), rest(8), rep(pads.map((p) => p.replace(/(\d)/g, (o) => +o + 1)), 2))),
+    track("choir", B(rest(8), creep, creep, rest(4), up1(creep), creep)),
+    track("taiko", B(rest(16), rep(["F#1! . . . . . . . . . F#1 . . . . .", "F#1! . . . . . F#1 . . . F#1 . F#1 . . ."], 8))))
+}
+
+// ---------------------------------------------------------------- Penitent Ashknight: 72 bpm, C phrygian, a funeral march in armour
+// Motif: C - Db - C, a fall to G, then Ab - G - F - Eb - Db - C: a knight walking his penance. A great bell tolls each bar.
+{
+  STEPS = 16
+  const march = (r) => `${r}! . . . ${r} . . ${r} ${r}! . . . ${r} . . .`
+  const marches = ["C2", "C2", "Ab1", "G1"].map(march)
+  const dirge = ["C3! - - - Db3 - - - C3 - - - G2! - - -", "Ab2 - - - G2 - - - F2 - - - G2 - - -",
+    "C3! - - - Db3 - - - Eb3 - - - F3! - - -", "Eb3 - Db3 - C3 - - - Db3! - - - C3 - - -"]
+  const pads = [held(chord("Cm", 3)), held("Db3+F3+Ab3"), held("Ab2+C3+Eb3"), held("G2+B2+D3")]
+  const tk = ["C2! . . . . . . . C2! . . . C2 . . .", "C2! . . . . . . . C2! . . C2 C2! . C2 ."]
+  song("boss-ashknight", { bpm: 72, bars: 24, vol: 0.5, fx: HALL() },
+    track("toll", B(rep("C3! . . . . . . . . . . . . . . .", 24))),
+    track("str", B(rep(marches, 6))),
+    track("sub", B(rep([held("C1"), held("Db1"), held("Ab0"), held("G0")], 6))),
+    track("pad", B(rep(pads, 6))),
+    track("taiko", B(rep(tk, 12))),
+    track("anvil", B(rest(8), rep(". . . . . . . . . . . . C6 . . .", 8), rep(". . . . C6 . . . . . . . C6! . . .", 8))),
+    track("brass", B(rest(4), dirge, dirge, up1(dirge), dirge, rest(4))),
+    track("choir", B(rest(12), held("C4+Eb4+G4"), held("Db4+F4+Ab4"), held("C4+Eb4+Ab4"), held("B3+D4+G4"),
+      held("C4+Eb4+G4"), held("Db4+F4+Ab4"), held("Eb4+G4+C5"), held("D4+G4+B4"), rest(4))),
+    track("snr", B(rest(16), rep(". . . . . . . . X . . . . . . .", 8))))
+}
+
+// ---------------------------------------------------------------- Pale Hierophant: 96 bpm, E minor, organ and choir, the last rite
+// Motif: E - F - E (a half-step prayer), up to B, C - B - A - G - F#: sung by the choir over the organ.
+{
+  STEPS = 16
+  const organs = [held("E2+B2+E3+G3"), held("F2+C3+F3+A3"), held("C2+G2+C3+E3"), held("B1+F#2+B2+D#3")]
+  const rite = ["E4! - - - F4 - - - E4 - - - B4! - - -", "C5 - - - B4 - - - A4 - G4 - F#4 - - -",
+    "E4! - - - F4 - - - G4 - - - A4! - B4 -", "C5! - - - B4 - - - - - - - D#4 - - -"]
+  const arp = (a, b, c) => `${a}! ${b} ${c} ${b} ${a} ${b} ${c} ${b} ${a}! ${b} ${c} ${b} ${a} ${b} ${c} ${b}`
+  const arps = [arp("E3", "G3", "B3"), arp("F3", "A3", "C4"), arp("C3", "E3", "G3"), arp("B2", "D#3", "F#3")]
+  const pulse = (r) => `${r}! . ${r} . ${r} . ${r} . ${r}! . ${r} . ${r} . ${r} ${r}`
+  const tk = ["E1! . . . . . E1 . E1! . . . . . . .", "E1! . . . . . E1 . E1! . . E1 . . E1 E1"]
+  song("boss-hierophant", { bpm: 96, bars: 32, vol: 0.5, fx: [chorus({ mix: 0.2 }), reverb({ size: 0.95, damp: 0.4, mix: 0.3 }), limiter({ ceiling: 0.9 })] },
+    track("organ", B(rep(organs, 8))),
+    track("sub", B(rep([held("E0"), held("F0"), held("C1"), held("B0")], 8))),
+    track("toll", B(rep(["E3! . . . . . . . . . . . . . . .", rest(1)[0]], 16))),
+    track("choir", B(rest(4), rite, rite, rest(4), up1(rite), rite, rest(4))),
+    track("arp", B(rest(8), rep(arps, 4), rest(4), rep(arps, 1), rest(4))),
+    track("str", B(rest(12), rep(["E2", "F2", "C2", "B1"].map(pulse), 4), rest(4))),
+    track("brass", B(rest(20), rep(["E3! - - - - - - - F3 - - - E3 - - -", "C3! - - - - - - - B2 - - - - - - -"], 4), rest(4))),
+    track("taiko", B(rest(12), rep(tk, 8), rest(4))),
+    track("bell", B(rest(28), rep("B5 . . . E6 . . . . . . . F6 . . .", 4))))
+}

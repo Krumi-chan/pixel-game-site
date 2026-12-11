@@ -17,7 +17,8 @@ in one style and one loudness with no licence bookkeeping.
 Synthesized in-house from code (Dec 2026): no recordings, samples or third-party audio, so no licence conditions and no
 attribution. Written as chirp songs in `tools/sfx/music.cx.js` (chirp, MIT licence, https://github.com/uilianks/chirp) and
 built by `tools/sfx/music.py`, which levels each to the old music's loudness and encodes OGG Vorbis (what `js/audio.js`
-loads) with an MP3 fallback. `boss-golem`, `boss-dragon`, `boss-stag`, `boss-pharaoh`, `boss-wraith`, `boss-keys` and
+loads) with an MP3 fallback. `boss-golem`, `boss-dragon`, `boss-stag`, `boss-pharaoh`, `boss-wraith`, `boss-keys`, `boss-goose`, `boss-widow`,
+`boss-ashknight`, `boss-hierophant` and
 `boss-generic` each loop seamlessly.
 
 ## Other music (`music/`)
