@@ -44,7 +44,9 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("raw"); ap.add_argument("out")
     ap.add_argument("--colors", type=int, default=40); ap.add_argument("--pal", nargs="*", default=[])
     ap.add_argument("--rows", type=int, default=4); ap.add_argument("--cols", type=int, default=6)
-    ap.add_argument("--fx", action="store_true", help="effects sheet: centre each blob group on the cell centre, no feet line")
+    ap.add_argument("--scale", type=float, help="raw px per art px (one factor per boss: write it in NOTES.md)")
+    ap.add_argument("--height", type=int); ap.add_argument("--ref", default="0,0", help="with --height: cell r,c whose drawing becomes H art px tall")
+    ap.add_argument("--fx", action="store_true", help="effects sheet: no feet line, frames stay where drawn (anchor at the cell centre)")
     a = ap.parse_args()
     im = np.asarray(Image.open(a.raw).convert("RGB")).astype(int); H, W, _ = im.shape
     r, g, b = im[..., 0], im[..., 1], im[..., 2]
@@ -96,14 +98,34 @@ def main():
             ys = np.concatenate([bl[0] for bl in cells[k]]); xs = np.concatenate([bl[1] for bl in cells[k]])
             c = k % a.cols
             if a.fx:
-                dy = row * ch + ch // 2 - (ys.min() + ys.max()) // 2
+                dy = 0  # effects keep the model's in-cell placement (a tattering smear must not jump); anchor = cell centre
             else:
                 dy = row * ch + (ch - 30) - (row * ch + feet)  # whole row moved so its median feet sit 30 px above the cell bottom
-            dx = c * cw + cw // 2 - (xs.min() + xs.max()) // 2 if a.fx else 0
+            dx = 0
             ny, nx = ys + dy, xs + dx
             ok = (ny >= row * ch) & (ny < row * ch + ch) & (nx >= c * cw) & (nx < c * cw + cw)
             out[ny[ok], nx[ok]] = rgba[ys[ok], xs[ok]]
+    S = a.scale or 1.0
+    if a.height:
+        r0, c0 = map(int, a.ref.split(",")); al = out[r0 * ch:(r0 + 1) * ch, c0 * cw:(c0 + 1) * cw, 3] > 0
+        ys = np.nonzero(al.any(1))[0]; S = (ys.max() - ys.min() + 1) / a.height
+    if S != 1.0:
+        # One global factor: each output px = most common opaque colour of its S x S source area (transparent if mostly empty).
+        C = round(cw / S); CHh = round(ch * C / cw); res = np.zeros((CHh * a.rows, C * a.cols, 4), np.uint8)
+        for row in range(a.rows):
+            for col in range(a.cols):
+                y0, x0 = row * ch, col * cw
+                for oy in range(CHh):
+                    sy0 = y0 + int(oy * S); sy1 = min(y0 + ch, y0 + int((oy + 1) * S + .999))
+                    for ox in range(C):
+                        sx0 = x0 + int(ox * S); sx1 = min(x0 + cw, x0 + int((ox + 1) * S + .999))
+                        blk = out[sy0:sy1, sx0:sx1].reshape(-1, 4); op = blk[blk[:, 3] > 0]
+                        if len(op) * 2 >= len(blk) and len(op):
+                            v, cnt = np.unique(op.view(np.uint32), return_counts=True)
+                            res[row * CHh + oy, col * C + ox] = np.frombuffer(v[cnt.argmax()].tobytes(), np.uint8)
+        out = res
     Image.fromarray(out).save(a.out)
+    print("scale %.3f cell %d" % (S, round(cw / S)), end=" ")
     print(a.out, (W, H), len({tuple(p) for p in out[out[..., 3] > 0][:, :3]}), "colours")
 
 main()
