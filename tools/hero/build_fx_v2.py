@@ -49,6 +49,8 @@ ROWS = {  # (ids, fps, how) per row. how: "slash" = pivot at the left middle of 
              (["sk-storm-spear"], 18, "slash")],
     "sk-d": [(["sk-pharaoh-scythe"], 10, "centre"), (["sk-wraith-scythe"], 16, "centre"), (["sk-stormhorn-daggers"], 16, "centre"),
              (["sk-sun-daggers"], 14, "centre")],
+    # ultimates on Q, per weapon type (js/game.js ultBody)
+    "ul": [(["ul-sword"], 14, "centre"), (["ul-great"], 12, "centre"), (["ul-spear"], 12, "centre"), (["ul-dagger"], 16, "centre")],
     "fx-e": [(["gs-great-h"], 15, "hand"), (["gs-spear-c"], 18, "centre"), (["gs-dagger-c"], 20, "slash"),
              (["dash-trail"], 20, "centre")],
 }

@@ -1043,5 +1043,81 @@
   "act": null,
   "wpp": 1,
   "ext": 21
+ },
+ "ul-sword": {
+  "id": "ul-sword",
+  "file": "assets/fx/v2-ul.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "ul-great": {
+  "id": "ul-great",
+  "file": "assets/fx/v2-ul.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 12,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "ul-spear": {
+  "id": "ul-spear",
+  "file": "assets/fx/v2-ul.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 12,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "ul-dagger": {
+  "id": "ul-dagger",
+  "file": "assets/fx/v2-ul.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
  }
 }

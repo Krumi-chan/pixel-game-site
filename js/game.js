@@ -832,6 +832,7 @@ function ultBody(st) {
   if (window.UI) UI.banner(u.n, w.accent); relay({ k: "ul", id: w.id });
   ring(P.x, P.y, 10, 220, w.accent, .6, 8); ring(P.x, P.y, 10, 160, "#ffffff", .5, 4); glow(P.x, P.y - 30, 200, lowFx() ? "rgba(255,255,255,.25)" : "rgba(255,255,255,.8)", .5);
   const tx = P.mx ?? P.x, ty = P.my ?? P.y;
+  if (w.type === "spear") fxPlay("ul-spear", tx, ty, { scale: 4 }); else fxPlay("ul-" + w.type, P.x, P.y - (w.type === "great" ? 60 : 26), { scale: 4 }); // v2 ultimate burst (ART-HERO)
   if (w.type === "sword") P.storm = 4;
   else if (w.type === "great") { P.fury = 8; burst(P.x, P.y - 30, 40, ["#ff5a4a", "#ffb0a0", "#ffffff"], 400, .7, 6) }
   else if (w.type === "spear") { FX.play("arrow-rain", tx, ty, { back: true }); HAZ.push({ kind: "rain", x: tx, y: ty, r: 160, life: 3.2, t: 0, tick: 0 }) }
