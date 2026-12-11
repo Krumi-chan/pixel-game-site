@@ -31,8 +31,61 @@
    "ms": 180
   }
  },
- "props": [],
- "prop_info": {},
+ "props": [
+  {
+   "file": "frost-props-1-px.png",
+   "min": 20,
+   "gap": 1,
+   "foot": true,
+   "names": [
+    "pine",
+    "pine-snow",
+    "ice-crystal",
+    "snow-rock",
+    "frost-grass",
+    "snow-mound",
+    "frozen-stump"
+   ]
+  }
+ ],
+ "prop_info": {
+  "pine": {
+   "foot": [
+    20,
+    10
+   ]
+  },
+  "pine-snow": {
+   "foot": [
+    20,
+    10
+   ]
+  },
+  "ice-crystal": {
+   "foot": [
+    36,
+    12
+   ]
+  },
+  "snow-rock": {
+   "foot": [
+    60,
+    20
+   ]
+  },
+  "frost-grass": {
+   "flat": true
+  },
+  "snow-mound": {
+   "flat": true
+  },
+  "frozen-stump": {
+   "foot": [
+    50,
+    16
+   ]
+  }
+ },
  "dim": 0.75,
  "face": {
   "cliff": {
