@@ -46,19 +46,19 @@ const RPG = (() => {
   /* ---------- Stats ---------- */
   const STAT = {
     str: { n: "Strength", d: "+1.5% weapon damage per point" },
-    dex: { n: "Dexterity", d: "+0.2% critical chance and +1% stamina per point (stamina up to 30 points)" },
+    dex: { n: "Dexterity", d: "+0.3% critical chance and +0.5% move speed per point (speed up to 30 points)" },
     vit: { n: "Vitality", d: "+4 max HP per point" },
     ene: { n: "Energy", d: "+2 max MP and +1.5% spell power per point" }
   };
   /* ---------- Skill trees ---------- */
-  const TREES = { w: { n: "Wrath", d: "Aggressive: hit harder, heal by hurting", col: "#ff7a5a" }, g: { n: "Gale", d: "Mobile: speed, stamina, quick spells", col: "#8affd0" }, b: { n: "Bulwark", d: "Defensive: endure, parry, shields", col: "#8ab0ff" } };
+  const TREES = { w: { n: "Wrath", d: "Aggressive: hit harder, heal by hurting", col: "#ff7a5a" }, g: { n: "Gale", d: "Mobile: speed, dashes, quick spells", col: "#8affd0" }, b: { n: "Bulwark", d: "Defensive: endure, parry, shields", col: "#8ab0ff" } };
   // [id, tree, name, max ranks, description per rank]. Node i of a tree opens with 2*i points already in that tree.
   const NODES = [
     ["keen", "w", "Keen Edge", 3, "+5% weapon damage"], ["thirst", "w", "Bloodthirst", 2, "Heal 2% of the damage you deal"],
     ["fury", "w", "Cornered Fury", 2, "+12% damage while under 40% HP"], ["cruel", "w", "Cruelty", 3, "+3% critical chance"],
     ["exec", "w", "Executioner", 1, "+30% damage to foes under 25% HP"], ["reaper", "w", "Reaper's Due", 1, "Each foe you kill heals 5% HP and 5% MP"],
-    ["swift", "g", "Swift Feet", 3, "+3% move speed"], ["wind", "g", "Second Wind", 2, "+12% stamina regeneration"],
-    ["light", "g", "Light Step", 2, "Dashes cost 10% less stamina"], ["flow", "g", "Arcane Flow", 3, "Each hit restores 0.6 MP"],
+    ["swift", "g", "Swift Feet", 3, "+3% move speed"], ["wind", "g", "Second Wind", 2, "Dash charges refill 15% faster"],
+    ["light", "g", "Light Step", 1, "+1 dash charge"], ["flow", "g", "Arcane Flow", 3, "Each hit restores 0.6 MP"],
     ["opp", "g", "Opportunist", 1, "+15% critical chance for 1.5 s after a dash"], ["tail", "g", "Tailwind", 1, "A kill gives +20% move speed for 3 s and refunds 2 s of spell cooldowns"],
     ["hide", "b", "Thick Hide", 3, "+5% max HP"], ["will", "b", "Iron Will", 2, "Take 5% less damage"],
     ["rhythm", "b", "Parry Rhythm", 2, "A parry heals 3% HP"], ["steady", "b", "Steady", 3, "+6 defence"],
@@ -115,11 +115,11 @@ const RPG = (() => {
     const s = me.sp || {}, lowHp = me.hp / Math.max(1, mhpSeen) < .4, now = T;
     return {
       atk: (1 + .015 * s.str + .05 * rank("keen") + .02 * attuned("w")) * (lowHp ? 1 + .12 * rank("fury") : 1) * (now < B.edge ? 1.3 : 1),
-      crit: .002 * s.dex + .03 * rank("cruel") + (now < B.opp ? .15 : 0),
+      crit: .003 * s.dex + .03 * rank("cruel") + (now < B.opp ? .15 : 0),
       mhp: 6 * ((me.lv || 1) - 1) + 4 * s.vit, mhpK: 1 + .05 * rank("hide"), mmp: 2 * ((me.lv || 1) - 1) + 2 * s.ene,
-      def: 6 * rank("steady"), spd: (1 + .03 * rank("swift") + .02 * attuned("g")) * (now < B.tail ? 1.2 : 1) * (now < B.phase ? 1.35 : 1),
+      def: 6 * rank("steady"), spd: (1 + .005 * Math.min(30, s.dex) + .03 * rank("swift") + .02 * attuned("g")) * (now < B.tail ? 1.2 : 1) * (now < B.phase ? 1.35 : 1),
       dr: 1 - (1 - .05 * rank("will")) * (1 - .02 * attuned("b")) * (now < B.stone ? .5 : 1),
-      steal: .02 * rank("thirst"), mpHit: .6 * rank("flow"), stamK: 1 + .01 * Math.min(30, s.dex), stamRegenK: 1 + .12 * rank("wind"), dashCostK: 1 - .1 * rank("light"),
+      steal: .02 * rank("thirst"), mpHit: .6 * rank("flow"), dashCd: 1 - .15 * rank("wind"), dashes: rank("light") ? 1 : 0,
       spellK: 1 + .015 * s.ene
     };
   }
@@ -291,7 +291,8 @@ const RPG = (() => {
   wrap("stats", base => function () {
     const s = base.apply(this, arguments); if (!me.sp) return s; const m = mods();
     s.mhp = Math.round((s.mhp + m.mhp) * m.mhpK); s.mmp = Math.round(s.mmp + m.mmp); s.atk *= m.atk; s.crit = (s.crit || 0) + m.crit; s.def = (s.def || 0) + m.def; s.spd = (s.spd || 1) * m.spd;
-    s.stamK = (s.stamK || 1) * m.stamK; s.stamRegenK = (s.stamRegenK || 1) * m.stamRegenK; s.dashCostK = (s.dashCostK || 1) * m.dashCostK; s.spellK = m.spellK;
+    s.spellK = m.spellK; if (s.dashT) s.dashT *= m.dashCd;
+    if (m.dashes && s.g && s.g.mod) s.g = Object.assign({}, s.g, { mod: Object.assign({}, s.g.mod, { dashes: s.g.mod.dashes + m.dashes }) }); // copy: gear.stats() may be shared
     return s;
   });
   wrap("dealDmg", base => function (e, mult, o) {

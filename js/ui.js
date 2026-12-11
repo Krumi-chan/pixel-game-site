@@ -99,14 +99,14 @@ function startGame(save) {
 // First-time tips for a new hero: toasts one after another while playing (paused menus hold them), never blocking.
 const HINTS = ["WASD to move, the mouse to aim, Left Click to attack. Follow the green arrow: it always points to what's next.",
   "F talks to people, reads the glowing tablets and opens chests. Aurelia's people have work for you.",
-  "Shift dashes. Dashes and heavy blows spend stamina: stop to let it refill, or you'll be caught empty.",
+  "Shift dashes: two in a row, then a short breath while they refill. Dash through a hit to dodge it.",
   "Hold Left Click to charge a heavy blow. Right Click parries just as a hit lands.",
-  "Foes and guardians give XP. Each level: 3 stat points and a skill point. Esc opens the menu to spend them.",
+  "Foes and guardians give XP. Each level: 5 stat points and a skill point. Esc opens the menu to spend them.",
   "Z X C V cast your spells. Each guardian you fell leaves a Shard: a new spell, attuned in the Skills tab.",
   "If you fall, your gold and XP stay where you died. Go back and touch your Remnant, or lose it on your next death."];
 const HINTS_TOUCH = ["Drag the stick to move and aim. Tap Attack. Follow the green arrow: it always points to what's next.",
   "Use talks to people, reads the glowing tablets and opens chests. Aurelia's people have work for you.",
-  "Dash dodges. Dashes and heavy blows spend stamina: stop to let it refill, or you'll be caught empty.",
+  "Dash dodges: two in a row, then a short breath while they refill. Dash through a hit to dodge it.",
   "Hold Attack to charge a heavy blow. Tap Parry just as a hit lands.",
   "Foes and guardians give XP. Each level: 3 stat points and a skill point. The ≡ button opens the menu to spend them.",
   "The spell buttons cast your spells. Each guardian you fell leaves a Shard: a new spell, attuned in the Skills tab.",
