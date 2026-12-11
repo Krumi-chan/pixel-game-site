@@ -506,14 +506,15 @@ const BCFG = {
   //   Phase 3: twin ripples (one is a decoy: no sand spray, a hollow puff), sliding pit (pulls you to its middle while
   //     rocks roll in from the rim, then the worm comes up in it). Enraged: a sandstorm and far more quicksand.
   sandworm: {
-    scale: 2, enrageSeq: "atk-enrage", r: 50, h: 160, wcol: "rgba(240,210,150,.9)", hw: 34, hh: 14, spd: 72, phases: [.66, .33], noHop: 1, pace: 1.2, idle: [1.0, .85, .7],
+    scale: 2, enrageSeq: "atk-enrage", r: 50, h: 160, wcol: "rgba(240,210,150,.9)", hw: 34, hh: 14, spd: 72, phases: [.66, .33], noHop: 1, pace: .9, // pace 1.2 -> .9 (Seiya, 11 Dec: too fast to dodge)
+    idle: [1.0, .85, .7],
     ms: { dormant: 800, idle: 200, move: 150 }, punish: ["ambush", "breach"],
     always: (b, dt) => { updSand(b, dt); wormSense(b, dt) },
     dmgMul: (b, o) => { const a = b.act; if (a && a.maw && a.stages[a.si].rec) { if (!o.peek && T - (b.tongueAt || 0) > .4) { b.tongueAt = T; popText(b.x, b.y - b.h - 10, "TONGUE!", "#ffe27a") } return 2 } return 1 },
     storm: 1, onEnrage: () => toastMsg("A sandstorm rises!"),
     atk: {
       // Ambush: dives, hunts under the sand (a ripple shows where), then bursts up under you after a 0.5 s warning that locks 0.25 s before.
-      ambush: { seq: "atk-ambush", rng: [0, 900], cd: 2.5, w: 3, stages: (b, a) => [{ seq: "move", f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { seq: "move", f: 1, d: .25, ev: "dive" }, { seq: "move", f: 2, d: .2, inv: 1 }, { hide: 1, d: 1.6, ev: "under", tick: huntTick }, { hide: 1, d: .5 * a.spd, ev: "rise", tick: riseTick }, { seq: b.enraged ? "atk-eambush" : "atk-ambush", f: 2, d: .12, ev: "erupt" }, { f: 3, d: .15 }, { f: [4, 5], d: 1.1 * a.rspd, rec: 1, ev: "mawChk", tick: mawTick }] },
+      ambush: { seq: "atk-ambush", rng: [0, 900], cd: 3.5, w: 3, stages: (b, a) => [{ seq: "move", f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { seq: "move", f: 1, d: .25, ev: "dive" }, { seq: "move", f: 2, d: .2, inv: 1 }, { hide: 1, d: 1.6, ev: "under", tick: huntTick }, { hide: 1, d: .5 * a.spd, ev: "rise", tick: riseTick }, { seq: b.enraged ? "atk-eambush" : "atk-ambush", f: 2, d: .12, ev: "erupt" }, { f: 3, d: .15 }, { f: [4, 5], d: 1.1 * a.rspd, rec: 1, ev: "mawChk", tick: mawTick }] },
       // Breach arc: out of the sand at A, over the bowl, down at B.
       breach: { seq: "atk-breach", rng: [250, 900], cd: 6, w: 2, stages: (b, a) => [{ seq: "move", f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { seq: "move", f: 1, d: .25, ev: "dive" }, { hide: 1, d: .75 * a.spd, ev: "bAim", tick: breachAim }, { f: [2, 3], d: .75, ev: "bLeap" }, { f: [4, 5], d: 1.0 * a.rspd, rec: 1 }],
         bAim: (b, a) => { a.bx = b.x; a.by = b.y; a.tx = BT.x; a.ty = BT.y; a.hB = telegraph(b, { x: a.tx, y: a.ty, r: 84, t: a.stages[a.si].d / a.spd + .75 }); a.hL = telegraph(b, { shape: "line", x: b.x, y: b.y, ang: angTo(b.x, b.y), len: dist(b.x, b.y, a.tx, a.ty), w: 30, t: a.stages[a.si].d / a.spd, snd: 0, glint: 0, col: "255,200,120" }); snd("sand-rumble", { rate: 1.2 }) },
@@ -522,7 +523,7 @@ const BCFG = {
       // Sand snare: quicksand swirls form in a ring round you with one gap, and one right under you. Get out before they set.
       snare: { seq: "atk-snare", eseq: "atk-esnare", rng: [0, 900], cd: 6, w: 2, stages: (b, a) => [{ f: 0, d: .25, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .25, tell: 1, face: 1, ev: "hold" }, { f: [2, 3], d: .2, ev: "strike" }, { f: [4, 5], d: 1.1 * a.rspd, rec: 1 }], strike: b => sandSnare(b) },
       // Triple strike (phase 2): bursts up under you three times in a row (more with more players).
-      triple: { seq: "atk-triple", ph: 2, rng: [0, 900], cd: 7, w: 2, stages: (b, a) => { const s = [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .25, ev: "dive" }, { f: 1, d: .2, inv: 1 }, { hide: 1, d: .2, ev: "under" }], n = 3 + Math.min(2, coop(b));
+      triple: { seq: "atk-triple", ph: 2, rng: [0, 900], cd: 7, w: 2, stages: (b, a) => { const s = [{ f: 0, d: .3, tell: 1, face: 1, ev: "tell" }, { f: 1, d: .25, ev: "dive" }, { f: 1, d: .2, inv: 1 }, { hide: 1, d: .2, ev: "under" }], n = 2 + Math.min(2, coop(b));
         for (let i = 0; i < n; i++) { s.push({ hide: 1, d: .5 * a.spd, ev: "rise", tick: riseTick }, { f: 2, d: .12, ev: "erupt" }, { f: 3, d: .15 }); if (i < n - 1) s.push({ f: 5, d: .15, inv: 1, ev: "dive" }, { hide: 1, d: .1 }) }
         s.push({ f: 4, d: 1.1 * a.rspd, rec: 1 }); return s } },
       // Sliding pit (phase 3): a wide pit opens under you and pulls you to its middle, rocks roll in from the rim, then it erupts from the pit.
@@ -943,7 +944,7 @@ function wormSense(b, dt) {
 // Where the hunt goes: a pounding post (not enraged), else where it last heard you.
 const wormGoal = b => b.thump && !b.enraged ? b.thump : BT === P ? b.hear || BT : BT;
 function huntTick(b, a, dt) { // under the sand: heads for the sound and leaves a ripple trail (louder hero: faster)
-  const q = wormGoal(b), g = Math.atan2(q.y - b.y, q.x - b.x), sp = q === b.thump || BT !== P ? 230 : 140 + 200 * (b.noise || 0); if (dist(b.x, b.y, q.x, q.y) > 30) moveEnt(b, Math.cos(g) * sp * dt, Math.sin(g) * sp * dt);
+  const q = wormGoal(b), g = Math.atan2(q.y - b.y, q.x - b.x), sp = q === b.thump || BT !== P ? 170 : 110 + 130 * (b.noise || 0); if (dist(b.x, b.y, q.x, q.y) > 30) moveEnt(b, Math.cos(g) * sp * dt, Math.sin(g) * sp * dt);
   if ((a.rip = (a.rip || 0) - dt) <= 0) { a.rip = .12; ring(b.x, b.y, 8, 46, "rgba(240,210,150,.7)", .6, 3); part({ x: b.x + rand(-20, 20), y: b.y, vy: -rand(30, 70), life: .4, size: 5, col: pick(["#f1d3a0", "#d9b07a"]), g: 200 }) }
   const d = a.decoy; if (d) { const o = { x: BT.x + Math.cos(d.q) * 190, y: BT.y + Math.sin(d.q) * 140 }, h = Math.atan2(o.y - d.y, o.x - d.x); if (dist(d.x, d.y, o.x, o.y) > 30) { d.x += Math.cos(h) * 230 * dt; d.y += Math.sin(h) * 230 * dt }
     if ((d.rip = (d.rip || 0) - dt) <= 0) { d.rip = .12; ring(d.x, d.y, 8, 46, "rgba(240,210,150,.7)", .6, 3) } } // the decoy: same ripples, no sand spray
@@ -951,7 +952,7 @@ function huntTick(b, a, dt) { // under the sand: heads for the sound and leaves 
 BEV.rise = (b, a) => { if (b.mound) { b.mound.life = 0; b.mound = null } if (a.dm) { a.dm.life = 0; a.dm = null } const q = wormGoal(b); a.thumped = q === b.thump; a.tx = q.x; a.ty = q.y; a.hitW = 0;
   a.riseH = telegraph(b, { x: a.tx, y: a.ty, r: 84, t: a.stages[a.si].d / a.spd }); if (a.decoy) a.decoy.h = telegraph(b, { x: a.decoy.x, y: a.decoy.y, r: 84, t: a.stages[a.si].d / a.spd, snd: 0 }); snd("sand-rumble", { rate: 1.4 }); shake(.3) };
 function riseTick(b, a, dt) { // the burst ring follows the sound until 0.25 s before it erupts
-  if (a.stages[a.si].d / a.spd - a.st <= lockT(b) + .05 || a.thumped) return; const q = wormGoal(b), g = dist(a.tx, a.ty, q.x, q.y), m = (BT === P ? 160 + 380 * (b.noise || 0) : 420) * dt;
+  if (a.stages[a.si].d / a.spd - a.st <= lockT(b) + .05 || a.thumped) return; const q = wormGoal(b), g = dist(a.tx, a.ty, q.x, q.y), m = (BT === P ? 110 + 200 * (b.noise || 0) : 280) * dt;
   if (g > 1) { const k = Math.min(1, m / g); a.tx += (q.x - a.tx) * k; a.ty += (q.y - a.ty) * k } if (a.riseH) { a.riseH.x = a.tx; a.riseH.y = a.ty } }
 BEV.erupt = (b, a) => { if (!walkable(a.tx, a.ty)) { a.tx = b.x; a.ty = b.y } b.x = a.tx; b.y = a.ty; shake(.6); snd("boss-slam"); bfx(b, "fx-erupt", b.x, b.y - 20, { ms: 70 }); const x = b.x, y = b.y; linger(b, .3, () => wormHit(b, x, y, 84) && (a.hitW = 1));
   const d = a.decoy; if (d) { a.decoy = null; snd("boss-tell", { rate: .45, vol: .5 }); burst(d.x, d.y - 10, 10, ["#d9b07a", "#c8945a"], 120, .4, 4) } // the decoy: a hollow puff
