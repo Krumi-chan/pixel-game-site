@@ -30,6 +30,7 @@ const MOBILE = {
 #mob button b{font-size:1.55em;line-height:1}#mob button small{font-size:.78em;opacity:.9;max-width:95%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mob button.dn{filter:brightness(1.45);transform:scale(.93)}#mob button.no{opacity:.45}
 #mob button em{position:absolute;inset:0;background:conic-gradient(#0f0a1ec0 var(--cd,0%),#0000 0);border-radius:50%;pointer-events:none}
+#mob button i{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}#mob button i s{width:9px;height:5px;border-radius:2px;background:#0f0a1e}#mob button i s.on{background:#8affd0}
 #mob button u{position:absolute;right:2px;bottom:1px;text-decoration:none;font-size:.85em;background:#0f0a1e;border-radius:6px;padding:1px 4px}
 #mob [data-a=attack]{background:#b8344ae8}#mob [data-a=dash]{background:#3a6ab8e0}#mob [data-a=ult]{background:#c89a2ae0}#mob [data-a=parry]{background:#5a4a8ae0}
 #mob .sp{background:#2a3a78e0}#mob .sq{border-radius:12px}#mob [data-a=hp]{background:#9a2a3ad8}#mob [data-a=mp]{background:#2a4a9ad8}`;
@@ -134,6 +135,10 @@ const MOBILE = {
     this.B.map.style.display = busy ? "none" : "";
     if (off) return;
     const B = this.B, put = (b, html) => { if (b.last !== html) { b.last = html; b.innerHTML = html } }, cd = (b, f) => b.style.setProperty("--cd", Math.round(clamp(f || 0, 0, 1) * 100) + "%");
+    try { // Dash: one pip per charge (2, more with gear), the button darkens while the charge refills (same numbers as js/ui.js)
+      const st = stats(), dm = (typeof DASH !== "undefined" ? DASH.max : 2) + (st.g && st.g.mod ? st.g.mod.dashes || 0 : 0), n = P.charges ?? dm;
+      put(B.dash, `<em></em><b>»</b><small>Dash</small><i>${Array.from({ length: dm }, (_, k) => `<s class="${k < n ? "on" : ""}"></s>`).join("")}</i>`);
+      cd(B.dash, n < dm && st.dashT ? 1 - P.chargeT / st.dashT : 0) } catch (e) { }
     try { const sk = gear.skill(), ul = gear.ult(); put(B.skill, `<em></em><b>✦</b><small>${sk.n.split(" ")[0]}</small>`); cd(B.skill, P.skillCd / sk.cd); B.skill.classList.toggle("no", me.mp < sk.mp); put(B.ult, `<em></em><b>★</b><small>${ul.n.split(" ")[0]}</small>`); cd(B.ult, 1 - (me.ult || 0) / 100) } catch (e) { }
     for (const k of ["hp", "mp", "elixir"]) { const n = me.items && me.items[k]; put(B[k], `<b>${({ hp: "♥", mp: "◆", elixir: "✚" })[k]}</b><u>${n ?? ""}</u>`); B[k].classList.toggle("no", !n) }
     // Spells: RPG's four slots (name, mana, cooldown), or one fireball before RPG exists.
@@ -157,7 +162,7 @@ const MOBILE = {
     const s = [.6, .78, 1][this.q];
     if (!this.on && s === 1) return;
     let z = Z;
-    if (this.on) z = clamp(Math.floor(Math.min(innerHeight / 450, innerWidth / 600) * 8) / 8, .5, 3); // touch screens: a closer camera, the hero large enough to read
+    if (this.on) z = clamp(Math.floor(Math.min(innerHeight / 450, innerWidth / (innerHeight > innerWidth ? 480 : 600)) * 8) / 8, .5, 3); // touch screens: a closer camera, the hero large enough to read (portrait a bit closer: the same world area as landscape)
     cv.width = Math.round(innerWidth * s); cv.height = Math.round(innerHeight * s);
     Z = z * s; VW = Math.ceil(cv.width / Z); VH = Math.ceil(cv.height / Z); cx.imageSmoothingEnabled = false;
     if (this.el && !this.el.hidden) this.layout();
