@@ -523,7 +523,7 @@ function drawHUD(dt) {
   hpGhost.v = Math.max(me.hp / st.mhp, hpGhost.v - dt * .5);
   bar(px + 76, py + 32, 214, 16, me.hp / st.mhp, "#e0566b", hpGhost.v); txt(Math.ceil(Math.max(0, me.hp)) + "/" + st.mhp, px + 183, py + 45, 12, "#fff", "center");
   bar(px + 76, py + 50, 214, 10, me.mp / st.mmp, "#5a8ae0");
-  if (P.staMax) { UI.staG = Math.max(P.sta / P.staMax, (UI.staG || 0) - dt * .6); bar(px + 76, py + 62, 214, 9, Math.max(0, P.sta) / P.staMax, P.staOut ? (Math.sin(T * 16) > 0 ? "#e0566b" : "#8a6a3a") : "#7ac86a", UI.staG) } // stamina (js/game.js): red when winded
+  if (STA.on && P.staMax) { UI.staG = Math.max(P.sta / P.staMax, (UI.staG || 0) - dt * .6); bar(px + 76, py + 62, 214, 9, Math.max(0, P.sta) / P.staMax, P.staOut ? (Math.sin(T * 16) > 0 ? "#e0566b" : "#8a6a3a") : "#7ac86a", UI.staG) } // stamina (js/game.js): red when winded
   { const full = me.lv >= RPG.CAP, k = full ? 1 : me.xp / RPG.need(me.lv); rr(px + 76, py + 73, 214, 6, 3, "#1a1230cc"); cx.fillStyle = "#c8a0ff"; cx.fillRect(px + 77, py + 74, 212 * clamp(k, 0, 1), 4) // XP toward the next level
     rr(px + 8, py + 58, 36, 18, 6, "#1a1230", "#c8a0ff", 2); txt("Lv" + me.lv, px + 26, py + 72, 12, "#c8a0ff", "center") }
   txt("🪙 " + me.gold, px + 78, py + 92, 14, "#ffe27a");

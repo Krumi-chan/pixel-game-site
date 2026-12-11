@@ -45,11 +45,12 @@ const CHG = { start: .2, half: .6, full: 1.2, mult: [1, 1.8, 3], wind: .07, kb: 
 // inside win (s after the last dash started) chains the next dash, up to max in a row; inside perf it is a perfect
 // chain (sparkle, longer i-frames). A press before the window is mistimed: the chain ends and the dash rests miss s.
 // A fresh dash needs rest s after the last one; a full chain rests cd s.
-const DASH = { t: .14, sp: 1450, ifr: .11, win: [.13, .23], perf: [.16, .21], max: 3, rest: .2, cd: .45, miss: .35 };
+// Dash charges (Seiya, 11 Dec): max dashes per charge; the charge refills cd s after the last dash.
+const DASH = { t: .14, sp: 1450, ifr: .11, win: [.13, .23], perf: [.16, .21], max: 2, rest: .2, cd: .5, miss: .35 };
 // v2 pace (COMBAT, 10 Dec): faster than v1. move: run speed px/s (v1 175); atk: every wind-up and recovery x (lower is
 // faster). bossPace: the matching speed-up for bosses, for js/bosses.js to read (BOSSES stream). mods: functions(st)
 // other streams push to change stats() (js/rpg.js: levels, stat points, skill tree), e.g. st => { st.msta += 10 }.
-const COMBAT = { move: 210, atk: .85, bossPace: 1.15, mods: [] };
+const COMBAT = { move: 250, atk: .85, bossPace: 1.15, mods: [] };
 // Stamina (Dark Souls, tuned faster; numbers from vault References/V2-Research/06-RPG-Numbers.md section 4). Dashes,
 // jumps, parries and heavy (charged) releases spend it; light swings are free but pause the refill. It refills at regen
 // per s after delay s without spending (holding a charge counts as spending). Any action needs stamina > 0 and may push
@@ -57,7 +58,8 @@ const COMBAT = { move: 210, atk: .85, bossPace: 1.15, mods: [] };
 // taken deal x winded.dmg and stagger winded.stun s. Heavy costs by weapon type, plus full for a full charge. Refunds:
 // a perfect chain dash or a dash through a hit (perfect dodge) gives refund back, a parry that lands gives parryHit.
 // Spamming dash: the 4th dash goes below 0 and leaves the hero winded about 1.2 s. The Wanderer's Sword parry gives more.
-const STA = { max: 100, regen: 60, delay: .45, windDelay: 1, floor: -30, dash: 28, jump: 8, parry: 10, heavy: { dagger: 15, sword: 22, spear: 22, great: 30 }, full: 10,
+// on: false = stamina off (Seiya, 11 Dec): no bar, nothing costs stamina, never winded.
+const STA = { on: false, max: 100, regen: 60, delay: .45, windDelay: 1, floor: -30, dash: 28, jump: 8, parry: 10, heavy: { dagger: 15, sword: 22, spear: 22, great: 30 }, full: 10,
   refund: 14, parryHit: 20, riposte: 15, winded: { dmg: 1.25, stun: .35 } };
 // Sprite scale: world px per hero art pixel. v1 art is 2; the v2 art (ART-HERO) is 1. A hero.json with "wpp" overrides it,
 // so the new atlas switches the scale by itself. Weapon and effect sheets carry their own px (js/fx.js).
@@ -91,6 +93,7 @@ function stats() {
 // Stamina from stats(): js/rpg.js wraps stats() and may add stamK (max x), stamRegenK (refill x), dashCostK (dash cost x).
 const staMax = st => st.msta * (st.stamK || 1);
 function staSpend(n) {
+  if (!STA.on) return;
   P.sta = Math.max(STA.floor, P.sta - n); P.staAt = T;
   if (!lowFx() && n > 0) for (let i = 0; i < 3; i++) part({ x: P.x - 22 + 44 * clamp(P.sta / (P.staMax || STA.max), 0, 1) + rand(-3, 3), y: P.y + 18, vx: rand(-20, 20), vy: -rand(20, 50), life: .4, size: 3, col: "#b8a890" }); // the spent part puffs off the bar
   if (P.sta <= 0) { if (!P.staOut) { P.staOut = 1; popText(P.x, P.y - 78, "WINDED", "#ffb070"); snd("hurt", { rate: 1.6, vol: .35 }); burst(P.x, P.y - 40, 8, ["#c8b8a0", "#8a8494"], 90, .5, 3, -30) } }
@@ -98,7 +101,8 @@ function staSpend(n) {
 // A refused action (no stamina): the bar shakes red and a dry click plays, at most every .25 s.
 function staDeny() { if (T - P.staDeny < .25) return; P.staDeny = T; snd("error", { vol: .35, rate: 1.4 }); burst(P.x, P.y - 4, 4, ["#8a8494", "#5a5466"], 50, .3, 3) }
 function updSta(dt, st) {
-  const mx = staMax(st); if (P.chgOn && !P.staOut || P.windT > 0 || P.atkT > 0) P.staAt = T; // holding a charge or swinging keeps it from refilling
+  const mx = staMax(st); if (!STA.on) { P.sta = P.staMax = mx; P.staOut = 0; return }
+  if (P.chgOn && !P.staOut || P.windT > 0 || P.atkT > 0) P.staAt = T; // holding a charge or swinging keeps it from refilling
   if (T - P.staAt > (P.staOut ? STA.windDelay : STA.delay)) P.sta = Math.min(mx, P.sta + STA.regen * st.staRegen * (st.stamRegenK || 1) * dt);
   if (P.staOut && P.sta > 0) P.staOut = 0;
   P.sta = Math.min(P.sta, mx); P.staMax = mx; // P.sta / P.staMax / P.staOut: the HUD's stamina bar (js/ui.js may draw its own)
@@ -265,7 +269,7 @@ function updPlayer(dt) {
   for (const k in P.buf) if ((P.buf[k] -= dt) <= 0) delete P.buf[k];
   updSta(dt, st); updStatus(dt); // before the pin: stamina refills and statuses tick while held or staggered
   if (P.pin && P.pin(dt)) { chargeHum(-1); return } // held by a boss (grab, swallow, frozen): js/bosses.js runs it
-  { const max = DASH.max + st.g.mod.dashes; if (P.dashCd <= 0 && T - (P.dashAt ?? -9) > DASH.win[1] + st.g.mod.perfect) P.dashN = 0; P.charges = P.dashCd > 0 ? Math.max(0, max - P.dashN) : max; P.chargeT = clamp(st.dashT - P.dashCd, 0, st.dashT) } // HUD dash pips (js/ui.js)
+  { const max = DASH.max + st.g.mod.dashes; if (P.dashN && T - (P.dashAt ?? -9) > DASH.t + st.dashT) P.dashN = 0; P.charges = Math.max(0, max - P.dashN); P.chargeT = clamp(T - (P.dashAt ?? -9) - DASH.t, 0, st.dashT) } // a charge holds max dashes and refills dashT s after the last one // HUD dash pips (js/ui.js)
   me.mp = Math.min(st.mmp, me.mp + (4 + st.mmp * .02) * dt);
   if (T - P.lastHit > 5) me.hp = Math.min(st.mhp, me.hp + st.mhp * .012 * st.g.mod.regen * dt);
   P.aim = aimInput();
@@ -284,7 +288,7 @@ function updPlayer(dt) {
   const slow = (P.fireCh >= 0 || P.bowCh >= 0 ? .55 : 1) * (P.atkT > 0 ? .45 : 1) * (P.breath > 0 ? .5 : 1) * (P.chgOn ? .5 : 1);
   const sp = COMBAT.move * st.spd * slow * (P.mud || 1), k = 1 - Math.exp(-(P.z > 0 ? 9 : 18) * (P.ice ? .12 : 1) * dt); // mud: icy water slows, ice: slippery floor (set by bosses each frame)
   if (dashTap) dashPress(ix, iy, st);
-  if (P.buf.dash && P.dashCd <= 0 && P.dash <= 0 && !P.cuts) { delete P.buf.dash; doDash(ix, iy, st, 0) }
+  if (P.buf.dash && P.dashCd <= 0 && P.dash <= 0 && !P.cuts && P.dashN < DASH.max + st.g.mod.dashes) { delete P.buf.dash; doDash(ix, iy, st, 0) }
   if (P.dash > 0 && P.phantom) for (const e of allFoes()) if (!e.dead && !P.phantom.has(e) && dist(P.x, P.y, e.x, e.y) < (e.r || 16) + 22) { P.phantom.add(e); dealDmg(e, .8, { kb: 0, stop: .03, ang: Math.atan2(P.dashV[1], P.dashV[0]) }); slashFx(e.x, e.y - (e.h || 40) / 2, Math.atan2(P.dashV[1], P.dashV[0]), 40, 1.2, "#ffffff", .15, 6) }
   if (P.dash > 0) { const u = 1 - P.dash / DASH.t; const s = DASH.sp * (1 - u * .8); P.vx = P.dashV[0] * s; P.vy = P.dashV[1] * s; GHOST.push({ x: P.x, y: P.y, z: P.z, dir: P.dir, f: P.lastF, t: P.dashN >= 2 ? .36 : .24, col: P.dashPerf === P.dashAt ? "#ffffff" : P.dashN >= 2 ? (P.dashN > 2 ? "#ff5a6e" : "#ff9aa8") : wacc() }) } // chain dashes 2 and 3 leave a longer crimson trail
   else if (P.hop) { P.vx *= .98; P.vy = Math.max(P.vy, 160) }
@@ -349,8 +353,7 @@ function dashPress(ix, iy, st) {
   if (P.cuts || P.dead) return;
   const m = st.g.mod, max = DASH.max + m.dashes, age = T - (P.dashAt ?? -9);
   if (P.dashN > 0 && P.dashN < max && age >= DASH.win[0] && age <= DASH.win[1] + m.perfect) return doDash(ix, iy, st, age >= DASH.perf[0] - m.perfect / 2 && age <= DASH.perf[1] + m.perfect / 2 ? 2 : 1);
-  if (P.dashN > 0 && age < DASH.win[0]) { // mistimed: too early, the chain ends
-    if (!P.dashMiss) { P.dashMiss = 1; P.dashN = max; P.dashCd = Math.max(P.dashCd, DASH.t - age + DASH.miss); burst(P.x, P.y - 4, 5, ["#8a8494", "#5a5466"], 60, .3, 3) } return }
+  if (P.dashN >= max) return; // the charge is spent: wait for it to refill
   if (P.dashCd <= 0) return doDash(ix, iy, st, 0);
   P.buf.dash = .1;
 }
@@ -360,9 +363,9 @@ function doDash(ix, iy, st, chain) {
   if (P.staOut || P.sta <= 0) { delete P.buf.dash; return staDeny() } // no stamina: no dash
   staSpend(STA.dash * st.dashCost * (st.dashCostK || 1)); if (chain === 2) P.sta = Math.min(P.staMax || STA.max, P.sta + STA.refund); // a perfect chain refunds half
   if (wid() === "wanderer-daggers") P.lightUntil = T + DASH.t + .3; // Light Step: the next hit right after crits
-  P.dashN = chain ? P.dashN + 1 : 1; P.dashAt = T; P.dashMiss = 0; delete P.buf.dash;
+  P.dashN = (P.dashN || 0) + 1; P.dashAt = T; P.dashMiss = 0; delete P.buf.dash;
   P.dash = DASH.t; P.iframes = Math.max(P.iframes, DASH.ifr + (chain === 2 ? .06 : 0));
-  P.dashCd = DASH.t + (P.dashN >= max ? (bossV2() ? .66 : DASH.cd) : DASH.rest) * m.dashCd; // v2 boss fight: a full chain refills in 0.8 s
+  P.dashCd = DASH.t + (P.dashN >= max ? DASH.cd : DASH.rest) * m.dashCd; // the last dash of a charge waits for the refill
   P.atkCd = Math.min(P.atkCd, .05); P.windT = 0; P.queued = 0; P.mash = 0; P.comboT = 0;
   let dx = ix, dy = iy; if (!dx && !dy) { dx = Math.cos(P.aim); dy = Math.sin(P.aim) } const l = Math.hypot(dx, dy); P.dashV = [dx / l, dy / l];
   P.dashEnd = DASH.t + .14; P.rollAt = T; P.sq = .15;
@@ -1158,6 +1161,7 @@ function chargeHum(k) {
 }
 // Stamina bar under the hero: shows while not full (fades in), red and pulsing while exhausted, shakes on a refused dash.
 function drawStamina() {
+  if (!STA.on) return;
   const mx = P.staMax || STA.max, f = clamp(P.sta / mx, 0, 1), deny = T - P.staDeny < .3;
   P.staVis = clamp((P.staVis || 0) + (f < 1 || deny ? .12 : -.04), 0, 1); if (P.staVis <= 0) return;
   const w = 44, x = Math.round(P.x - w / 2 + (deny ? Math.sin(T * 90) * 2 : 0)), y = Math.round(P.y) + 16;
