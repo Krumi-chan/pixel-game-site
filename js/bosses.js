@@ -426,8 +426,8 @@ const BCFG = {
         strike: (b, a) => { const p = bFront(b, a.seq, 6, .6), q = a.tgH && a.tgH[0] || BT; snd("spore-burst", { rate: .8 }); lobTo(b, p.x, p.y, q.x, q.y, .55, 120, "fx-sporebomb", l => sporeLand(b, l.tx, l.ty), "#d85a6a", 0) } },
       caps: { seq: "atk-plant", ph: 2, stages: (b, a) => stdA(b, a, .45, .35, .1, .3, 1.0), rng: [0, 900], cd: 12, w: 2, can: b => myFoes(b, "powercap").length < 2, strike: b => plantCaps(b) },
       // Cap spin (phase 2): spits four spore lanes, spins like a top bouncing off walls, then spins once more across the lanes.
-      spin: { seq: "atk-spin", eseq: "atk-espin", ph: 2, rng: [0, 700], cd: 7, w: 2, stages: () => [{ f: [0, 1], d: .5, tell: 1, face: 1, ev: "tell" }, { f: [2, 3], cyc: .06, d: 2.5, ev: "spinGo", tick: capSpin }, { f: [4, 5], cyc: .25, d: 1.5, rec: 1, ev: "dizzy" }],
-        next: b => (b.spin2 = !b.spin2) ? "spin" : null,
+      spin: { seq: "atk-spin", eseq: "atk-espin", ph: 2, rng: [0, 700], cd: 7, w: 2, stages: (b, a) => { if (!b.act || b.act.k !== "spin") b.spin2 = b.spinNext || false; b.spinNext = false; return [{ f: [0, 1], d: .5, tell: 1, face: 1, ev: "tell" }, { f: [2, 3], cyc: .06, d: 2.5, ev: "spinGo", tick: capSpin }, { f: [4, 5], cyc: .25, d: 1.5, rec: 1, ev: "dizzy" }] },
+        next: b => (b.spinNext = !b.spin2) ? "spin" : null, // the second spin (b.spin2) crosses the lanes; a cancelled spin starts fresh
         tg: (b, a) => ({ shape: "line", x: b.x, y: b.y, ang: aimAt(a, () => angTo(b.x, b.y)), len: 520, w: b.r * 1.6 }),
         spinGo: (b, a) => { if (!b.spin2) sporeLanes(b); a.ang = aimAt(a, () => angTo(b.x, b.y)); a.sring = telegraph(b, { r: b.r + 22, t: a.stages[a.si].d / a.spd, snd: 0, glint: 0 }); /* follows the spinning cap (capSpin) */ snd("boss-roar", { rate: 1.7, vol: .4 }) },
         dizzy: (b, a) => { if (a.sring) a.sring.t = a.sring.life; if (!b.spin2) popText(b.x, b.y - b.h - 20, "DIZZY", "#ffe27a", true); else jumpStage(b, a, a.stages.length) } },
@@ -827,13 +827,14 @@ function capSpin(b, a, dt) {
   if ((a.hitT = (a.hitT || 0) - dt) <= 0 && edist(b.x, b.y, P.x, P.y) < b.r + 14) { a.hitT = .6; hurtPlayer(b.atk, b) }
   if (Math.random() < .5) part({ x: b.x + rand(-b.r, b.r), y: b.y - rand(10, 60), vx: rand(-80, 80), vy: -rand(20, 60), life: .4, size: 5, col: pick(["#ffd0e0", "#f2e6d0"]) });
 }
-function rallyShrooms(b) { snd("boss-roar", { rate: 1.8, vol: .5 }); myFoes(b, "shroomling").forEach((e, i) => { const go = () => { if (e.dead) return; const q = ahead(.6, rand(.5, 1), 40); bmark(b, q.x, q.y, 32, .7, null, "rgba(255,120,150,.45)"); e.rally = { sx: e.x, sy: e.y, tx: q.x, ty: q.y, t: 0 }; e.stagger = .9 }; if (i % 2) bq(b, .4, go); else go() }) } // two waves
+function rallyShrooms(b) { snd("boss-roar", { rate: 1.8, vol: .5 }); myFoes(b, "shroomling").filter(e => !e.feast).forEach((e, i) => { const go = () => { if (e.dead) return; const q = ahead(.6, rand(.5, 1), 40); bmark(b, q.x, q.y, 32, .7, null, "rgba(255,120,150,.45)"); e.rally = { sx: e.x, sy: e.y, tx: q.x, ty: q.y, t: 0 }; e.stagger = .9 }; if (i % 2) bq(b, .4, go); else go() }) } // two waves
 // Feast race: three Shroomlings walk to the king along marked paths; any that arrives is eaten (+5 % HP).
 function feastRace(b) { snd("boss-roar", { rate: 1.6, vol: .5 }); popText(b.x, b.y - b.h - 20, "FEAST!", "#7dffb0", true);
   for (let i = 0; i < 3; i++) { const q = spotNear(b.x, b.y, 300, 400), e = q && bspawn(b, "shroomling", q.x, q.y, 99, "fx-sprout"); if (!e) continue; e.feast = 1;
     telegraph(b, { shape: "line", x: e.x, y: e.y, ang: Math.atan2(b.y - e.y, b.x - e.x), len: dist(e.x, e.y, b.x, b.y), w: 22, t: 4, snd: 0, glint: 0, col: "125,255,176" }) } }
 function feastTick(b, dt) {
   for (const e of myFoes(b, "shroomling")) { if (!e.feast) continue; e.stagger = .2; const g = dist(e.x, e.y, b.x, b.y);
+    if ((e.feastT = (e.feastT || 0) + dt) > 7) { e.feast = 0; e.stagger = 0; continue } // stuck on the way: a plain Shroomling again
     if (g > b.r + 12) { moveEnt(e, (b.x - e.x) / g * 75 * dt, (b.y - e.y) / g * 75 * dt); e.face = b.x < e.x ? -1 : 1; continue }
     e.dead = true; e.deadT = 0; e.quiet = 1; if (b.state !== "fight") continue; const h = Math.round(b.mhp * .05); b.hp = Math.min(b.mhp, b.hp + h); b.lastHp = b.hp; if (window.NET) NET.heal(b, h);
     popText(b.x, b.y - b.h - 20, "+" + h, "#7dffb0", true); snd("spore-burst", { rate: .7 }); burst(b.x + b.face * 30, b.y - 60, 14, ["#ffd0e0", "#d85a6a", "#ffffff"], 200, .5, 5) } }
@@ -1174,12 +1175,13 @@ const RESPAWN = 3 * 60 * 1000, bossDown = b => window.NET && NET.on ? (NET.down[
 const EMP_IDS = ["golem", "dragon", "stag", "pharaoh", "wraith", "keys"], EMP_MS = 20 * 60 * 1000;
 const isEmp = b => EMP_IDS[Math.floor(Date.now() / EMP_MS) % EMP_IDS.length] === b.lead.id;
 function resetBoss(b) {
+  if (b.cfg.scale0) courtEnd(b); // shrunk mid-court
   const c = b.cfg = BCFG[b.id];
   b.base ??= { mhp: b.mhp0, atk: b.atk, n: b.n }; b.emp = isEmp(b); // the empowered numbers are set from the boss's own
   b.mhp0 = Math.round(b.base.mhp * (b.emp ? 1.3 : 1)); b.atk = Math.round(b.base.atk * (b.emp ? 1.15 : 1)); b.n = (b.emp ? "Empowered " : "") + b.base.n;
   Object.assign(b, { x: b.hx, y: b.hy, mhp: b.mhp0, hp: b.mhp0, lastHp: b.mhp0, glint: 0, srvHp: undefined, poise: 0, state: b.clone || bossDown(b) ? "gone" : "sleep", t: 0, cd: 1.5, act: null, face: -1, flash: 0, tellFlash: 0, stagger: 0, inv: false, z: 0, vz: 0, dead: false, boss: true, phase: 1, anim: 0,
     r: c.r, h: c.h, hw: c.hw, hh: c.hh, hide: false, step: 0, mode: "idle", modeT: 0, q: [], cds: {}, clock: 0, hist: [], nextK: null, jump: null, mound: null, moving: false, rot: 0,
-    props: null, mines: [], pits: [], bond: 0, flipped: 0, flipReq: 0, fog: null, heat: 0, tail2: 0, sinkT: 0, sandT: 2, holes: null, wall: null, royal: null, tp: null, blinkT: 1.4, crackT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false, nb: null }); // nb: state of the newer bosses (js/newbosses.js)
+    props: null, mines: [], pits: [], bond: 0, flipped: 0, flipReq: 0, sporeT: 0, spin2: false, postsPh: 0, thump: null, noise: 0, hear: null, fog: null, heat: 0, tail2: 0, sinkT: 0, sandT: 2, holes: null, wall: null, royal: null, tp: null, blinkT: 1.4, crackT: 0, enraged: false, clangT: 0, spawnT: 1.5, grief: false, nb: null }); // nb: state of the newer bosses (js/newbosses.js)
   if (!walkable(b.x, b.y)) { const q = spotNear(b.x, b.y, 10, 120); if (q) { b.x = b.hx = q.x; b.y = b.hy = q.y } }
 }
 // Fights with more than one body: team is every body, mates the others, lead the one that wakes and names the fight.
@@ -1195,6 +1197,7 @@ BOSSES.forEach(b => {
 });
 { const q = BOSSES.find(b => b.id === "scarab"), k = BOSSES.find(b => b.id === "scarabking"); q.partner = k; k.partner = q } // the Queen's marks and eggs talk to the King
 function clearBossStuff(b) { // projectiles, hazards, effects, minions and queued events that belong to this boss
+  b.sporeT = 0; if (b.cfg.scale0) courtEnd(b);
   for (let i = PROJ.length - 1; i >= 0; i--) if (PROJ[i].from === b && !PROJ[i].mine) PROJ.splice(i, 1);
   for (let i = HAZ.length - 1; i >= 0; i--) if (HAZ[i].from === b) HAZ.splice(i, 1);
   for (let i = BFX.length - 1; i >= 0; i--) if (BFX[i].owner === b) BFX.splice(i, 1);
