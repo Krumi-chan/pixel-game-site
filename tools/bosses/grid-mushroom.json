@@ -1,21 +1,12 @@
 {
  "out": "assets/sprites/bosses/mushroom-king",
- "src": "~/er-local/art-raw/bosses",
- "keep": {
-  "atlas": "/private/tmp/claude-501/s/182299941637/scratchpad/old/mushroom-king",
-  "sc": 0.3125,
-  "seqs": [
-   "fx-stars",
-   "fx-shockwave",
-   "fx-spore-cloud",
-   "fx-sprout"
-  ]
- },
+ "src": "~/er-local/art-raw/v2/bosses/mushroom",
+ "wpp": 1,
  "sheets": [
   {
-   "file": "mushroom-body.png",
-   "cell": 128,
-   "base": 118,
+   "file": "mushroom-id.png",
+   "cell": 158,
+   "base": 140,
    "rows": [
     [
      "idle",
@@ -25,6 +16,21 @@
       1,
       2,
       3,
+      2,
+      1
+     ]
+    ],
+    [
+     "roar",
+     0,
+     [
+      5
+     ]
+    ],
+    [
+     "cast",
+     0,
+     [
       4,
       5
      ]
@@ -42,39 +48,37 @@
      ]
     ],
     [
-     "stagger",
+     "hurt",
      2,
      [
       0,
-      0
+      1
      ]
     ],
     [
-     "death",
-     3,
+     "stagger",
+     2,
      [
-      0,
-      1,
-      2,
       3,
       4,
       5,
-      6,
-      7
-     ]
-    ],
-    [
-     "remains",
-     3,
-     [
-      7
+      4
      ]
     ],
     [
      "dormant",
-     0,
+     3,
      [
       0,
+      1
+     ]
+    ],
+    [
+     "awaken",
+     3,
+     [
+      1,
+      2,
       3
      ]
     ],
@@ -82,20 +86,77 @@
      "awaken",
      0,
      [
-      0,
-      2,
-      4
+      4,
+      5,
+      5
      ]
+    ],
+    [
+     "death",
+     2,
+     [
+      0,
+      1
+     ]
+    ],
+    [
+     "death",
+     3,
+     [
+      4,
+      4,
+      5,
+      5,
+      5,
+      5
+     ]
+    ],
+    [
+     "remains",
+     3,
+     [
+      5
+     ]
+    ],
+    [
+     "e-idle",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      2,
+      1
+     ],
+     {
+      "hue": -12
+     }
+    ],
+    [
+     "e-move",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     {
+      "hue": -12
+     }
     ]
    ]
   },
   {
-   "file": "mushroom-attacks.png",
-   "cell": 128,
-   "base": 115,
+   "file": "mushroom-atk-1.png",
+   "cell": 158,
+   "base": 140,
    "rows": [
     [
-     "atk-feast",
+     "atk-spore",
      0,
      [
       0,
@@ -107,7 +168,7 @@
      ]
     ],
     [
-     "atk-hop",
+     "atk-spore",
      1,
      [
       0,
@@ -119,7 +180,7 @@
      ]
     ],
     [
-     "atk-spin",
+     "atk-plant",
      2,
      [
       0,
@@ -131,7 +192,7 @@
      ]
     ],
     [
-     "atk-rally",
+     "atk-plant",
      3,
      [
       0,
@@ -143,56 +204,33 @@
      ]
     ],
     [
-     "phase",
-     3,
+     "atk-feast",
+     0,
      [
       0,
-      2
+      2,
+      3,
+      4
      ]
     ],
     [
-     "roar",
-     3,
+     "atk-feast",
+     1,
      [
-      2
-     ]
-    ],
-    [
-     "cast",
-     3,
-     [
-      0,
-      1
+      1,
+      5
      ]
     ]
    ]
   },
   {
-   "file": "mushroom-enraged.png",
-   "cell": 128,
-   "base": 117,
+   "file": "mushroom-atk-2.png",
+   "cell": 158,
+   "base": 140,
    "rows": [
     [
-     "e-idle",
+     "atk-hop",
      0,
-     [
-      0,
-      1,
-      2
-     ]
-    ],
-    [
-     "e-move",
-     0,
-     [
-      3,
-      4,
-      5
-     ]
-    ],
-    [
-     "atk-enrage",
-     1,
      [
       0,
       1,
@@ -204,7 +242,22 @@
     ],
     [
      "atk-ehop",
-     2,
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     {
+      "hue": -12
+     }
+    ],
+    [
+     "atk-spin",
+     1,
      [
       0,
       1,
@@ -216,12 +269,133 @@
     ],
     [
      "atk-espin",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     {
+      "hue": -12
+     }
+    ],
+    [
+     "atk-rally",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "phase",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-enrage",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     {
+      "hue": -12
+     }
+    ],
+    [
+     "atk-hide",
      3,
      [
       0,
       1,
       2,
       3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "mushroom-fx-1.png",
+   "cell": 158,
+   "base": 79,
+   "rows": [
+    [
+     "fx-spore-cloud",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "fx-shockwave",
+     1,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ],
+    [
+     "fx-stars",
+     1,
+     [
+      4,
+      5
+     ]
+    ],
+    [
+     "fx-sprout",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "fx-cap",
+     3,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ],
+    [
+     "fx-sporebomb",
+     3,
+     [
       4,
       5
      ]
