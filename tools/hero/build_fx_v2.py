@@ -25,6 +25,10 @@ ROWS = {  # (ids, fps, how) per row. how: "slash" = pivot at the left middle of 
              (["crit-star", "charge-full", "crit-sword", "crit-dagger", "crit-spear", "crit-axe", "crit-mace"], 16, "centre")],
     "fx-c": [(["charge-release"], 18, "slash"), (["parry-flash"], 18, "centre"), (["dash-perfect"], 16, "centre"),
              (["impact"], 18, "centre")],
+    # element bursts (about 80 px): new names, because the v1 explode / frost-nova / bolt-hit sheets are drawn 2.7-5x
+    # bigger and their callers size them to blast radii; COMBAT picks scales when it switches to these
+    "fx-d": [(["el-fire"], 14, "centre"), (["el-frost"], 14, "centre"), (["el-storm"], 16, "centre"),
+             (["el-shadow"], 14, "centre")],
 }
 
 def main():

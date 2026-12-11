@@ -354,5 +354,81 @@
   "act": null,
   "wpp": 1,
   "ext": 18
+ },
+ "el-fire": {
+  "id": "el-fire",
+  "file": "assets/fx/v2-fx-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 19
+ },
+ "el-frost": {
+  "id": "el-frost",
+  "file": "assets/fx/v2-fx-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
+ },
+ "el-storm": {
+  "id": "el-storm",
+  "file": "assets/fx/v2-fx-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 19
+ },
+ "el-shadow": {
+  "id": "el-shadow",
+  "file": "assets/fx/v2-fx-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 21
  }
 }
