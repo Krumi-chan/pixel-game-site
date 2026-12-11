@@ -640,8 +640,13 @@ function updProj(dt) {
     if (gone) { if (p.onGone) p.onGone(p); if (p.kind === "fire" && p.life > 0 && !p.mine) explode(p.x, p.y, 40, 0, ["#ffd27a", "#ff8a3a"], false); else burst(p.x, p.y, 5, [p.tint || p.col || "#ffffff"], 120, .25, 3); PROJ.splice(i, 1) }
   }
 }
+// Behind a boss (the y-sort draws it over the hero) the hero shows as a faint light silhouette, so melee range stays readable.
+function heroXray() {
+  const b = activeBoss; if (!b || P.dead || !P.lastF || b.y <= P.y || b.y - P.y > (b.h || 90) || Math.abs(b.x - P.x) > (b.r || 40) + 24) return;
+  cx.globalAlpha = .4; drawHero(cx, P.x, P.y - P.z, heroPx(), P.lastF, null, null, { tint: "#fff6d8", sq: P.sq }); cx.globalAlpha = 1;
+}
 function drawProj() {
-  drawStatus();
+  drawStatus(); heroXray();
   for (const p of PROJ) {
     const a = Math.atan2(p.vy, p.vx);
     if (p.lob) { shadow(lerp(p.sx, p.tx, p.lt / p.ld), lerp(p.sy, p.ty, p.lt / p.ld), p.r, .25) }
