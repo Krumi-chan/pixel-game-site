@@ -30,6 +30,11 @@ for t in ("sword", "great", "spear", "dagger"):  # one sheet per moveset, all fa
                            (f"chg-{t}-right", 3, 0, 2, 140), (f"rel-{t}-right", 3, 2, 2, 70), (f"heavy-{t}-right", 3, 4, 2, 90)]
 # The plain names the game already asks for, taken from the sword moveset until it picks a moveset itself.
 FALLBACK = {"attack-right": "atk-sword1-right", "charge-right": "chg-sword-right"}
+# Facing down or up every moveset uses the one hero-d swing and charge hold (heroAnim in js/game.js prefers
+# <name>-down / -up over the mirrored -right art).
+for t in ("sword", "great", "spear", "dagger"):
+    for v in ("down", "up"):
+        FALLBACK.update({f"atk-{t}{n}-{v}": f"attack-{v}" for n in (1, 2, 3)}); FALLBACK[f"chg-{t}-{v}"] = f"charge-{v}"
 
 def load_pal():
     j = json.load(open(os.path.join(REPO, "tools/hero/palette-v2.json")))["ramps"]
@@ -52,8 +57,7 @@ def main():
             fr = [im.crop(((c0 + i) * C, r * C, (c0 + i + 1) * C, (r + 1) * C)) for i in range(n)]
             if all(x.getbbox() is None for x in fr): continue
             frames[name] = (fr, ms)
-    for k, v in FALLBACK.items():
-        if k not in frames and v in frames: frames[k] = frames[v]
+    alias = {k: v for k, v in FALLBACK.items() if k not in frames and v in frames}  # same rects, no copied pixels
     if not frames: raise SystemExit("no sheets in " + a.src)
     # ground line: the lowest opaque row of the idle-down frames (all sheets share it)
     ref = frames.get("idle-down", next(iter(frames.values())))[0]
@@ -106,6 +110,7 @@ def main():
         anims[name] = {"frames": len(fr), "ms": ms, "rects": rects, "hand": hands, "anc": ancs}
     out = os.path.join(REPO, "assets/sprites/hero.png"); atlas.save(out)
     hx = lambda c: "#%02x%02x%02x" % c
+    for k, v in alias.items(): anims[k] = anims[v]
     j = {"file": "assets/sprites/hero.png", "fw": fw, "fh": fh, "anchor": [ax, ay], "artPx": 1, "wpp": 1,
          "palette": {"outline": "#120e1a", "cape": hx(pal["cloak"][3]), "capeRamp": [hx(c) for c in pal["cloak"]]},
          "grey": [hx(c) for c in pal["steel"][:6]], "brown": [hx(c) for c in pal["leather"]], "anims": anims}
