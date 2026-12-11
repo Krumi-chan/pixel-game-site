@@ -65,15 +65,15 @@
 7,
 1
 ],
-"wanderer-helm": [
+"cinder-helm": [
 0,
 2
 ],
-"wanderer-chest": [
+"cinder-chest": [
 1,
 2
 ],
-"wanderer-legs": [
+"cinder-legs": [
 2,
 2
 ],
@@ -137,11 +137,11 @@
 1,
 4
 ],
-"basalt-plate": [
+"ember-shard": [
 2,
 4
 ],
-"ember-shard": [
+"basalt-plate": [
 3,
 4
 ],
@@ -237,15 +237,15 @@
 2,
 7
 ],
-"frost-ore": [
+"wild-leather": [
 3,
 7
 ],
-"wild-leather": [
+"sand-glass": [
 4,
 7
 ],
-"sand-glass": [
+"frost-ore": [
 5,
 7
 ]

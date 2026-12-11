@@ -281,8 +281,8 @@ function gearArt(g, id, W) {
 }
 CRAFT.icon = function (c, id) {
   const g = c.getContext("2d"), W = c.width; g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, W);
+  if (CRAFT.atlas && CRAFT.atlas(g, id, W)) return; // assets/sprites/icons.png first: v2 weapons are too long for a slot (fitted there)
   if ((GEAR.weapons[id] || GEAR.armor[id]) && gearArt(g, id, W)) return; // COMBAT's gear art
-  if (CRAFT.atlas && CRAFT.atlas(g, id, W)) return; // assets/sprites/icons.png, when it exists
   let shape, c1, c2;
   const m = CRAFT.mats[id], w = GEAR.weapons[id], a = GEAR.armor[id];
   if (m) [shape, c1, c2] = m.ic;
