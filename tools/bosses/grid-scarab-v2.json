@@ -2,7 +2,6 @@
  "out": "assets/sprites/bosses/scarab-queen",
  "src": "~/er-local/art-raw/v2/bosses/scarab",
  "wpp": 1,
- "_todo": "Do not pack yet: the live old atlas also holds fx-egg, egg-tell, fx-eggboom, fx-gold, fx-dung, fx-dunghit, fx-sandwave, fx-smear, fx-scorpion (and V2 adds fx-swarm 6, fx-trench 4). Make a v2 fx sheet first, or the eggs, dung and scorpions vanish.",
  "sheets": [
   {
    "file": "queen-id.png",
@@ -294,6 +293,140 @@
     [
      "atk-swarm",
      3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "scarab-fx-1.png",
+   "cell": 224,
+   "base": 112,
+   "rows": [
+    [
+     "fx-smear",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "fx-gold",
+     3,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "scarab-fx-1.png",
+   "cell": 224,
+   "base": "f0",
+   "rows": [
+    [
+     "fx-scorpion",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "fx-egg",
+     2,
+     [
+      0,
+      1
+     ]
+    ],
+    [
+     "egg-tell",
+     2,
+     [
+      2
+     ]
+    ],
+    [
+     "fx-eggboom",
+     2,
+     [
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "fx-dunghit",
+     3,
+     [
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "scarab-fx-2.png",
+   "cell": 224,
+   "base": "f0",
+   "rows": [
+    [
+     "fx-dung",
+     0,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ],
+    [
+     "fx-sandwave",
+     0,
+     [
+      4,
+      5
+     ]
+    ],
+    [
+     "fx-trench",
+     2,
+     [
+      0,
+      1,
+      2,
+      3
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "scarab-fx-2.png",
+   "cell": 224,
+   "base": 112,
+   "rows": [
+    [
+     "fx-swarm",
+     1,
      [
       0,
       1,
