@@ -33,5 +33,29 @@
  },
  "props": [],
  "prop_info": {},
- "dim": 0.75
+ "dim": 0.75,
+ "face": {
+  "cliff": {
+   "file": "frost-faces-64-px.png",
+   "box": [
+    14,
+    0,
+    354,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  },
+  "woods": {
+   "file": "frost-faces-64-px.png",
+   "box": [
+    14,
+    128,
+    354,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  }
+ }
 }
