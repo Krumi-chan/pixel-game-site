@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v2 weapon atlas: processed weapon sheet -> assets/sprites/weapons-gear.png + .json ("wpp": 1, pointing up).
 
-    python3 tools/hero/build_weapons_v2.py SHEET.png [--cols 2 --rows 8] [--preview out.png]
+    python3 tools/hero/build_weapons_v2.py SHEET.png [--swords SHEET2.png] [--preview out.png]
 
 SHEET is the v2_raw.py output of the ChatGPT weapon sheet: cols x rows cells, one weapon per cell lying flat,
 pommel on the left, tip pointing RIGHT, in ORDER (row by row, column 1 first, then column 2). Each weapon is turned
@@ -27,17 +27,39 @@ GRIP_AT = {"cinder-hammer": .2, "lockbreaker": .2, "wanderer-spear": .3, "dragon
 
 def rgb(h): return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
+def weapons(path):
+    """The weapons on a processed sheet in ORDER: pixel islands (gaps up to 2 px bridged, so chains and loose
+    bits stay with their weapon), the 16 biggest, column 1 top to bottom then column 2. The raw cells are not a
+    whole number of art px at every scale, so a weapon may poke into the next cell: islands, not cells."""
+    im = Image.open(path).convert("RGBA"); px = im.load(); W, H = im.size; seen = set(); isl = []
+    for y0 in range(H):
+        for x0 in range(W):
+            if not px[x0, y0][3] or (x0, y0) in seen: continue
+            st = [(x0, y0)]; seen.add((x0, y0)); pts = []
+            while st:
+                x, y = st.pop(); pts.append((x, y))
+                for dy in range(-2, 3):
+                    for dx in range(-2, 3):
+                        q = (x + dx, y + dy)
+                        if 0 <= q[0] < W and 0 <= q[1] < H and q not in seen and px[q][3]: seen.add(q); st.append(q)
+            isl.append(pts)
+    isl = sorted(isl, key=len, reverse=True)[:16]
+    def crop(pts):
+        xs = [p[0] for p in pts]; ys = [p[1] for p in pts]; c = Image.new("RGBA", (max(xs) - min(xs) + 1, max(ys) - min(ys) + 1))
+        for x, y in pts: c.putpixel((x - min(xs), y - min(ys)), px[x, y])
+        return (min(xs) + max(xs)) / 2 >= W / 2, min(ys), c
+    return [c for _, _, c in sorted(map(crop, isl), key=lambda t: (t[0], t[1]))]
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("sheet"); ap.add_argument("--cols", type=int, default=2)
     ap.add_argument("--rows", type=int, default=8); ap.add_argument("--preview")
+    ap.add_argument("--swords", help="sheet processed at another scale; its first 4 weapons replace the first 4")
     a = ap.parse_args()
-    im = Image.open(a.sheet).convert("RGBA"); cw, ch = im.width // a.cols, im.height // a.rows
-    cells = [(r, c) for c in range(a.cols) for r in range(a.rows)]
+    found = weapons(a.sheet)
+    if a.swords: found[:4] = weapons(a.swords)[:4]  # one-handed swords from a sheet processed at their own scale
     out = {}; pieces = []
-    for wid, (r, c) in zip(ORDER, cells):
-        cell = im.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)); b = cell.getbbox()
-        if not b: continue
-        w = cell.crop(b); px = w.load(); W, H = w.size
+    for wid, w in zip(ORDER, found):
+        px = w.load(); W, H = w.size
         hts = [sum(1 for y in range(H) if px[x, y][3]) for x in range(W)]
         cols = [[y for y in range(H) if px[x, y][3]] for x in range(W)]
         if wid in GRIP_AT: gx = round(W * GRIP_AT[wid])
