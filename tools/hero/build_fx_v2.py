@@ -29,6 +29,15 @@ ROWS = {  # (ids, fps, how) per row. how: "slash" = pivot at the left middle of 
     # bigger and their callers size them to blast radii; COMBAT picks scales when it switches to these
     "fx-d": [(["el-fire"], 14, "centre"), (["el-frost"], 14, "centre"), (["el-storm"], 16, "centre"),
              (["el-shadow"], 14, "centre")],
+    # weapon traits (js/gear.js TR): played by js/game.js where each trait fires
+    "tr-a": [(["tr-wanderer-sword"], 16, "centre"), (["tr-cinder-blade"], 14, "centre"), (["tr-frost-blade"], 14, "centre"),
+             (["tr-keyblade"], 14, "centre")],
+    "tr-b": [(["tr-wanderer-hammer"], 16, "centre"), (["tr-cinder-hammer"], 16, "centre"),
+             (["tr-inferno-greatsword"], 10, "centre"), (["tr-lockbreaker"], 14, "centre")],
+    "tr-c": [(["tr-wanderer-spear"], 18, "centre"), (["tr-dragonfang-spear"], 14, "centre"), (["tr-storm-spear"], 16, "centre"),
+             (["tr-pharaoh-scythe"], 16, "centre")],
+    "tr-d": [(["tr-wraith-scythe"], 14, "centre"), (["tr-wanderer-daggers"], 18, "centre"), (["tr-stormhorn-daggers"], 16, "centre"),
+             (["tr-sun-daggers"], 16, "centre")],
 }
 
 def main():

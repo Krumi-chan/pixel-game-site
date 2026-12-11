@@ -430,5 +430,309 @@
   "act": null,
   "wpp": 1,
   "ext": 21
+ },
+ "tr-wanderer-sword": {
+  "id": "tr-wanderer-sword",
+  "file": "assets/fx/v2-tr-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 13
+ },
+ "tr-cinder-blade": {
+  "id": "tr-cinder-blade",
+  "file": "assets/fx/v2-tr-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 17
+ },
+ "tr-frost-blade": {
+  "id": "tr-frost-blade",
+  "file": "assets/fx/v2-tr-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 17
+ },
+ "tr-keyblade": {
+  "id": "tr-keyblade",
+  "file": "assets/fx/v2-tr-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 17
+ },
+ "tr-wanderer-hammer": {
+  "id": "tr-wanderer-hammer",
+  "file": "assets/fx/v2-tr-b.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 17
+ },
+ "tr-cinder-hammer": {
+  "id": "tr-cinder-hammer",
+  "file": "assets/fx/v2-tr-b.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 16
+ },
+ "tr-inferno-greatsword": {
+  "id": "tr-inferno-greatsword",
+  "file": "assets/fx/v2-tr-b.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 10,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 16
+ },
+ "tr-lockbreaker": {
+  "id": "tr-lockbreaker",
+  "file": "assets/fx/v2-tr-b.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 15
+ },
+ "tr-wanderer-spear": {
+  "id": "tr-wanderer-spear",
+  "file": "assets/fx/v2-tr-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 18
+ },
+ "tr-dragonfang-spear": {
+  "id": "tr-dragonfang-spear",
+  "file": "assets/fx/v2-tr-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 18
+ },
+ "tr-storm-spear": {
+  "id": "tr-storm-spear",
+  "file": "assets/fx/v2-tr-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 18
+ },
+ "tr-pharaoh-scythe": {
+  "id": "tr-pharaoh-scythe",
+  "file": "assets/fx/v2-tr-c.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 17
+ },
+ "tr-wraith-scythe": {
+  "id": "tr-wraith-scythe",
+  "file": "assets/fx/v2-tr-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 14,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 16
+ },
+ "tr-wanderer-daggers": {
+  "id": "tr-wanderer-daggers",
+  "file": "assets/fx/v2-tr-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 18,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 19
+ },
+ "tr-stormhorn-daggers": {
+  "id": "tr-stormhorn-daggers",
+  "file": "assets/fx/v2-tr-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 14
+ },
+ "tr-sun-daggers": {
+  "id": "tr-sun-daggers",
+  "file": "assets/fx/v2-tr-d.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
+  "fps": 16,
+  "loop": false,
+  "pivot": [
+   43,
+   43
+  ],
+  "speed": 1,
+  "act": null,
+  "wpp": 1,
+  "ext": 16
  }
 }
