@@ -84,7 +84,8 @@ const STORY = (() => {
   }
   // Placeholder portraits until ART-WORLD's arrive: a hooded bust in the NPC's colours. A real portrait is
   // assets/sprites/portraits/<npcId>.png (64 x 64, 1 art px = 1 px) and its id listed in PORTRAITS (no list, no 404s).
-  const PORTRAITS = [], PIMG = {};
+  const PORTRAITS = ["keeper", "stargazer", "warden", "innkeeper", "merchant", "blacksmith", "mystic", "quest", "sage", "child", "cat", "hunter", "crier", "miller", "lamplighter", "caravan", "pell", "glassdiver", "forewoman", "cole", "captain", "lodge"], PIMG = {};
+  for (const p of PORTRAITS) PIMG[p] = Object.assign(new Image(), { src: "assets/sprites/portraits/" + p + ".png" }); // preload, so the first line has its portrait
   function portrait(c, who) {
     const g = c.getContext("2d"), W = c.width; g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, W);
     if (!who) { g.fillStyle = "#c8a0ff"; g.fillRect(W / 2 - 3, W / 2 - 12, 6, 24); g.fillRect(W / 2 - 12, W / 2 - 3, 24, 6); return }
