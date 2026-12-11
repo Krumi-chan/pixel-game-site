@@ -1,0 +1,114 @@
+{
+ "area": "frost",
+ "src": "~/er-local/art-raw/v2/world/frost",
+ "seed": 1,
+ "ground": {
+  "floor": {
+   "file": "frost-ground-px.png",
+   "box": 0
+  },
+  "floor2": {
+   "file": "frost-ground-px.png",
+   "box": 1
+  },
+  "path": {
+   "file": "frost-ground-px.png",
+   "box": 2
+  },
+  "rock": {
+   "file": "frost-ground-px.png",
+   "box": 3
+  },
+  "woods": {
+   "file": "frost-ground-px.png",
+   "box": 5
+  }
+ },
+ "anim": {
+  "water": {
+   "file": "frost-ground-px.png",
+   "box": 4,
+   "ms": 180
+  }
+ },
+ "props": [
+  {
+   "file": "frost-props-1-px.png",
+   "min": 20,
+   "gap": 1,
+   "foot": true,
+   "names": [
+    "pine",
+    "pine-snow",
+    "ice-crystal",
+    "snow-rock",
+    "frost-grass",
+    "snow-mound",
+    "frozen-stump"
+   ]
+  }
+ ],
+ "prop_info": {
+  "pine": {
+   "foot": [
+    20,
+    10
+   ]
+  },
+  "pine-snow": {
+   "foot": [
+    20,
+    10
+   ]
+  },
+  "ice-crystal": {
+   "foot": [
+    36,
+    12
+   ]
+  },
+  "snow-rock": {
+   "foot": [
+    60,
+    20
+   ]
+  },
+  "frost-grass": {
+   "flat": true
+  },
+  "snow-mound": {
+   "flat": true
+  },
+  "frozen-stump": {
+   "foot": [
+    50,
+    16
+   ]
+  }
+ },
+ "dim": 0.75,
+ "face": {
+  "cliff": {
+   "file": "frost-faces-64-px.png",
+   "box": [
+    14,
+    0,
+    354,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  },
+  "woods": {
+   "file": "frost-faces-64-px.png",
+   "box": [
+    14,
+    128,
+    354,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  }
+ }
+}
