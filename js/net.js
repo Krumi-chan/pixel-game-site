@@ -139,7 +139,7 @@ const NET = {
     if (this.sendT <= 0) {
       const fr = P.lastF || { a: "idle-down" }, e = Object.keys(this.eng).find(k => this.eng[k]) || 0;
       const eq = JSON.stringify(gear.eq()), sendEq = eq !== this.lastEq || this.beatT <= 0;
-      const st = { t: "st", x: Math.round(P.x), y: Math.round(P.y), z: Math.round(P.z), vx: Math.round(P.vx || 0), vy: Math.round(P.vy || 0), aim: +P.aim.toFixed(2), a: fr.a, fl: fr.flip ? 1 : 0, w: fr.wpn ? 1 : 0, ci: me.ci, n: me.name, d: P.dead ? 1 : 0, e }; if (window.RPG && RPG.lv) st.lv = RPG.lv; /* hero level, shown over my head in the other games (js/rpg.js) */ if (sendEq) st.eq = gear.eq(); if (typeof FXOUT !== "undefined" && FXOUT.length) st.fx = FXOUT.splice(0, 8); /* my swings and skills, for the others (COMBAT) */ const s = JSON.stringify(st);
+      const st = { t: "st", x: Math.round(P.x), y: Math.round(P.y), z: Math.round(P.z), vx: Math.round(P.vx || 0), vy: Math.round(P.vy || 0), aim: +P.aim.toFixed(2), a: fr.a, fl: fr.flip ? 1 : 0, w: fr.wpn ? 1 : 0, ci: me.ci, n: me.name, d: P.dead ? 1 : 0, e }; if (me.lv) st.lv = me.lv; /* hero level (me.lv, js/rpg.js), shown over my head in the other games */ if (sendEq) st.eq = gear.eq(); if (typeof FXOUT !== "undefined" && FXOUT.length) st.fx = FXOUT.splice(0, 8); /* my swings and skills, for the others (COMBAT) */ const s = JSON.stringify(st);
       if (s !== this.lastSt || this.beatT <= 0) { this.ws.send(s); this.lastSt = s; this.sendT = .1; this.beatT = 2; if (sendEq) this.lastEq = eq }
     }
   },
