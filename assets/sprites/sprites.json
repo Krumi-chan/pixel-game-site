@@ -1291,5 +1291,42 @@
       41
     ],
     "px": 1
+  },
+  "wispmoth": {
+    "file": "assets/sprites/wispmoth.png",
+    "fw": 60,
+    "fh": 50,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 220
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 110
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "ms": 90
+      },
+      "death": {
+        "row": 4,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      30,
+      40
+    ],
+    "px": 1
   }
 }
