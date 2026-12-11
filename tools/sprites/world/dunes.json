@@ -32,8 +32,74 @@
   }
  },
  "dim": 0.7,
- "props": [],
- "prop_info": {},
+ "props": [
+  {
+   "file": "dunes-props-1-px.png",
+   "min": 20,
+   "gap": 1,
+   "names": [
+    "cactus",
+    "cactus-tall",
+    "palm",
+    "dead-shrub",
+    "sandstone-pillar",
+    "pottery",
+    "dune-grass",
+    "rock-sand",
+    "bones-sand"
+   ]
+  }
+ ],
+ "prop_info": {
+  "cactus": {
+   "foot": [
+    14,
+    8
+   ]
+  },
+  "cactus-tall": {
+   "foot": [
+    16,
+    8
+   ]
+  },
+  "palm": {
+   "foot": [
+    20,
+    10
+   ]
+  },
+  "dead-shrub": {
+   "foot": [
+    20,
+    8
+   ]
+  },
+  "sandstone-pillar": {
+   "foot": [
+    30,
+    14
+   ]
+  },
+  "pottery": {
+   "foot": [
+    40,
+    14
+   ]
+  },
+  "dune-grass": {
+   "flat": true
+  },
+  "rock-sand": {
+   "foot": [
+    60,
+    20
+   ]
+  },
+  "bones-sand": {
+   "flat": true
+  }
+ },
  "face": {
   "cliff": {
    "file": "dunes-faces-64-px.png",
