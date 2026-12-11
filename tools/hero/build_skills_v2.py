@@ -4,7 +4,8 @@
     python3 tools/hero/build_skills_v2.py ~/er-local/art-raw/v2/hero/skills.png
 
 The sheet is `v2_raw.py skills-raw.png skills.png --cols 8 --rows 5 --scale 5.3 --nopal --colors 64` of the
-ChatGPT badge sheet: 40 badges in IDS order (the tree ids, js/rpg.js NODES ids, then its SP spell ids). Each badge is
+ChatGPT badge sheet (with the redrawn Soul Drain badge, skills-drain-raw.png, snapped to the sheet's colours plus
+the fx_storm, fx_blood and outline ramps, pasted into its cell): 40 badges in IDS order (the tree ids, js/rpg.js NODES ids, then its SP spell ids). Each badge is
 cut to its pixels and centred in a 32 px cell (a 33 px badge loses its outermost row or column).
 skills.json: {"cell": 32, "map": {id: [col, row]}}; trees are "tree-w", "tree-g", "tree-b".
 """
