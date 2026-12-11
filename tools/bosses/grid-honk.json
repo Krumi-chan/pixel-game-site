@@ -2,7 +2,7 @@
  "out": "assets/sprites/bosses/honk-lord",
  "src": "~/er-local/art-raw/v2/bosses/honk",
  "wpp": 1,
- "_todo": "Do not pack until every sequence in V2-SEQUENCES.md exists: a missing sequence draws nothing. Still needed: atk-fly, atk-doom, atk-call, fx-honk, fx-feather, fx-shadow, fx-splash, gos-walk, gos-bite, gos-die.",
+ "_todo": "Do not pack until every sequence in V2-SEQUENCES.md exists: a missing sequence draws nothing. Still needed: atk-call, fx-honk, fx-feather, fx-shadow, fx-splash, gos-walk, gos-bite, gos-die.",
  "sheets": [
   {
    "file": "honk-id.png",
@@ -249,6 +249,61 @@
     ],
     [
      "atk-charge",
+     3,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "file": "honk-extra.png",
+   "cell": 174,
+   "base": 154,
+   "rows": [
+    [
+     "atk-fly",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-fly",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-doom",
+     2,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "atk-doom",
      3,
      [
       0,
