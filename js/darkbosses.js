@@ -158,7 +158,7 @@ const dkGooseFall = (x, y) => { cx.save(); cx.globalAlpha = .95; dkBird(x, y, 1,
 
 NB2.alias.goose = { "atk-jab": "atk-stomp", "atk-honk": "atk-bellow", "atk-wing": "atk-stomp", "atk-fly": "atk-leap", "atk-doom": "atk-ebellow", "atk-call": "cast" };
 NB2.cfg.goose = {
-  scale: 2, r: 46, h: 120, wcol: "rgba(255,226,122,.9)", hw: 30, hh: 12, spd: 100, phases: [.66], pace: 1, idle: [1.0, .85, .7], poise: .16,
+  scale: 2, r: 46, h: 150, wcol: "rgba(255,226,122,.9)", hw: 30, hh: 12, spd: 100, phases: [.66], pace: 1, idle: [1.0, .85, .7], poise: .16,
   ms: { dormant: 700, idle: 200, move: 140 }, enrageSeq: "atk-doom", punish: ["jab", "honk"],
   phaseTxt: { 2: "THE SKY IS MINE!" },
   always: (b, dt) => {

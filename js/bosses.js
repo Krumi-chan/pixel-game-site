@@ -371,7 +371,7 @@ const BCFG = {
   //   Phase 2: quill burst (a ring of quills, some stick as mines), piglet stampede (lanes flash 0.8 s, one gap).
   //   Phase 3: rage stomp x3, then a short charge at you.
   boar: {
-    scale: 1, r: 54, h: 100, enrageSeq: "atk-rager", wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.1, .95, .8],
+    scale: 1, r: 62, h: 96, enrageSeq: "atk-rager", wcol: "rgba(200,235,150,.9)", hw: 40, hh: 14, spd: 95, phases: [.66, .33], pace: 1.15, idle: [1.1, .95, .8],
     ms: { dormant: 650, idle: 200, move: 110 }, punish: ["tusk", "lunge"],
     always: (b, dt) => { updMines(b, dt); if (b.flipReq && b.state === "fight" && b.mode !== "phase") { b.flipReq = 0; boarFlip(b) } },
     busy: b => !b.enraged && b.mates.filter(m => m.act && m.state === "fight" && m.act.k !== "close").length >= (b.phase < 2 ? 1 : 2),
@@ -414,7 +414,7 @@ const BCFG = {
   //   Phase 3: hide in the court (smoke; he shrinks among six fake kings that walk like him; the real one glints every 2 s;
   //     hitting a fake pops a spore cloud, hitting him ends it), rally in two waves 0.4 s apart.
   mushroom: {
-    scale: 2, r: 50, h: 135, enrageSeq: "atk-enrage", wcol: "rgba(255,200,215,.9)", hw: 32, hh: 12, spd: 68, phases: [.66, .33], pace: 1.1, idle: [1.1, .95, .8],
+    scale: 2, r: 50, h: 130, enrageSeq: "atk-enrage", wcol: "rgba(255,200,215,.9)", hw: 32, hh: 12, spd: 68, phases: [.66, .33], pace: 1.1, idle: [1.1, .95, .8],
     ms: { dormant: 750, idle: 220, move: 160 }, punish: ["hop", "spore"],
     always: (b, dt) => { shroomStream(b, dt); sporeTick(b, dt); courtCheck(b) },
     dmgMul: (b, o) => { const a = b.act; if (!o.peek && a && a.k === "court" && a.stages[a.si].ev === "courtGo") { popText(b.x, b.y - 90, "FOUND YOU!", "#ffe27a", true); jumpStage(b, a, a.si + 1) } return 1 },
@@ -648,7 +648,9 @@ function retrack(b, a) {
   L.forEach((o, i) => { const h = a.tgH[i]; if (h && !h.own) for (const k of ["x", "y", "ang", "x1", "y1"]) if (o[k] !== undefined) h[k] = o[k] });
 }
 const heldP = (b, d) => d.held === 0 || (b.id.startsWith("boar") && b.phase < 2) ? 0 : (d.held ?? (b.phase > 1 ? .25 : .15)) + .05 * coop(b);
-function punishP(b) { return b.id.startsWith("boar") && b.phase < 2 ? 0 : [.3, .45, .55][Math.min(3, b.phase) - 1] + (b.enraged ? .15 : 0) + .15 * coop(b) }
+// spent: the hero used its last dash charge on this dodge (2 charges, refill 0.5 s after the last dash: js/game.js DASH),
+// so the follow-up lands inside the refill window. That is the read against dash spam now that stamina is gone.
+function punishP(b, spent) { return b.id.startsWith("boar") && b.phase < 2 ? 0 : Math.min(.95, [.3, .45, .55][Math.min(3, b.phase) - 1] + (b.enraged ? .15 : 0) + .15 * coop(b) + (spent ? .3 : 0)) }
 // Damage multiplier from the hero's weapon tags (o.tags from js/game.js, else gear.tags()): +15 % per weak tag, at most +30 %.
 function weakMul(b, o) {
   const tags = (o && o.tags) || (typeof gear !== "undefined" && gear.tags ? gear.tags() : []); if (!tags.length) return 1;
@@ -1228,8 +1230,8 @@ function startAct(b, k) {
   const tell = a.stages.filter(s => s.tell).reduce((s, q) => s + q.d, 0) / spd; a.tellK = d.quick || !tell ? 1 : Math.max(1, .4 / tell); // every tell lasts at least 0.4 s, except quick moves
   a.tellTot = tell * a.tellK; a.tellEl = 0; a.lastTell = a.stages.findIndex((s, i) => tellEnd(a, i)); // the end of the first warning: the move's own telegraphs start there
   if (d.tg && a.lastTell >= 0) { const st = a.stages[a.lastTell], m = .35 * spd / a.tellK; if (st.d < m) { a.tellTot += (m - st.d) / spd * a.tellK; st.d = m } } // those shapes stay up at least 0.35 s, even at enraged pace
-  if (a.lastTell >= 0 && !d.quick && Math.random() < heldP(b, d)) { a.held = 1; a.stages[a.lastTell] = Object.assign({}, a.stages[a.lastTell], { d: a.stages[a.lastTell].d + .3 * spd / a.tellK }); a.tellTot += .3 } // HELD: the same move, 0.3 s later
-  b.act = a; b.mode = "atk"; b.hist.unshift(k); b.hist.length = 2; b.face = BT.x < b.x ? -1 : 1; enterStage(b, a);
+  if (a.lastTell >= 0 && !d.quick && !b.pun && Math.random() < heldP(b, d)) { a.held = 1; a.stages[a.lastTell] = Object.assign({}, a.stages[a.lastTell], { d: a.stages[a.lastTell].d + .3 * spd / a.tellK }); a.tellTot += .3 } // HELD: the same move, 0.3 s later
+  b.pun = 0; b.act = a; b.mode = "atk"; b.hist.unshift(k); b.hist.length = 2; b.face = BT.x < b.x ? -1 : 1; enterStage(b, a);
   if (window.NET) NET.act(b, k); // multiplayer: the owner tells the other players' games
 }
 const tellEnd = (a, i) => !!a.stages[i].tell && !(a.stages[i + 1] || {}).tell; // the last warning stage before a hit
@@ -1251,7 +1253,7 @@ function endAct(b, cancelled) {
   if (P.pinS && P.pinS.b === b) freeHero();
   b.cds[a.k] = b.clock + (a.def.cd ?? 2) / a.spd * (b.enraged ? .5 : 1) * restK(b);
   let nx = !cancelled && a.def.next && a.def.next(b, a);
-  if (!nx && !cancelled && a.dodged && !b.follow && b.cfg.punish && Math.random() < punishP(b)) { const L = b.cfg.punish.filter(k => k !== a.k && b.cfg.atk[k] && (b.cfg.atk[k].ph || 1) <= b.phase && (!b.cfg.atk[k].can || b.cfg.atk[k].can(b))); if (L.length) nx = pick(L) } // DODGE PUNISH
+  if (!nx && !cancelled && a.dodged && !b.follow && b.cfg.punish && Math.random() < punishP(b, a.dodged > 1)) { const L = b.cfg.punish.filter(k => k !== a.k && b.cfg.atk[k] && (b.cfg.atk[k].ph || 1) <= b.phase && (!b.cfg.atk[k].can || b.cfg.atk[k].can(b))); if (L.length) { nx = pick(L); b.pun = 1 } } // DODGE PUNISH (no held timing on it: it must land in the refill window)
   if (nx && b.cfg.atk[nx]) { b.nextK = nx; b.cd = rand(.05, .15); return } // combo: the next move follows with no idle
   b.cd = idleT(b);
 }
@@ -1260,7 +1262,7 @@ function runAct(b, a, dt) {
   if (st.face && !b.jump) b.face = BT.x < b.x ? -1 : 1;
   if (!a.gl && tellEnd(a, a.si) && st.d / a.spd * a.tellK - a.st < .07) { a.gl = 1; b.glint = .1 } // the eye flash, 1-2 frames before the hit
   if (a.tgH && a.si === a.lastTell && !a.def.noTrack && st.d / a.spd * a.tellK - a.st > lockT(b)) retrack(b, a); // late tracking
-  if (!st.tell && !st.rec && P.dash > 0 && !a.dodged && dist(P.x, P.y, b.x, b.y) < 520) a.dodged = 1; // dashed through the hit: the follow-up may come
+  if (!st.tell && !st.rec && P.dash > 0 && dist(P.x, P.y, b.x, b.y) < 520) a.dodged = Math.max(a.dodged || 0, P.charges <= 0 ? 2 : 1); // dashed through the hit: the follow-up may come
   if (st.tick) st.tick(b, a, dt);
   if (b.act !== a || a.stages[a.si] !== st) return; // the tick ended the attack or moved it on (wall bump, parry, grab)
   if (a.def.tick) a.def.tick(b, a, dt);
