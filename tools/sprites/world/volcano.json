@@ -1,0 +1,112 @@
+{
+ "area": "volcano",
+ "src": "~/er-local/art-raw/v2/world/volcano",
+ "seed": 1,
+ "ground": {
+  "floor": {
+   "file": "volcano-ground-px.png",
+   "box": 0
+  },
+  "floor2": {
+   "file": "volcano-ground-px.png",
+   "box": 1
+  },
+  "path": {
+   "file": "volcano-ground-px.png",
+   "box": 2
+  },
+  "rock": {
+   "file": "volcano-ground-px.png",
+   "box": 3
+  },
+  "woods": {
+   "file": "volcano-ground-px.png",
+   "box": 5
+  }
+ },
+ "anim": {
+  "lava": {
+   "file": "volcano-ground-px.png",
+   "box": 4,
+   "ms": 200
+  }
+ },
+ "props": [
+  {
+   "file": "volcano-props-1-px.png",
+   "min": 20,
+   "gap": 1,
+   "foot": true,
+   "names": [
+    "tree-charred",
+    "basalt-column",
+    "lava-rock",
+    "crystal-red",
+    "-",
+    "-",
+    "ash-tuft",
+    "vent*4"
+   ]
+  }
+ ],
+ "prop_info": {
+  "tree-charred": {
+   "foot": [
+    24,
+    10
+   ]
+  },
+  "basalt-column": {
+   "foot": [
+    50,
+    16
+   ]
+  },
+  "lava-rock": {
+   "foot": [
+    60,
+    20
+   ]
+  },
+  "crystal-red": {
+   "foot": [
+    36,
+    12
+   ]
+  },
+  "ash-tuft": {
+   "flat": true
+  },
+  "vent": {
+   "foot": [
+    50,
+    16
+   ],
+   "ms": 140
+  }
+ },
+ "face": {
+  "cliff": {
+   "file": "volcano-faces-64-px.png",
+   "box": [
+    14,
+    0,
+    350,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  },
+  "woods": {
+   "file": "volcano-faces-64-px.png",
+   "box": [
+    14,
+    125,
+    350,
+    64
+   ],
+   "h": 64,
+   "n": 3
+  }
+ }
+}
