@@ -1175,7 +1175,7 @@ const RESPAWN = 3 * 60 * 1000, bossDown = b => window.NET && NET.on ? (NET.down[
 const EMP_IDS = ["golem", "dragon", "stag", "pharaoh", "wraith", "keys"], EMP_MS = 20 * 60 * 1000;
 const isEmp = b => EMP_IDS[Math.floor(Date.now() / EMP_MS) % EMP_IDS.length] === b.lead.id;
 function resetBoss(b) {
-  if (b.cfg.scale0) courtEnd(b); // shrunk mid-court
+  if (b.cfg && b.cfg.scale0) courtEnd(b); // shrunk mid-court
   const c = b.cfg = BCFG[b.id];
   b.base ??= { mhp: b.mhp0, atk: b.atk, n: b.n }; b.emp = isEmp(b); // the empowered numbers are set from the boss's own
   b.mhp0 = Math.round(b.base.mhp * (b.emp ? 1.3 : 1)); b.atk = Math.round(b.base.atk * (b.emp ? 1.15 : 1)); b.n = (b.emp ? "Empowered " : "") + b.base.n;
