@@ -716,5 +716,42 @@
       51
     ],
     "px": 1
+  },
+  "cinderhound": {
+    "file": "assets/sprites/cinderhound.png",
+    "fw": 55,
+    "fh": 34,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 220
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 110
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "ms": 90
+      },
+      "death": {
+        "row": 4,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      28,
+      32
+    ],
+    "px": 1
   }
 }
