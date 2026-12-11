@@ -245,9 +245,11 @@ function drawMap(cx0, cy0, vw, vh) {
   cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const ch = getChunk(c, r), x = X(c * CH), y = Y(r * CH); cx.drawImage(ch.cv, x, y, X(c * CH + CH) - x, Y(r * CH + CH) - y); VIS.push(ch) }
   cx.restore();
-  // paint one chunk of the ring round the view ahead of time
-  const t0 = performance.now();
-  for (let r = r0 - 1; r <= r1 + 1 && performance.now() - t0 < 4; r++) for (let c = c0 - 1; c <= c1 + 1; c++) { if (c < 0 || r < 0 || c >= CHN || r >= CHN || CHUNKS.has(r * CHN + c)) continue; getChunk(c, r); break }
+  // paint one chunk of the ring round the view ahead of time, at most one per 60 ms so slow phones never paint on back-to-back frames
+  if (performance.now() - (drawMap.pt || 0) > 60) {
+    let done = false;
+    for (let r = r0 - 1; r <= r1 + 1 && !done; r++) for (let c = c0 - 1; c <= c1 + 1; c++) { if (c < 0 || r < 0 || c >= CHN || r >= CHN || CHUNKS.has(r * CHN + c)) continue; getChunk(c, r); drawMap.pt = performance.now(); done = true; break }
+  }
   if (T - (drawMap.et || 0) > .5) { drawMap.et = T; LAVA_EDGE.length = WATER_EDGE.length = 0; for (const ch of VIS) { for (const e of ch.edgesL) LAVA_EDGE.push(e); for (const e of ch.edgesW) WATER_EDGE.push(e) } if (!LAVA_EDGE.length) LAVA_EDGE.push([-99, -99]); if (!WATER_EDGE.length) WATER_EDGE.push([-99, -99]) }
 }
 
