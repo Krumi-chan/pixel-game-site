@@ -1,75 +1,79 @@
 {
  "gs-sword-l": {
   "id": "gs-sword-l",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
+  "file": "assets/fx/v2-fx-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
   "row": 0,
-  "frames": 3,
+  "frames": 6,
   "fps": 18,
   "loop": false,
   "pivot": [
-   32,
-   40
+   5,
+   52
   ],
   "speed": 1,
   "act": null,
-  "ext": 26
+  "wpp": 1,
+  "ext": 30
  },
  "gs-sword-h": {
   "id": "gs-sword-h",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
+  "file": "assets/fx/v2-fx-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
   "row": 1,
-  "frames": 3,
-  "fps": 18,
+  "frames": 6,
+  "fps": 16,
   "loop": false,
   "pivot": [
-   32,
-   40
+   25,
+   48
   ],
   "speed": 1,
   "act": null,
-  "ext": 31
+  "wpp": 1,
+  "ext": 26
  },
  "gs-sword-c": {
   "id": "gs-sword-c",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
-  "row": 2,
-  "frames": 3,
-  "fps": 18,
+  "file": "assets/fx/v2-fx-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
+  "fps": 16,
   "loop": false,
   "pivot": [
-   32,
-   40
+   25,
+   48
   ],
   "speed": 1,
   "act": null,
-  "ext": 34
+  "wpp": 1,
+  "ext": 26
  },
  "gs-great-l": {
   "id": "gs-great-l",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
-  "row": 3,
-  "frames": 3,
-  "fps": 18,
+  "file": "assets/fx/v2-fx-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 15,
   "loop": false,
   "pivot": [
-   32,
-   40
+   1,
+   47
   ],
   "speed": 1,
   "act": null,
-  "ext": 29
+  "wpp": 1,
+  "ext": 39
  },
  "gs-great-h": {
   "id": "gs-great-h",
@@ -91,57 +95,60 @@
  },
  "gs-great-c": {
   "id": "gs-great-c",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
-  "row": 5,
-  "frames": 3,
-  "fps": 18,
+  "file": "assets/fx/v2-fx-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 15,
   "loop": false,
   "pivot": [
-   32,
-   40
+   1,
+   47
   ],
   "speed": 1,
   "act": null,
-  "ext": 34
+  "wpp": 1,
+  "ext": 39
  },
  "gs-spear-l": {
   "id": "gs-spear-l",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
-  "row": 6,
-  "frames": 3,
+  "file": "assets/fx/v2-fx-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 3,
+  "frames": 6,
   "fps": 18,
   "loop": false,
   "pivot": [
-   32,
+   1,
    40
   ],
   "speed": 1,
   "act": null,
-  "ext": 28
+  "wpp": 1,
+  "ext": 42
  },
  "gs-spear-h": {
   "id": "gs-spear-h",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
-  "row": 7,
-  "frames": 3,
+  "file": "assets/fx/v2-fx-a.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
   "fps": 18,
   "loop": false,
   "pivot": [
-   32,
-   40
+   5,
+   52
   ],
   "speed": 1,
   "act": null,
-  "ext": 33
+  "wpp": 1,
+  "ext": 30
  },
  "gs-spear-c": {
   "id": "gs-spear-c",
