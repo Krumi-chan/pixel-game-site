@@ -24,10 +24,10 @@ function bossMusic(b) { if (!window.UI) return; UI.music("boss"); UI.music(bossT
 // This player won the fight (solo, or credited by the world server): progress, title, banner and loot.
 function bossWin(lead) {
   for (const x of lead.team) me.bosses[x.id] = true;
-  if (typeof econ !== "undefined" && econ && typeof econ.bossLoot === "function") econ.bossLoot(lead.id, { empowered: !!lead.emp }); // empowered: ECONOMY may give a better roll
+  if (typeof econ !== "undefined" && econ && typeof econ.bossLoot === "function") econ.bossLoot(lead.id, { empowered: !!lead.emp, lv: lead.lv || 1, players: window.NET && NET.on ? Math.max(1, NET.hunters[lead.id] || 1) : 1 }); // empowered: a better roll; lv: the boss level (Monster Hunter pace: few parts, RPG's tables)
   else { dropLoot(P.x, P.y - 20, lead.team.reduce((s, x) => s + (x.gold || 0), 0)); if (me.items && me.items.elixir !== undefined) me.items.elixir++ } // before the crafting economy exists
   const left = BOSSES.filter(x => !me.bosses[x.id] && !x.sidekick).length, n = lead.tn || lead.n; me.title = left ? n.split(" ").pop() + " Slayer" : "Realm Savior";
-  if (window.UI) { UI.banner("VICTORY", "#ffe27a", n + " defeated!"); UI.music("victory"); setTimeout(() => UI.music(), 7000); UI.save(); if (!left) setTimeout(() => UI.banner("The Realm is Saved!", "#ffe27a", "All twelve guardians have fallen"), 3500) }
+  if (window.UI) { UI.banner("VICTORY", "#ffe27a", n + " defeated!"); UI.music("victory"); setTimeout(() => UI.music(), 7000); UI.save(); if (!left) setTimeout(() => UI.banner("The Realm is Saved!", "#ffe27a", "All sixteen guardians have fallen"), 3500) }
 }
 
 /* ---------- Telegraphs ---------- */
