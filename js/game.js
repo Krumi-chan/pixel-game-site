@@ -68,7 +68,7 @@ const heroPx = () => HERO.j && HERO.j.wpp || HERO_PX; // "wpp": world px per art
 // Effects from js/fx.js (weapon-fx) when it is loaded; drawCharge keeps its own glow when it is not.
 const fxOn = () => typeof (window.FX || FX).play === "function";
 const fxPlay = (n, x, y, o) => { if (fxOn()) (window.FX || FX).play(n, x, y, o) };
-const trFx = (x, y, sc, o) => fxPlay("tr-" + wid(), x, y, Object.assign({ scale: sc || 3 }, o)); // the weapon trait's own effect (assets/fx/v2-tr-*.png)
+const trFx = (x, y, sc, o) => fxPlay("tr-" + wid(), x, y, Object.assign({ scale: sc || 2 }, o)); // the weapon trait's own effect (assets/fx/v2-tr-*.png)
 // Reduced effects: OPT.lowFx (Settings checkbox in js/ui.js) trims particles, slow-mo, zoom punches and camera kicks.
 const lowFx = () => typeof OPT !== "undefined" && !!OPT.lowFx;
 // Impact frame on a big hit (charged slash or ultimate on a boss): a short freeze, one dark frame and a radial burst of
@@ -117,7 +117,7 @@ function perfectDodge(src) {
   if (wid() === "stormhorn-daggers" && src && src.x !== undefined) {
     const a = Math.atan2(src.y - P.y, src.x - P.x), r = (src.r || 16) + 34, nx = src.x + Math.cos(a) * r, ny = src.y + Math.sin(a) * r;
     if (sameGround(P.x, P.y, nx, ny) && !boxHits(nx, ny, P.hw, P.hh, false, 0)) { smoke(P.x, P.y - 20, "#3b3150", .4); bolt(P.x, P.y - 30, nx, ny - 30, "#9fe3ff"); P.x = nx; P.y = ny; P.aim = a + Math.PI; P.dash = 0 }
-    P.flick = T + 1.5; P.iframes = Math.max(P.iframes, .2); trFx(P.x, P.y - 28, 3); glow(P.x, P.y - 28, 40, "rgba(160,220,255,.8)", .2);
+    P.flick = T + 1.5; P.iframes = Math.max(P.iframes, .2); trFx(P.x, P.y - 28, 2); glow(P.x, P.y - 28, 40, "rgba(160,220,255,.8)", .2);
   }
 }
 // Old progression hooks kept as harmless no-ops, so any caller still loads.
@@ -146,7 +146,7 @@ function hurtPlayer(raw, src, kind) {
   let guard = 1; // Paladin Holy Guard: a held shield soaks frontal hits
   if (me.ci === 5 && (act("parry") || MOUSE.r) && Math.abs(angDiff(Math.atan2(sy - P.y, sx - P.x), P.aim)) < 1.3) { guard = .3; sparks(P.x + Math.cos(P.aim) * 20, P.y - 30 + Math.sin(P.aim) * 20, 8, ["#fff7c0", "#ffd45c"], 260); snd("parry", { rate: .7, vol: .6 }) }
   const hyper = wid() === "wanderer-hammer" && (P.windT > 0 || P.atkT > 0); // Unyielding: hyper armour mid-swing
-  if (hyper) { guard *= .65; trFx(P.x, P.y - 14, 2.6); popText(P.x, P.y - 96, "UNYIELDING", "#e8d8b8") }
+  if (hyper) { guard *= .65; trFx(P.x, P.y - 14, 2); popText(P.x, P.y - 96, "UNYIELDING", "#e8d8b8") }
   const winded = P.staOut || P.sta <= 0; if (winded) guard *= STA.winded.dmg; // hit while winded: more damage and a stagger
   const st = stats(), d = Math.max(1, Math.round(raw * guard * 50 / (50 + st.def)));
   me.hp -= d; P.iframes = v2 ? .45 : .6; P.lastHit = T;
@@ -184,7 +184,7 @@ function chargedCounter(e, lv, perfect) {
   moveEnt(P, Math.cos(a) * d, Math.sin(a) * d); P.aim = a; P.swingAt = T;
   e.stagger = Math.max(e.stagger || 0, 1.6 + .6 * lv); if (!e.boss) { e.st = "rec"; e.t = e.stagger }
   snd("charge-release"); snd("hit-heavy");
-  setTimeout(() => { if (e.dead) return; const y = e.y - (e.h || 40) / 2; slashFx(e.x, y, a, 100, 3.8, "#ffffff", .35, 20); slashFx(e.x, y, a + 1.2, 90, 3, col, .35, 14); ring(e.x, y, 6, 90 + 30 * lv, "#ffe27a", .35, 5); fxPlay("charge-full", e.x, y, { ang: a, flip: Math.cos(a) < 0, scale: 1 }); if (wid() === "wanderer-sword") trFx(e.x, y, 3.4);
+  setTimeout(() => { if (e.dead) return; const y = e.y - (e.h || 40) / 2; slashFx(e.x, y, a, 100, 3.8, "#ffffff", .35, 20); slashFx(e.x, y, a + 1.2, 90, 3, col, .35, 14); ring(e.x, y, 6, 90 + 30 * lv, "#ffe27a", .35, 5); fxPlay("charge-full", e.x, y, { ang: a, flip: Math.cos(a) < 0, scale: 1 }); if (wid() === "wanderer-sword") trFx(e.x, y, 2);
     dealDmg(e, CHG.counter[lv] * (perfect ? me.ci === 0 ? 1.8 : 1.3 : 1) * (wid() === "wanderer-sword" ? 1.5 : 1), { kb: 200, ang: a, stop: .14, noCounter: 1 }); popText(e.x, e.y - (e.h || 40) - 30, lv > 1 ? "CHARGED COUNTER!" : "COUNTER!", "#ffe27a", true) }, 60);
 }
 function riposte(e) {
@@ -208,16 +208,16 @@ function dealDmg(e, mult, o = {}) {
   if (!e || e.dead || e.inv) return 0;
   const w = wid(), melee = !!o.melee; o.tags = o.tags || (melee ? gear.weapon().tags : P.spellTags || []); o.wpn = w; // weapon tags on swings only; spells pass their element if (w === "lockbreaker" && melee) o.breach = 1; // v2: bosses read the weapon's tags in dmgMul(o) / immune(o); o.breach: Lockbreaker breaks shields
   if (e.immune && e.immune(o)) return 0; // boss hooks in js/bosses.js: shields, the Scarab King while his Queen lives
-  if (melee && w === "keyblade" && (e.keyN = (e.keyT > T ? e.keyN || 0 : 0) + 1, e.keyT = T + 4, e.keyN) >= 5) { e.keyN = 0; o.unlock = 1; popText(e.x, e.y - (e.h || 40) - 40, "UNLOCK!", "#ffd45c", true); trFx(e.x, e.y - (e.h || 40) / 2, 3); ring(e.x, e.y - (e.h || 40) / 2, 6, 60, "#ffd45c", .3, 4); snd("level-up", { rate: 2, vol: .4 }) } // Unlock: every 5th hit
+  if (melee && w === "keyblade" && (e.keyN = (e.keyT > T ? e.keyN || 0 : 0) + 1, e.keyT = T + 4, e.keyN) >= 5) { e.keyN = 0; o.unlock = 1; popText(e.x, e.y - (e.h || 40) - 40, "UNLOCK!", "#ffd45c", true); trFx(e.x, e.y - (e.h || 40) / 2, 2); ring(e.x, e.y - (e.h || 40) / 2, 6, 60, "#ffd45c", .3, 4); snd("level-up", { rate: 2, vol: .4 }) } // Unlock: every 5th hit
   const st = stats(), back = me.ci === 2 && !e.boss && Math.sign(P.x - e.x) === -Math.sign(e.face || 1); // Assassin: Backstab
   let crit = back || Math.random() < st.crit + (o.critBonus || 0) || P.counter > 0 && !o.noCounter;
   if (back) mult *= 1.5;
   if (o.unlock) crit = true;
-  if (melee && T < (P.lightUntil || 0)) { crit = true; P.lightUntil = 0; trFx(e.x, e.y - (e.h || 40) / 2, 2.4, { ang: P.aim, flip: Math.cos(P.aim) < 0 }) } // Light Step
+  if (melee && T < (P.lightUntil || 0)) { crit = true; P.lightUntil = 0; trFx(e.x, e.y - (e.h || 40) / 2, 2, { ang: P.aim, flip: Math.cos(P.aim) < 0 }) } // Light Step
   if (melee && T < (P.flick || 0)) { crit = true; mult *= 1.5; P.flick = 0; bolt(P.x, P.y - 30, e.x, e.y - (e.h || 40) / 2, "#9fe3ff"); inflict(e, "stun", .6) } // Flicker's charged hit
   if (me.ci === 4) mult *= 1 + .6 * (1 - Math.max(0, me.hp) / st.mhp); // Berserker: Bloodlust
   let dm = e.dmgMul ? e.dmgMul(o) : 1;
-  if (dm < 1 && melee && (w === "cinder-hammer" || o.unlock)) { dm = 1; if (T - (e.shatT || 0) > .4) { e.shatT = T; if (w === "cinder-hammer") trFx(e.x, e.y - (e.h || 40) / 2, 2.8); popText(e.x, e.y - (e.h || 40) - 20, "ARMOUR BROKEN", "#ffb070") } } // Shatter / Unlock ignore armour
+  if (dm < 1 && melee && (w === "cinder-hammer" || o.unlock)) { dm = 1; if (T - (e.shatT || 0) > .4) { e.shatT = T; if (w === "cinder-hammer") trFx(e.x, e.y - (e.h || 40) / 2, 2); popText(e.x, e.y - (e.h || 40) - 20, "ARMOUR BROKEN", "#ffb070") } } // Shatter / Unlock ignore armour
   let k = (crit ? 1.8 : 1) * dm * vulnK(e); // bonus factor: crit, counter, stagger, boss weak points (dmgMul), statuses (vulnK)
   if (melee && gear.has("anti-air") && (e.fly || e.air || (e.z || 0) > 8)) k *= w === "dragonfang-spear" ? 1.4 : 1.25; // reach vs flyers
   if (P.counter > 0 && !o.noCounter) { P.counter = 0; k *= 1.5 }
@@ -228,8 +228,8 @@ function dealDmg(e, mult, o = {}) {
   e.hp -= d; e.flash = heavy ? .16 : .12; me.ult = Math.min(100, me.ult + (o.ultGain ?? 2.5));
   if (e.boss && window.NET) NET.dmg(e, d); // multiplayer: the other players in this fight take it off their copy too
   if (P.fury > 0) me.hp = Math.min(stats().mhp, me.hp + d * .1);
-  if (melee && w === "wraith-scythe") { me.hp = Math.min(st.mhp, me.hp + d * .08); if (e.hp <= 0) { me.mp = Math.min(st.mmp, me.mp + 10); popText(P.x, P.y - 80, "+10 MP", "#9fc3ff"); trFx(P.x, P.y - 28, 2.6) } } // Soul Harvest
-  if (crit && melee && w === "sun-daggers" && inflict(e, "dazzle", e.boss ? 2 : 1.2)) { glow(e.x, e.y - (e.h || 40) / 2, 40, "rgba(255,240,170,.9)", .2); trFx(e.x, e.y - (e.h || 40) / 2, 3) } // Dazzle
+  if (melee && w === "wraith-scythe") { me.hp = Math.min(st.mhp, me.hp + d * .08); if (e.hp <= 0) { me.mp = Math.min(st.mmp, me.mp + 10); popText(P.x, P.y - 80, "+10 MP", "#9fc3ff"); trFx(P.x, P.y - 28, 2) } } // Soul Harvest
+  if (crit && melee && w === "sun-daggers" && inflict(e, "dazzle", e.boss ? 2 : 1.2)) { glow(e.x, e.y - (e.h || 40) / 2, 40, "rgba(255,240,170,.9)", .2); trFx(e.x, e.y - (e.h || 40) / 2, 2) } // Dazzle
   const kb = o.kb ?? 60, a = o.ang ?? Math.atan2(e.y - P.y, e.x - P.x);
   if (!e.boss) { e.kx = Math.cos(a) * kb * 6; e.ky = Math.sin(a) * kb * 6 }
   // Damage number: pops in big and settles (grow < 0); crits bigger, gold, and flung higher.
@@ -343,7 +343,7 @@ function land() {
     P.plunge = false; const st = stats(); shake(.45); hitstop(.06); ring(P.x, P.y, 8, 110, "#ffffff", .4, 6); ring(P.x, P.y, 8, 80, CLS[me.ci].ac, .5, 4); sparks(P.x, P.y, 18, ["#ffffff", CLS[me.ci].ac], 420);
     snd("boss-slam", { vol: .6, rate: 1.4 });
     const dragoon = wid() === "dragonfang-spear"; // Dragoon: the plunge is a diving strike
-    if (dragoon) { ring(P.x, P.y, 8, 140, "#ff9a4a", .45, 6); burst(P.x, P.y - 6, 24, FIRE, 300, .5, 6, -60); trFx(P.x, P.y - 10, 4.4); snd("fireball-explode", { vol: .6 }); FX.zoom = Math.max(FX.zoom, lowFx() ? 0 : .05) }
+    if (dragoon) { ring(P.x, P.y, 8, 140, "#ff9a4a", .45, 6); burst(P.x, P.y - 6, 24, FIRE, 300, .5, 6, -60); trFx(P.x, P.y - 10, 4); snd("fireball-explode", { vol: .6 }); FX.zoom = Math.max(FX.zoom, lowFx() ? 0 : .05) }
     for (const e of allFoes()) if (!e.dead && dist(P.x, P.y, e.x, e.y) < (dragoon ? 130 : 100) + (e.r || 16)) { dealDmg(e, dragoon ? 3.5 : 2, { kb: 120, stop: dragoon ? .08 : 0, melee: 1 }); if (dragoon) inflict(e, "burn", 3) }
     P.atkCd = .3;
   }
@@ -470,7 +470,7 @@ function meleeHits(st, wp) {
     if (e.dead || P.hitSet.has(e) || !inHit(h, e.x, e.y - (e.h || 40) / 2, e.r || 16)) continue;
     P.hitSet.add(e);
     let m = P.swingM; const tip = h.thrust && wid() === "wanderer-spear" && (e.x - P.x) * Math.cos(P.aim) + (e.y - (e.h || 40) / 2 - P.y + 26) * Math.sin(P.aim) > h.rng * .62; // Long Reach: the tip
-    if (tip) { m *= 1.35; trFx(e.x, e.y - (e.h || 40) / 2, 2.6, { ang: P.aim, flip: Math.cos(P.aim) < 0 }); popText(e.x, e.y - (e.h || 40) - 24, "TIP", "#e8dcc0") }
+    if (tip) { m *= 1.35; trFx(e.x, e.y - (e.h || 40) / 2, 2, { ang: P.aim, flip: Math.cos(P.aim) < 0 }); popText(e.x, e.y - (e.h || 40) - 24, "TIP", "#e8dcc0") }
     const d = dealDmg(e, m, { kb: h.kb * (P.lunge ? 1.5 : 1), ang: P.aim, stop: h.stop, melee: 1 });
     if (d && !e.dead) traitHit(e, d, h);
     if (h.stag && d) { // heavy hits: foes reel, bosses lose extra poise (js/bosses.js staggers them past their limit)
@@ -510,22 +510,22 @@ function traitHit(e, d, h) {
   const w = wid(), y = e.y - (e.h || 40) / 2, top = e.y - (e.h || 40) - 40;
   if (w === "cinder-blade") { // Ember Edge: heat stacks, the 4th ignites
     e.heat = (e.heatT > T ? e.heat || 0 : 0) + (h.chg ? 2 : 1); e.heatT = T + 4;
-    if (e.heat >= 4) { e.heat = 0; popText(e.x, top, "IGNITE", "#ff9a4a", true); blast(e.x, e.y, 70, 1.4, FIRE, { glow: "rgba(255,140,60,.8)", kb: 60, hit: f => inflict(f, "burn", 4) }); trFx(e.x, y, 3.6); snd("fireball-explode", { vol: .6, rate: 1.2 }) }
+    if (e.heat >= 4) { e.heat = 0; popText(e.x, top, "IGNITE", "#ff9a4a", true); blast(e.x, e.y, 70, 1.4, FIRE, { glow: "rgba(255,140,60,.8)", kb: 60, hit: f => inflict(f, "burn", 4) }); trFx(e.x, y, 2); snd("fireball-explode", { vol: .6, rate: 1.2 }) }
   } else if (w === "frost-blade") { // Rime: frost builds, full frost freezes or chills
     e.frost = (e.frost || 0) + (h.chg ? 45 : h.fin ? 25 : 14);
-    if (e.frost >= 100) { e.frost = 0; if (inflict(e, "freeze", e.boss ? 4 : 2)) { popText(e.x, top, e.boss ? "CHILLED" : "FROZEN", "#bfe6ff", true); trFx(e.x, y, 3.4); ring(e.x, y, 6, 70, "#bfe6ff", .35, 5); burst(e.x, y, 14, ICE, 220, .5, 4); snd("ice-shatter", { vol: .6 }) } }
+    if (e.frost >= 100) { e.frost = 0; if (inflict(e, "freeze", e.boss ? 4 : 2)) { popText(e.x, top, e.boss ? "CHILLED" : "FROZEN", "#bfe6ff", true); trFx(e.x, y, 2); ring(e.x, y, 6, 70, "#bfe6ff", .35, 5); burst(e.x, y, 14, ICE, 220, .5, 4); snd("ice-shatter", { vol: .6 }) } }
   } else if (w === "storm-spear") { // Static Charge: every 4th hit discharges and arcs
-    if ((e.stat = (e.statT > T ? e.stat || 0 : 0) + 1, e.statT = T + 4, e.stat) >= 4) { e.stat = 0; bolt(e.x, y - 140, e.x, y, "#9fe3ff"); trFx(e.x, y, 3.4); glow(e.x, y, 50, "rgba(160,220,255,.9)", .15); snd("hit-crit", { rate: .7 });
+    if ((e.stat = (e.statT > T ? e.stat || 0 : 0) + 1, e.statT = T + 4, e.stat) >= 4) { e.stat = 0; bolt(e.x, y - 140, e.x, y, "#9fe3ff"); trFx(e.x, y, 2); glow(e.x, y, 50, "rgba(160,220,255,.9)", .15); snd("hit-crit", { rate: .7 });
       dealDmg(e, 1, { kb: 0, stop: .04, cols: STORM, noCounter: 1 }); inflict(e, "stun", .8);
       for (const f of near(e.x, e.y, 150).filter(f => f !== e).slice(0, 2)) { bolt(e.x, y, f.x, f.y - (f.h || 40) / 2, "#9fe3ff"); dealDmg(f, .6, { kb: 0, stop: 0, cols: STORM, noCounter: 1 }); inflict(f, "stun", .5) } }
   } else if (w === "pharaoh-scythe") { // Reap: bleed stacks, the 5th haemorrhages
     if (resisted(e, "bleed")) return inflict(e, "bleed", 0);
     e.bleed = Math.min(5, (e.bleedT > T ? e.bleed || 0 : 0) + 1); e.bleedT = T + 6;
-    if (e.bleed >= 5) { e.bleed = 0; popText(e.x, top, "HAEMORRHAGE", "#ff4a5a", true); trFx(e.x, y, 3.4); burst(e.x, y, 18, ["#ffffff", "#ff4a5a", "#8a1a2a"], 260, .5, 5); snd("hit-heavy", { rate: .8 }); dealDmg(e, 3, { kb: 0, stop: .06, noCounter: 1, cols: ["#ffffff", "#ff4a5a", "#8a1a2a"] }) }
+    if (e.bleed >= 5) { e.bleed = 0; popText(e.x, top, "HAEMORRHAGE", "#ff4a5a", true); trFx(e.x, y, 2); burst(e.x, y, 18, ["#ffffff", "#ff4a5a", "#8a1a2a"], 260, .5, 5); snd("hit-heavy", { rate: .8 }); dealDmg(e, 3, { kb: 0, stop: .06, noCounter: 1, cols: ["#ffffff", "#ff4a5a", "#8a1a2a"] }) }
   } else if (w === "wraith-scythe") { // Soul Harvest (life steal is in dealDmg): chill and mana
     if (!e.boss) inflict(e, "freeze", .5);
-    if ((P.soulN = (P.soulN || 0) + 1) % 8 === 0) { const st = stats(); me.mp = Math.min(st.mmp, me.mp + 10); popText(P.x, P.y - 80, "+10 MP", "#9fc3ff"); trFx(P.x, P.y - 28, 2.6) }
-  } else if (w === "lockbreaker" && e.boss && (h.fin || h.chg === 2) && inflict(e, "breach", 5)) { popText(e.x, top, "BREACH", "#ffd45c", true); ring(e.x, y, 8, 90, "#ffd45c", .4, 5); trFx(e.x, y, 3.4) }
+    if ((P.soulN = (P.soulN || 0) + 1) % 8 === 0) { const st = stats(); me.mp = Math.min(st.mmp, me.mp + 10); popText(P.x, P.y - 80, "+10 MP", "#9fc3ff"); trFx(P.x, P.y - 28, 2) }
+  } else if (w === "lockbreaker" && e.boss && (h.fin || h.chg === 2) && inflict(e, "breach", 5)) { popText(e.x, top, "BREACH", "#ffd45c", true); ring(e.x, y, 8, 90, "#ffd45c", .4, 5); trFx(e.x, y, 2) }
 }
 // Statuses over time: bosses burn here (normal foes burn in js/foes.js), frost and stacks fade, and status motes show.
 function updStatus(dt) {

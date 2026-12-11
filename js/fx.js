@@ -36,7 +36,7 @@
   function play(name, x, y, o = {}) {
     const s = S[String(name).replace(/^fx\//, "")]; if (!s) return null;
     const m = s.m, at = o.at ?? (o.sync && m.act && m.act.hits.length ? Math.max(0, m.act.hits[0].t - 1 / m.fps) : 0);
-    const e = { s, x, y, t: 0, ang: o.ang || 0, flip: !!o.flip, sc: (o.scale ?? 2) * (m.wpp ?? 2) / 2, sp: (o.speed || 1) * (m.speed || 1), loop: o.loop ?? m.loop, back: !!o.back, follow: o.follow, alpha: o.alpha ?? 1, born: T };
+    const e = { s, x, y, t: 0, ang: o.ang || 0, flip: !!o.flip, sc: m.wpp === 1 ? Math.max(1, Math.round((o.scale ?? 2) / 2)) : (o.scale ?? 2) * (m.wpp ?? 2) / 2, sp: (o.speed || 1) * (m.speed || 1), loop: o.loop ?? m.loop, back: !!o.back, follow: o.follow, alpha: o.alpha ?? 1, born: T };
     e.t = at / e.sp;
     // A looping sheet started without o.loop or o.follow (e.g. the sword charge in the combat code) plays at least one
     // cycle and keeps going while the caller repeats the call, which moves it instead of stacking copies.
