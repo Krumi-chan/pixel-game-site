@@ -15,7 +15,7 @@ function threatOf(b, who) { const q = (b.lead.threat || {})[who]; return q ? q.v
 function addThreat(b, who, n) { const th = (b.lead.threat ||= {}); th[who] = { v: threatOf(b, who) + n, at: T } }
 
 /* ---------- Music ---------- */
-const BOSS_MUSIC = { golem: "boss-golem", dragon: "boss-dragon", stag: "boss-stag", pharaoh: "boss-pharaoh", wraith: "boss-wraith", keys: "boss-keys" };
+const BOSS_MUSIC = { golem: "boss-golem", dragon: "boss-dragon", stag: "boss-stag", pharaoh: "boss-pharaoh", wraith: "boss-wraith", keys: "boss-keys", goose: "boss-goose", widow: "boss-widow", ashknight: "boss-ashknight", hierophant: "boss-hierophant" };
 const bossTrack = b => BOSS_MUSIC[b.lead.id] || "boss-generic";
 // The plain "boss" loop first: if the audio side has no file for the theme yet, that one keeps playing.
 function bossMusic(b) { if (!window.UI) return; UI.music("boss"); UI.music(bossTrack(b)) }

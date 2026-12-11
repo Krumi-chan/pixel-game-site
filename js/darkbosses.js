@@ -176,16 +176,16 @@ NB2.cfg.goose = {
       seq: "atk-honk", rng: [0, 330], cd: 3.5, w: 3,
       stages: (b, a) => { const S = stdA(b, a, .42, .36, .1, b.enraged ? .12 : .26, b.enraged ? .35 : 1.1); if (b.enraged) S.splice(3, 0, { f: S[3].f, d: .34, tell: 1, ev: "backTell" }, { f: S[2].f, d: .1, live: 1, ev: "backStrike" }); return S },
       tg: (b, a) => ({ shape: "cone", x: b.x, y: b.y - 6, ang: aimAt(a, () => dkAng(b.x, b.y)), half: .72, r: 300 }),
-      strike: (b, a) => { const q = a.hq = aimAt(a, () => dkAng(b.x, b.y)); snd("boss-roar", { rate: 1.5, vol: .8 }); shake(.3); dkHonkFx(b, q); dkConeHit(b, b.x, b.y - 6, q, .72, 300, .85, 130) },
+      strike: (b, a) => { const q = a.hq = aimAt(a, () => dkAng(b.x, b.y)); snd("goose-honk", { rate: 1, vol: .8 }); shake(.3); dkHonkFx(b, q); dkConeHit(b, b.x, b.y - 6, q, .72, 300, .85, 130) },
       backTell: (b, a) => { telegraph(b, { shape: "cone", x: b.x, y: b.y - 6, ang: a.hq + Math.PI, half: .72, r: 300, t: .34 / a.spd * a.tellK, snd: 0, glint: 0 }) },
-      backStrike: (b, a) => { snd("boss-roar", { rate: 1.9, vol: .8 }); shake(.3); dkHonkFx(b, a.hq + Math.PI); dkConeHit(b, b.x, b.y - 6, a.hq + Math.PI, .72, 300, .85, 130) }
+      backStrike: (b, a) => { snd("goose-honk", { rate: 1.3, vol: .8 }); shake(.3); dkHonkFx(b, a.hq + Math.PI); dkConeHit(b, b.x, b.y - 6, a.hq + Math.PI, .72, 300, .85, 130) }
     }, ["jab", "wing"]),
     // Double wing buffet (two arcs), then a hop that lands on a mark.
     wing: dkRage({
       seq: "atk-wing", rng: [0, 240], cd: 4, w: 2.5,
       stages: (b, a) => dkSt(b, a, [{ f: [0, 1, 2], d: .4, tell: 1, face: 1, ev: "tell" }, { f: [3, 4, 5], d: .3, tell: 1, face: 1, ev: "hold" }, { f: 6, d: .1, live: 1, ev: "buf" }, { f: [3, 4], d: .3, tell: 1, face: 1, ev: "again" }, { f: 6, d: .1, live: 1, ev: "buf" }, { f: [7, 8], d: .26, tell: 1, ev: "hopTell" }, { f: [7, 8], d: .6, ev: "hop" }, { f: [9, 10, 11], d: 1.0, rec: 1 }]),
       tell: (b, a) => { a.arc = 175 }, again: (b, a) => { a.arc = 175 }, hopTell: (b, a) => { a.arc = 0 },
-      buf: b => { snd("swing-heavy", { rate: .8 }); shake(.25); arcHit(b, 175, Math.PI * .56, .9); for (let i = 0; i < 8; i++) part({ x: b.x + b.face * rand(20, 150), y: b.y - rand(20, 90), vx: b.face * rand(60, 200), vy: rand(-40, 20), life: .5, size: 4, col: "#ffffff" }) },
+      buf: b => { snd("goose-flap"); shake(.25); arcHit(b, 175, Math.PI * .56, .9); for (let i = 0; i < 8; i++) part({ x: b.x + b.face * rand(20, 150), y: b.y - rand(20, 90), vx: b.face * rand(60, 200), vy: rand(-40, 20), life: .5, size: 4, col: "#ffffff" }) },
       hop: (b, a) => { const q = ahead(.35, rand(.4, 1), 20), p = walkable(q.x, q.y) ? q : { x: BT.x, y: BT.y }; snd("jump", { rate: .8 }); bjump(b, p.x, p.y, Math.max(.4, .5 / a.spd), 80, () => { shake(.4); snd("boss-slam", { rate: 1.2 }); areaHit(b, b.x, b.y, b.r * 1.4 - 8, 1); burst(b.x, b.y - 10, 12, ["#ffffff", "#f2efe6"], 220, .4, 4) }) }
     }, ["jab", "honk"]),
     // Waddle charge: the lane tracks you until 0.15 s before it runs; the goslings follow its path.
@@ -204,7 +204,7 @@ NB2.cfg.goose = {
     fly: {
       seq: "atk-fly", ph: 2, rng: [0, 800], cd: 8, w: 2.2,
       stages: (b, a) => { const S = [{ f: [0, 1, 2], d: .42, tell: 1, face: 1, ev: "tell" }, { f: [3, 4, 5], d: .3, ev: "up" }]; for (let i = 0; i < (b.enraged ? 3 : 2); i++) S.push({ hide: 1, d: .95, ev: "shadow" }, { f: [6, 7], d: .22, ev: "after" }, ...(i < (b.enraged ? 2 : 1) ? [{ f: [3, 4, 5], d: .28, ev: "up" }] : [])); S.push({ f: [9, 10, 11], d: 1.2, rec: 1 }); return dkSt(b, a, S) },
-      up: b => { snd("jump", { rate: .5 }); burst(b.x, b.y - 40, 12, ["#ffffff", "#f2efe6"], 260, .5, 4) },
+      up: b => { snd("goose-flap", { rate: .8 }); burst(b.x, b.y - 40, 12, ["#ffffff", "#f2efe6"], 260, .5, 4) },
       shadow: (b, a) => dkSky(b, a, 62, 1.1, dkGooseFall, h => { bwave(b, h.x, h.y, "fx-splash", { sp: 280, low: 1, w: 24, life: .7, dmg: b.atk * .6 }); burst(h.x, h.y - 10, 14, ["#ffffff", "#f2efe6", "#bfe6ff"], 260, .5, 4) }),
       after: (b, a) => { if (a.mk && walkable(a.mk.x, a.mk.y)) { b.x = a.mk.x; b.y = a.mk.y } }
     },
@@ -214,7 +214,7 @@ NB2.cfg.goose = {
       stages: (b, a) => dkSt(b, a, [{ f: [0, 1, 2], d: .5, tell: 1, face: 1, ev: "tell" }, { f: [3, 4, 5], d: .5, tell: 1, face: 1, ev: "hold" }, { f: 6, d: .15, ev: "strike" }, { f: [7, 8], d: .9, ev: "follow" }, { f: [9, 10, 11], d: 3.2, rec: 1, ev: "lanes" }]),
       tg: b => ({ shape: "ring", x: b.x, y: b.y, r: 400, r0: 40, col: "255,226,122" }),
       hold: b => popText(b.x, b.y - b.h - 24, "JUMP THE RING!", "#ffe27a", true),
-      strike: b => { snd("boss-roar", { rate: .5, vol: 1.2 }); shake(.8); if (!lowFx()) flash(.2, "#ffe27a"); bwave(b, b.x, b.y, "fx-honk", { sp: 380, low: 1, w: 34, life: 1.2, dmg: b.atk * 1.1 }); ring(b.x, b.y - 40, 20, 300, "#fff0dc", .4, 8); burst(b.x, b.y - 60, 26, ["#ffffff", "#f2efe6", "#ff9a3a"], 360, .7, 5) },
+      strike: b => { snd("goose-honk", { rate: .6, vol: 1.2 }); shake(.8); if (!lowFx()) flash(.2, "#ffe27a"); bwave(b, b.x, b.y, "fx-honk", { sp: 380, low: 1, w: 34, life: 1.2, dmg: b.atk * 1.1 }); ring(b.x, b.y - 40, 20, 300, "#fff0dc", .4, 8); burst(b.x, b.y - 60, 26, ["#ffffff", "#f2efe6", "#ff9a3a"], 360, .7, 5) },
       lanes: b => { snd("boss-roar", { rate: 1.8, vol: .5 }); popText(b.x, b.y - b.h - 24, "STAMPEDE!", "#ff9a3a", true); dkLanes(b, { n: 7 + (coop(b) > 0 ? 1 : 0), sep: 68, w: 60, warn: .95, sp: 520, mult: .9, seq: "gos-walk", col: TG_COL, cols: ["#ffffff", "#ff9a3a"], draw: dkDrawStampede }) }
     }
   }
@@ -315,19 +315,19 @@ NB2.cfg.widow = {
       seq: "atk-thread", rng: [100, 800], cd: 5, w: 3, stages: (b, a) => stdA(b, a, .4, .45, .12, .3, 1.1),
       tell: (b, a) => { a.rot = rand(0, 3.14) },
       tg: (b, a) => { const p = dkThreadPts(b, a); return [{ shape: "line", x: p[0].x, y: p[0].y, x1: p[1].x, y1: p[1].y, w: 16, col: "255,224,160" }, { shape: "circle", x: p[0].x, y: p[0].y, r: 34 }, { shape: "circle", x: p[1].x, y: p[1].y, r: 34 }] },
-      strike: (b, a) => { snd("arrow-shoot", { rate: .8 }); const p = dkThreadPts(b, a); dkLay(b, p[0], p[1]) }
+      strike: (b, a) => { snd("widow-silk"); const p = dkThreadPts(b, a); dkLay(b, p[0], p[1]) }
     },
     // Pluck: every thread shimmers for 0.6 s (the danger line), then hits along its whole length. Break an anchor to cut its thread.
     pluck: {
       seq: "atk-pluck", rng: [0, 1000], cd: 7, w: 3, can: b => dkW(b).th.length > 0, next: b => b.phase > 2 && Math.random() < .3 ? "rain" : null, stages: (b, a) => stdA(b, a, .4, .62, .1, .3, 1.3),
       tg: b => dkW(b).th.map(t => ({ shape: "line", x: t.a.x, y: t.a.y, x1: t.c.x, y1: t.c.y, w: 48, col: "255,224,160", snd: 0 })),
       hold: b => { dkW(b).shim = .75; snd("telegraph", { rate: 1.6 }) },
-      strike: b => { shake(.4); snd("charged-slash", { rate: 1.6, vol: .6 }); for (const t of dkW(b).th) { linger(b, .3, () => segHit(b, t.a.x, t.a.y, t.c.x, t.c.y, 24, .9)); for (let i = 0; i < 6; i++) { const k = rand(0, 1); sparks(lerp(t.a.x, t.c.x, k), lerp(t.a.y, t.c.y, k) - 10, 3, ["#ffffff", "#ffe0a0"], 200) } } }
+      strike: b => { shake(.4); snd("widow-silk", { rate: 1.4, vol: .7 }); for (const t of dkW(b).th) { linger(b, .3, () => segHit(b, t.a.x, t.a.y, t.c.x, t.c.y, 24, .9)); for (let i = 0; i < 6; i++) { const k = rand(0, 1); sparks(lerp(t.a.x, t.c.x, k), lerp(t.a.y, t.c.y, k) - 10, 3, ["#ffffff", "#ffe0a0"], 200) } } }
     },
     // Glass rain: shards fall on growing shadows around you; the last one follows you until 0.25 s before it lands.
     rain: {
       seq: "atk-rain", rng: [0, 800], cd: 6, w: 2.4, multi: 1, stages: (b, a) => stdA(b, a, .42, .4, .12, .5, 1.1),
-      strike: b => { snd("ice-shatter", { rate: .8, vol: .6 }); const n = nPh(b, [5, 6, 8]); for (let i = 0; i < n; i++) bq(b, i * .17, () => { const last = i === n - 1, q = last ? { x: BT.x, y: BT.y } : spotNear(BT.x, BT.y, 60, 240); if (q) dkShard(b, q.x, q.y, last) }) }
+      strike: b => { snd("widow-shards"); const n = nPh(b, [5, 6, 8]); for (let i = 0; i < n; i++) bq(b, i * .17, () => { const last = i === n - 1, q = last ? { x: BT.x, y: BT.y } : spotNear(BT.x, BT.y, 60, 240); if (q) dkShard(b, q.x, q.y, last) }) }
     },
     // Pounce: the landing circle tracks you until 0.2 s before; it lands legs-first with a low shard ring to jump (phase 3: sometimes twice).
     pounce: {
@@ -348,7 +348,7 @@ NB2.cfg.widow = {
       seq: "atk-flip", rng: [0, 0], w: 0, can: () => false,
       stages: (b, a) => dkSt(b, a, [{ f: [0, 1, 2, 3], d: .9, ev: "up" }, { f: [4, 5, 6], d: .7, ev: "go" }, { f: [7, 8], d: .5 }, { f: [9, 10, 11], d: 1.0, rec: 1 }]),
       up: (b, a) => { popText(b.x, b.y - b.h - 24, "THE HOURGLASS TURNS", "#ffe0a0", true); telegraph(b, { shape: "ring", x: b.x, y: b.y, r: 340, r0: 50, col: "255,226,122", t: a.stages[a.si].d / a.spd, snd: 0, glint: 0 }); for (const t of dkW(b).th) t.t = Math.max(t.t, .3) },
-      go: b => { shake(.7); snd("boss-roar", { rate: 1.1, vol: .8 }); bwave(b, b.x, b.y, "fx-shard", { sp: 340, low: 1, w: 28, life: 1.1, dmg: b.atk * .7 }); dkW(b).shim = .6;
+      go: b => { shake(.7); snd("widow-shards", { rate: .8, vol: .9 }); bwave(b, b.x, b.y, "fx-shard", { sp: 340, low: 1, w: 28, life: 1.1, dmg: b.atk * .7 }); dkW(b).shim = .6;
         for (const t of dkW(b).th) for (const k of [.33, .66]) dkHatch(b, lerp(t.a.x, t.c.x, k), lerp(t.a.y, t.c.y, k)) }
     }
   }
@@ -404,13 +404,13 @@ NB2.cfg.ashknight = {
     flail: {
       seq: "atk-flail", rng: [0, 340], cd: 3, w: 3, held: .35, next: b => b.phase > 2 && Math.random() < .35 ? "slam" : null, stages: (b, a) => stdA(b, a, .46, .4, .12, .22, 1.3),
       tell: (b, a) => { a.arc = 255; a.arcK = .9 },
-      strike: b => { snd("swing-heavy", { rate: .6 }); shake(.45); arcHit(b, 255, 1.4, 1.15); for (let i = 0; i < 16; i++) { const g = (b.face > 0 ? 0 : Math.PI) + rand(-1.3, 1.3); part({ x: b.x + Math.cos(g) * 230, y: b.y - 20 + Math.sin(g) * 140, vx: Math.cos(g) * 120, vy: Math.sin(g) * 60, life: .3, size: 5, col: pick(["#ffb86a", "#ff5a2a", "#ffffff"]), add: 1 }) } }
+      strike: b => { snd("ash-clank"); shake(.45); arcHit(b, 255, 1.4, 1.15); for (let i = 0; i < 16; i++) { const g = (b.face > 0 ? 0 : Math.PI) + rand(-1.3, 1.3); part({ x: b.x + Math.cos(g) * 230, y: b.y - 20 + Math.sin(g) * 140, vx: Math.cos(g) * 120, vy: Math.sin(g) * 60, life: .3, size: 5, col: pick(["#ffb86a", "#ff5a2a", "#ffffff"]), add: 1 }) } }
     },
     // Overhead flail slam on a tracked spot (up to 340 px away), leaving an ember pool.
     slam: {
       seq: "atk-slam", rng: [60, 520], cd: 4, w: 3, held: .35, stages: (b, a) => stdA(b, a, .48, .42, .1, .25, 1.4),
       tg: (b, a) => { const q = dkAshSpot(b, a); return { shape: "circle", x: q.x, y: q.y, r: 92 } },
-      strike: (b, a) => { const q = dkAshSpot(b, a); snd("boss-slam", { rate: .7 }); bImpact(b, q.x, q.y, 1.1); areaHit(b, q.x, q.y, 92, 1.3); bpool(b, q.x, q.y, null, 70, 4, b.atk * .3, { fill: "rgba(255,110,40,.5)", cols: ["#ffb86a", "#ff5a2a"], bfx: null, lava: 1, delay: .3 }); if (b.enraged) bwave(b, q.x, q.y, "fx-ring", { sp: 300, low: 1, w: 24, life: .8, dmg: b.atk * .6 }) }
+      strike: (b, a) => { const q = dkAshSpot(b, a); snd("ash-ember"); bImpact(b, q.x, q.y, 1.1); areaHit(b, q.x, q.y, 92, 1.3); bpool(b, q.x, q.y, null, 70, 4, b.atk * .3, { fill: "rgba(255,110,40,.5)", cols: ["#ffb86a", "#ff5a2a"], bfx: null, lava: 1, delay: .3 }); if (b.enraged) bwave(b, q.x, q.y, "fx-ring", { sp: 300, low: 1, w: 24, life: .8, dmg: b.atk * .6 }) }
     },
     // Sword thrust, three steps forward, the last one delayed.
     thrust: dkChain({ seq: "atk-thrust", n: 3, reach: 160, r: 46, mult: [.7, .7, 1.2], t1: .4, t2: .28, gap: .26, late: .38, rec: 1.2, step: 56, rng: [0, 300], cd: 2.5, w: 3 }),
@@ -430,7 +430,7 @@ NB2.cfg.ashknight = {
     pray: {
       seq: "atk-pray", until: 2, rng: [0, 900], cd: 18, w: 2, can: b => b.hp < b.mhp * .93,
       stages: () => [{ f: [0, 1], d: .5, ev: "kneel" }, { f: [0, 1, 2, 3, 4, 5], cyc: .18, d: 2.5, ev: "prayGo", tick: dkPray }, { f: [5, 4], d: .7, rec: 1 }],
-      kneel: b => { snd("boss-tell", { rate: .6 }); popText(b.x, b.y - b.h - 20, "HE PRAYS", "#7dffb0", true) },
+      kneel: b => { snd("ash-bell"); popText(b.x, b.y - b.h - 20, "HE PRAYS", "#7dffb0", true) },
       prayGo: (b, a) => { a.p0 = b.hp; a.healed = 0; a.ht = .2; popText(b.x, b.y - b.h - 40, "BREAK HIM!", "#ffe27a", true); glow(b.x, b.y - 70, 90, "rgba(125,255,176,.6)", .5) }
     },
     // Phase 3 (from onPhase): the chain breaks. Roar, then a low ring to jump.
@@ -438,7 +438,7 @@ NB2.cfg.ashknight = {
       seq: "atk-break", rng: [0, 0], w: 0, can: () => false,
       stages: (b, a) => dkSt(b, a, [{ f: [0, 1, 2], d: .5, tell: 1, face: 1, ev: "tell" }, { f: [3, 4, 5], d: .45, tell: 1, face: 1, ev: "hold" }, { f: 6, d: .15, ev: "strike" }, { f: [7, 8], d: .4 }, { f: [9, 10, 11], d: 1.1, rec: 1 }]),
       tg: b => ({ shape: "ring", x: b.x, y: b.y, r: 380, r0: 40, col: "255,226,122" }),
-      strike: b => { snd("boss-roar", { rate: .55, vol: 1.1 }); shake(.9); bwave(b, b.x, b.y, "fx-ring", { sp: 360, low: 1, w: 32, life: 1.3, dmg: b.atk * .9 }); burst(b.x, b.y - 90, 24, ["#9a8e9a", "#ffb86a", "#ffffff"], 340, .7, 6) }
+      strike: b => { snd("ash-bell", { rate: .7, vol: 1.1 }); shake(.9); bwave(b, b.x, b.y, "fx-ring", { sp: 360, low: 1, w: 32, life: 1.3, dmg: b.atk * .9 }); burst(b.x, b.y - 90, 24, ["#9a8e9a", "#ffb86a", "#ffffff"], 340, .7, 6) }
     },
     // Phase 3: whirling flail walk toward you (the ring around him is the danger), then he staggers.
     whirl: {
@@ -481,7 +481,7 @@ function dkRelight(b, all) {
 }
 function dkLight(b, c) {
   const e = bspawn(b, "candle", c.x, c.y, 6, null); if (!e) return; c.e = e; e.ax = c.x; e.ay = c.y; e.dmgMul = () => 0;
-  e.onDie = q => { if (q.quiet) return; snd("ice-shatter", { rate: 1.8, vol: .5 }); popText(q.x, q.y - 70, "SNUFFED", "#bfe6ff", true); burst(q.x, q.y - 40, 10, ["#9aa8b8", "#ffffff"], 120, .5, 4) };
+  e.onDie = q => { if (q.quiet) return; snd("hiero-candle"); popText(q.x, q.y - 70, "SNUFFED", "#bfe6ff", true); burst(q.x, q.y - 40, 10, ["#9aa8b8", "#ffffff"], 120, .5, 4) };
 }
 function dkHierTick(b, dt) {
   if (b.state !== "fight") return; const n = dkH(b);
@@ -563,7 +563,7 @@ NB2.cfg.hierophant = {
     bell: {
       seq: "atk-bell", rng: [0, 700], cd: 5, w: 2.6, stages: (b, a) => stdA(b, a, .45, .4, .12, .9, 1.3),
       tg: b => ({ shape: "ring", x: b.x, y: b.y, r: 390, r0: 40, col: "255,226,122" }), tell: b => popText(b.x, b.y - b.h - 24, "JUMP!", "#ffe27a", true),
-      strike: b => { for (const k of [0, .25]) bq(b, k, () => { snd("boss-slam", { rate: 1.5 }); shake(.45); bwave(b, b.x, b.y, "fx-ring", { sp: 340, low: 1, w: 26, life: 1.15 }); ring(b.x, b.y - 40, 16, 200, "#dfe8f2", .35, 6) }) }
+      strike: b => { for (const k of [0, .25]) bq(b, k, () => { snd("hiero-smite", { rate: 1.2 }); shake(.45); bwave(b, b.x, b.y, "fx-ring", { sp: 340, low: 1, w: 26, life: 1.15 }); ring(b.x, b.y - 40, 16, 200, "#dfe8f2", .35, 6) }) }
     },
     // Phase 2: frozen procession. Ghost lanes cross the arena with one gap (enraged: a second wave across the first).
     procession: {
@@ -591,7 +591,7 @@ NB2.cfg.hierophant = {
       seq: "atk-rite", ph: 3, rng: [0, 2000], w: 0, cd: 0, held: 0, can: () => false,
       stages: (b, a) => dkSt(b, a, [{ f: [0, 1, 2], d: 1.2 * a.spd, tell: 1, face: 1, ev: "tell" }, { f: [3, 4, 5], d: 1.3 * a.spd, tell: 1, ev: "hold" }, { f: 6, d: .15, ev: "strike" }, { f: [7, 8], d: .6 }, { f: [9, 10, 11], d: 1.8, rec: 1 }]),
       tell: b => { const n = dkH(b); if (!n.c.some(dkLit)) { const c = n.c.slice().sort((p, q) => dist(p.x, p.y, BT.x, BT.y) - dist(q.x, q.y, BT.x, BT.y))[0]; if (c) dkLight(b, c) } n.rite = { t: 0, D: 2.5 }; snd("boss-roar", { rate: .5, vol: .9 }); popText(b.x, b.y - b.h - 44, "LAST RITE: STAND IN THE LIGHT!", "#ffe27a", true) },
-      strike: b => { const n = dkH(b); n.rite = null; shake(.9); snd("ice-shatter", { rate: .6, vol: 1 }); if (!lowFx()) flash(.25, "#dff4ff"); ring(b.x, b.y - 40, 20, 600, "#ffffff", .5, 9);
+      strike: b => { const n = dkH(b); n.rite = null; shake(.9); snd("hiero-smite", { rate: .8, vol: 1 }); if (!lowFx()) flash(.25, "#dff4ff"); ring(b.x, b.y - 40, 20, 600, "#ffffff", .5, 9);
         if (!P.dead) { if (n.c.some(c => dkLit(c) && edist(c.x, c.y, P.x, P.y) < 110)) popText(P.x, P.y - 80, "SAFE", "#ffe27a", true); else hurtPlayer(b.atk * 2.2, { x: b.x, y: b.y, noJump: 1 }, "unparryable") } }
     }
   }
