@@ -20,7 +20,7 @@ ROWS = {  # (ids, fps, how) per row. how: "slash" = pivot at the left middle of 
     # drew the crescent bulging toward the hero)
     "fx-a": [(["gs-sword-l", "gs-spear-h"], 18, "slash-m"), (["gs-sword-h", "gs-sword-c"], 16, "slash"),
              (["gs-great-l", "gs-great-c"], 15, "slash-m"), (["gs-spear-l"], 18, "slash")],
-    "fx-b": [(["gs-dagger-l"], 20, "slash"), (["gs-dagger-h"], 18, "slash"),
+    "fx-b": [(["gs-dagger-l"], 20, "slash-m"), (["gs-dagger-h"], 18, "slash"),
              (["hit-spark", "hit-sword", "hit-dagger", "hit-spear", "hit-axe", "hit-mace"], 20, "centre"),
              (["crit-star", "charge-full", "crit-sword", "crit-dagger", "crit-spear", "crit-axe", "crit-mace"], 16, "centre")],
 }
