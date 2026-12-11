@@ -1,1 +1,9 @@
 /  /play  200
+# Repo docs, tools and server code are not part of the game: keep them off the public site.
+/CLAUDE.md  /  302
+/OVERNIGHT-CONTRACT.md  /  302
+/OVERNIGHT-V2.md  /  302
+/SUGGESTIONS.md  /  302
+/WORLD.md  /  302
+/tools/*  /  302
+/server/*  /  302
