@@ -9163,6 +9163,299 @@
    "trim_db": -1
   },
   {
+   "id": "spell_void",
+   "category": "magic",
+   "notes": "Void Orb: a low hollow hum swelling as an orb of darkness pulls inward.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.45,
+       1,
+       "cos"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": [
+      [
+       0,
+       55
+      ],
+      [
+       0.9,
+       48
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "saw"
+     },
+     "start": 0.0,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       0,
+       "cos"
+      ],
+      [
+       0.45,
+       1,
+       "cos"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "lowpass",
+      "cutoff": 500,
+      "q": 0.7071
+     },
+     "tremolo": {
+      "rate_hz": 7,
+      "depth": 0.5
+     },
+     "pitch": [
+      [
+       0,
+       110
+      ],
+      [
+       0.9,
+       96
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "white"
+     },
+     "start": 0.0,
+     "length": 0.9,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.7,
+       1,
+       "cos"
+      ],
+      [
+       0.9,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        3500
+       ],
+       [
+        0.9,
+        500
+       ]
+      ],
+      "q": 3
+     }
+    }
+   ],
+   "chain": {
+    "room": {
+     "size": 2.0,
+     "decay": 2.2,
+     "mix": 0.2
+    }
+   },
+   "variants": 1,
+   "trim_db": -1
+  },
+  {
+   "id": "spell_drain",
+   "category": "magic",
+   "notes": "Soul Drain: a thin ghostly whine sucked back toward the caster, ending in a low heartbeat.",
+   "layers": [
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.0,
+     "length": 0.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.05,
+       1
+      ],
+      [
+       0.7,
+       0
+      ]
+     ],
+     "gain_db": -12,
+     "vibrato": {
+      "rate_hz": 8,
+      "depth_cents": 50
+     },
+     "pitch": [
+      [
+       0,
+       1200
+      ],
+      [
+       0.7,
+       300
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "noise",
+      "color": "pink"
+     },
+     "start": 0.0,
+     "length": 0.7,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.1,
+       1
+      ],
+      [
+       0.7,
+       0
+      ]
+     ],
+     "gain_db": -10,
+     "filter": {
+      "type": "bandpass",
+      "cutoff": [
+       [
+        0,
+        4000
+       ],
+       [
+        0.7,
+        700
+       ]
+      ],
+      "q": 4
+     }
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.62,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -4,
+     "pitch": [
+      [
+       0,
+       90,
+       "exp"
+      ],
+      [
+       0.08,
+       40
+      ]
+     ]
+    },
+    {
+     "source": {
+      "type": "osc",
+      "wave": "sine"
+     },
+     "start": 0.82,
+     "length": 0.2,
+     "env": [
+      [
+       0,
+       0
+      ],
+      [
+       0.003,
+       1,
+       "db"
+      ],
+      [
+       0.2,
+       0
+      ]
+     ],
+     "gain_db": -8,
+     "pitch": [
+      [
+       0,
+       80,
+       "exp"
+      ],
+      [
+       0.08,
+       38
+      ]
+     ]
+    }
+   ],
+   "chain": {
+    "room": {
+     "size": 2.0,
+     "decay": 2.2,
+     "mix": 0.2
+    }
+   },
+   "variants": 1,
+   "trim_db": -1
+  },
+  {
    "id": "potion",
    "category": "foley",
    "notes": "Drink: a cork pop, two deep gulps, a low warm swell.",
@@ -13087,7 +13380,7 @@
     "gain_db": 1.5,
     "cutoff_cents": 200
    },
-   "trim_db": 3
+   "trim_db": 2
   },
   {
    "id": "boss_tell",

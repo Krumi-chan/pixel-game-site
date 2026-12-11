@@ -284,6 +284,13 @@ SP['keys'] = ('Rewind Tape: a tape spinning backwards and a cassette click.', [
     tone(0, 0.6, [[0, 300], [0.6, 900]], 'saw', env=env([0, 0], [0.05, 1], [0.6, 0]), filt=lp(2200), vibrato={'rate_hz': 9, 'depth_cents': 60}, gain=-10),
     noise(0, 0.6, 'white', env=env([0, 0], [0.05, 1], [0.6, 0]), filt=bp(2500, 1), gain=-16),
     crack(0.6, gain=-4, cutoff=3000, length=0.004), modal(0.6, 0.1, 1800, 20, modes=3, hardness=0.9, gain=-10)], None)
+SP['void'] = ('Void Orb: a low hollow hum swelling as an orb of darkness pulls inward.', [
+    tone(0, 0.9, [[0, 55], [0.9, 48]], 'sine', env=swell(0.9, 0.5), gain=-4), tone(0, 0.9, [[0, 110], [0.9, 96]], 'saw', env=swell(0.9, 0.5), filt=lp(500), tremolo={'rate_hz': 7, 'depth': 0.5}, gain=-10),
+    noise(0, 0.9, 'white', env=env([0, 0], [0.7, 1, 'cos'], [0.9, 0]), filt={'type': 'bandpass', 'cutoff': [[0, 3500], [0.9, 500]], 'q': 3}, gain=-12)], CAVERN)
+SP['drain'] = ('Soul Drain: a thin ghostly whine sucked back toward the caster, ending in a low heartbeat.', [
+    tone(0, 0.7, [[0, 1200], [0.7, 300]], 'sine', env=env([0, 0], [0.05, 1], [0.7, 0]), vibrato={'rate_hz': 8, 'depth_cents': 50}, gain=-12),
+    noise(0, 0.7, 'pink', env=env([0, 0], [0.1, 1], [0.7, 0]), filt={'type': 'bandpass', 'cutoff': [[0, 4000], [0.7, 700]], 'q': 4}, gain=-10),
+    thump(0.62, 90, 40, 0.2, gain=-4), thump(0.82, 80, 38, 0.2, gain=-8)], CAVERN)
 for k, (notes, layers, chain) in SP.items():
     add(sound('spell_' + k, 'magic', notes, layers, chain=chain, variants=1, trim_db=-1))
 
@@ -360,7 +367,7 @@ add(sound('boss_roar', 'impact', 'Boss roar: a growling throat with flutter, for
     *growl(0, 1.5, 82, gain=0), rumble(0, 140, 1.6, gain=-6, attack=0.15)], chain=ch({'saturation': {'drive': 0.5, 'mix': 0.6}}, CAVERN),
     variants=2, vary={'pitch_cents': 80, 'time_pct': 6}, trim_db=2))
 add(sound('boss_slam', 'impact', 'Boss slam: ground-shaking crack, deep boom, stone crunch, debris and rumble.', [
-    *hit(0, 3.0, 450), rumble(0, 130, 1.4, gain=-2), *debris(0.04, 8, 5, gain=-10)], chain=ch(CRUNCH, CAVERN), variants=3, vary=V_HIT, trim_db=3))
+    *hit(0, 3.0, 450), rumble(0, 130, 1.4, gain=-2), *debris(0.04, 8, 5, gain=-10)], chain=ch(CRUNCH, CAVERN), variants=3, vary=V_HIT, trim_db=2))
 add(sound('boss_tell', 'impact', 'Boss tell before a strike: a sharp cold glint and a rising grind, very readable.', [
     crack(0, gain=-2, cutoff=5000, length=0.004), modal(0, 0.5, 2000, 380, modes=5, hardness=0.97, gain=-4),
     tone(0, 0.35, [[0, 110], [0.35, 220]], 'saw', env=swell(0.35, 0.8), filt=lp(1400), gain=-8)], chain=HALL, variants=2, vary={'pitch_cents': 50}))
