@@ -938,5 +938,42 @@
       40
     ],
     "px": 1
+  },
+  "poacher": {
+    "file": "assets/sprites/poacher.png",
+    "fw": 63,
+    "fh": 52,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 220
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 110
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "ms": 90
+      },
+      "death": {
+        "row": 4,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      33,
+      51
+    ],
+    "px": 1
   }
 }
