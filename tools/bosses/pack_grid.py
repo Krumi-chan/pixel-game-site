@@ -9,6 +9,7 @@ for any sequence the new art does not cover yet, copies the frame from the boss'
 
 Config (JSON):
   out:   "assets/sprites/bosses/keys-2011"          (writes .png and .json)
+  wpp:   1 for v2 art (1 art px = 1 world px; copied into the atlas JSON, the game then ignores the boss's old scale)
   src:   folder of the sheets
   keep:  {"atlas": "assets/sprites/bosses/keys-2011", "seqs": ["kb-hover", ...], "sc": 0.4375}
          sequences copied from the current atlas, drawn at sc x the boss scale (old art was painted at another size);
@@ -92,7 +93,9 @@ def main(cfg_path):
             px, py = pos[(s, i)]; atlas.paste(f[0], (px, py)); w, h = f[0].size
             seqs[s].append([px, py, w, h, f[1], f[2], f[3], f[4]])
     out = os.path.join(root, cfg["out"]); atlas.save(out + ".png", optimize=True)
-    json.dump({"file": cfg["out"] + ".png", "atkScale": 1.0, "sc": sc, "seq": seqs}, open(out + ".json", "w"), separators=(",", ":"))
+    meta = {"file": cfg["out"] + ".png", "atkScale": 1.0, "sc": sc, "seq": seqs}
+    if "wpp" in cfg: meta["wpp"] = cfg["wpp"]  # v2: world px per art px (1)
+    json.dump(meta, open(out + ".json", "w"), separators=(",", ":"))
     print(f"{out}.png {W}x{H}, {len(seqs)} sequences, {sum(len(v) for v in seqs.values())} frames")
 
 if __name__ == "__main__":
