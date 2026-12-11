@@ -975,5 +975,42 @@
       51
     ],
     "px": 1
+  },
+  "suncultist": {
+    "file": "assets/sprites/suncultist.png",
+    "fw": 56,
+    "fh": 57,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 220
+      },
+      "move": {
+        "row": 1,
+        "frames": 4,
+        "ms": 110
+      },
+      "attack": {
+        "row": 2,
+        "frames": 4,
+        "ms": 110
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "ms": 90
+      },
+      "death": {
+        "row": 4,
+        "frames": 4,
+        "ms": 110
+      }
+    },
+    "anchor": [
+      27,
+      56
+    ],
+    "px": 1
   }
 }
