@@ -38,6 +38,10 @@ ROWS = {  # (ids, fps, how) per row. how: "slash" = pivot at the left middle of 
              (["tr-pharaoh-scythe"], 16, "centre")],
     "tr-d": [(["tr-wraith-scythe"], 14, "centre"), (["tr-wanderer-daggers"], 18, "centre"), (["tr-stormhorn-daggers"], 16, "centre"),
              (["tr-sun-daggers"], 16, "centre")],
+    # the last v1 smears: slam ("hand" = the left edge at the cell's middle height: the dust sits below the hand),
+    # charged spear spin, charged dagger flurry, dash wake
+    "fx-e": [(["gs-great-h"], 15, "hand"), (["gs-spear-c"], 18, "centre"), (["gs-dagger-c"], 20, "slash"),
+             (["dash-trail"], 20, "centre")],
 }
 
 def main():
@@ -55,7 +59,7 @@ def main():
             b = im.crop((f * C, r * CH, (f + 1) * C, (r + 1) * CH)).getbbox()
             if b: box = b if not box else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
         box = box or (0, 0, C, CH)
-        pv = [box[0], (box[1] + box[3]) // 2] if how.startswith("slash") else [C // 2, CH // 2]
+        pv = [box[0], (box[1] + box[3]) // 2] if how.startswith("slash") else [box[0], CH // 2] if how == "hand" else [C // 2, CH // 2]
         reach = max(1, box[2] - pv[0])
         for i in ids:
             m = {"id": i, "file": rel, "w": C, "h": CH, "cols": 6, "row": r, "frames": 6, "fps": fps, "loop": False,

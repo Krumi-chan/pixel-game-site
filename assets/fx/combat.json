@@ -77,21 +77,22 @@
  },
  "gs-great-h": {
   "id": "gs-great-h",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
-  "row": 4,
-  "frames": 3,
-  "fps": 18,
+  "file": "assets/fx/v2-fx-e.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 0,
+  "frames": 6,
+  "fps": 15,
   "loop": false,
   "pivot": [
-   32,
-   40
+   4,
+   43
   ],
   "speed": 1,
   "act": null,
-  "ext": 34
+  "wpp": 1,
+  "ext": 40
  },
  "gs-great-c": {
   "id": "gs-great-c",
@@ -152,21 +153,22 @@
  },
  "gs-spear-c": {
   "id": "gs-spear-c",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
-  "row": 8,
-  "frames": 3,
+  "file": "assets/fx/v2-fx-e.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 1,
+  "frames": 6,
   "fps": 18,
   "loop": false,
   "pivot": [
-   32,
-   40
+   43,
+   43
   ],
   "speed": 1,
   "act": null,
-  "ext": 28
+  "wpp": 1,
+  "ext": 21
  },
  "gs-dagger-l": {
   "id": "gs-dagger-l",
@@ -208,20 +210,21 @@
  },
  "gs-dagger-c": {
   "id": "gs-dagger-c",
-  "file": "assets/fx/gear-slashes.png",
-  "w": 64,
-  "h": 64,
-  "cols": 3,
-  "row": 11,
-  "frames": 3,
-  "fps": 18,
+  "file": "assets/fx/v2-fx-e.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
+  "row": 2,
+  "frames": 6,
+  "fps": 20,
   "loop": false,
   "pivot": [
-   32,
-   40
+   10,
+   41
   ],
   "speed": 1,
   "act": null,
+  "wpp": 1,
   "ext": 33
  },
  "charge-release": {
@@ -283,20 +286,22 @@
  },
  "dash-trail": {
   "id": "dash-trail",
-  "file": "assets/fx/gear-combat.png",
-  "w": 64,
-  "h": 64,
-  "cols": 4,
+  "file": "assets/fx/v2-fx-e.png",
+  "w": 87,
+  "h": 87,
+  "cols": 6,
   "row": 3,
-  "frames": 4,
+  "frames": 6,
   "fps": 20,
   "loop": false,
   "pivot": [
-   32,
-   32
+   43,
+   43
   ],
   "speed": 1,
-  "act": null
+  "act": null,
+  "wpp": 1,
+  "ext": 19
  },
  "hit-spark": {
   "id": "hit-spark",
