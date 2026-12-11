@@ -333,35 +333,37 @@
   },
   "merchant": {
     "file": "assets/sprites/merchant.png",
-    "fw": 32,
-    "fh": 40,
+    "fw": 30,
+    "fh": 41,
     "anims": {
       "idle": {
         "row": 0,
         "frames": 4,
-        "ms": 160
+        "ms": 220
       }
     },
     "anchor": [
-      16,
-      38
-    ]
+      15,
+      39
+    ],
+    "px": 1
   },
   "blacksmith": {
     "file": "assets/sprites/blacksmith.png",
-    "fw": 32,
-    "fh": 40,
+    "fw": 36,
+    "fh": 44,
     "anims": {
       "idle": {
         "row": 0,
         "frames": 4,
-        "ms": 160
+        "ms": 220
       }
     },
     "anchor": [
-      16,
-      38
-    ]
+      18,
+      43
+    ],
+    "px": 1
   },
   "itemSheet": {
     "file": "assets/sprites/items.png",
@@ -581,67 +583,71 @@
   },
   "innkeeper": {
     "file": "assets/sprites/innkeeper.png",
-    "fw": 32,
-    "fh": 40,
+    "fw": 34,
+    "fh": 47,
     "anims": {
       "idle": {
         "row": 0,
         "frames": 4,
-        "ms": 160
-      }
-    },
-    "anchor": [
-      15,
-      38
-    ]
-  },
-  "mystic": {
-    "file": "assets/sprites/mystic.png",
-    "fw": 32,
-    "fh": 40,
-    "anims": {
-      "idle": {
-        "row": 0,
-        "frames": 4,
-        "ms": 160
-      }
-    },
-    "anchor": [
-      16,
-      38
-    ]
-  },
-  "quest": {
-    "file": "assets/sprites/quest.png",
-    "fw": 32,
-    "fh": 40,
-    "anims": {
-      "idle": {
-        "row": 0,
-        "frames": 4,
-        "ms": 160
+        "ms": 220
       }
     },
     "anchor": [
       17,
-      38
-    ]
+      46
+    ],
+    "px": 1
   },
-  "sage": {
-    "file": "assets/sprites/sage.png",
-    "fw": 32,
-    "fh": 40,
+  "mystic": {
+    "file": "assets/sprites/mystic.png",
+    "fw": 35,
+    "fh": 46,
     "anims": {
       "idle": {
         "row": 0,
         "frames": 4,
-        "ms": 160
+        "ms": 220
+      }
+    },
+    "anchor": [
+      17,
+      45
+    ],
+    "px": 1
+  },
+  "quest": {
+    "file": "assets/sprites/quest.png",
+    "fw": 33,
+    "fh": 50,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 220
       }
     },
     "anchor": [
       16,
-      38
-    ]
+      49
+    ],
+    "px": 1
+  },
+  "sage": {
+    "file": "assets/sprites/sage.png",
+    "fw": 33,
+    "fh": 48,
+    "anims": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "ms": 220
+      }
+    },
+    "anchor": [
+      16,
+      47
+    ],
+    "px": 1
   },
   "bramblehog": {
     "file": "assets/sprites/bramblehog.png",
