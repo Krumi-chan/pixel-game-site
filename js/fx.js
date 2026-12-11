@@ -213,6 +213,17 @@
     g.drawImage(im, r[0], r[1], r[2], r[3], Math.round(x + (size - r[2] * k) / 2), Math.round(y + (size - r[3] * k) / 2), r[2] * k, r[3] * k); return true;
   }
 
+  // Skill-tree, tree and spell badges (assets/sprites/skills.png, tools/hero/build_skills_v2.py): ids are js/rpg.js
+  // NODES and spell ids, and "tree-w|g|b". skIcon draws one on a canvas (whole-number scale), skHtml gives a <span> for menus.
+  const SK = { j: null, im: new Image() };
+  fetch("assets/sprites/skills.json").then(r => r.ok ? r.json() : null).then(j => { if (j) { SK.j = j; SK.im.src = "assets/sprites/skills.png" } }).catch(() => { });
+  function skIcon(g, id, x, y, size) {
+    const p = SK.j && SK.j.map[id], c = SK.j && SK.j.cell; if (!p || !SK.im.complete || !SK.im.naturalWidth) return false;
+    const k = Math.max(1, Math.floor(size / c)); g.imageSmoothingEnabled = false;
+    g.drawImage(SK.im, p[0] * c, p[1] * c, c, c, Math.round(x + (size - c * k) / 2), Math.round(y + (size - c * k) / 2), c * k, c * k); return true;
+  }
+  const skHtml = id => { const p = SK.j && SK.j.map[id], c = SK.j && SK.j.cell; return p ? `<span class="skico" style="background-position:-${p[0] * c}px -${p[1] * c}px"></span>` : "" };
+
   /* ---------- Watchers: effects started from game state, so the combat code needs no edits ---------- */
   const was = { ult: 0, counter: 0, fury: 0, bow: -1, fire: -1, x: 0, y: 0 }, seen = { proj: new Set(), loot: new Set() };
   let skillCd = 0;
@@ -265,5 +276,5 @@
     for (const b of BOSSES) { if (b.state === "intro" && !b._fxAwake) { b._fxAwake = 1; play("awake_ring", b.x, b.y, { back: true, scale: 3 }) } if (b.state === "sleep") b._fxAwake = 0 }
   }
 
-  Object.assign(FX, { play, update, draw, slash, hit, freeze, boom, proj, thrust, smear, impact, inHand, swing, icon, gearIcon, has: n => !!S[n], live: LIVE, sheets: S });
+  Object.assign(FX, { play, update, draw, slash, hit, freeze, boom, proj, thrust, smear, impact, inHand, swing, icon, gearIcon, skIcon, skHtml, has: n => !!S[n], live: LIVE, sheets: S });
 })();

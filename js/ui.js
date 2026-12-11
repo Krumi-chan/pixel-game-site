@@ -174,13 +174,13 @@ function heroWire(m) {
 }
 function skillsTab(m) {
   RPG.init();
-  const tree = t => { const T0 = RPG.TREES[t]; return `<div class="tree"><h4 style="color:${T0.col}">${T0.n} <small class="dim">${RPG.inTree(t)} pts</small></h4><small class="dim">${T0.d}</small>`
+  const tree = t => { const T0 = RPG.TREES[t]; return `<div class="tree"><h4 style="color:${T0.col}">${FX.skHtml("tree-" + t)}${T0.n} <small class="dim">${RPG.inTree(t)} pts</small></h4><small class="dim">${T0.d}</small>`
     + RPG.NODES.filter(n => n.t === t).map(n => { const r = RPG.rank(n.id), open = RPG.nodeOpen(n), maxed = r >= n.max;
-      return `<button class="node${r ? " own" : ""}${open ? "" : " lock"}" data-n="${n.id}" ${open && !maxed && me.skp ? "" : "disabled"} title="${open ? "" : "Needs " + n.row * 2 + " points in " + T0.n}"><b>${n.n}</b> <i>${r}/${n.max}</i><br><small>${n.d}${n.max > 1 ? " per rank" : ""}</small>${open ? "" : `<br><small class="dim">🔒 ${n.row * 2} pts in ${T0.n}</small>`}</button>` }).join("") + `</div>` };
+      return `<button class="node${r ? " own" : ""}${open ? "" : " lock"}" data-n="${n.id}" ${open && !maxed && me.skp ? "" : "disabled"} title="${open ? "" : "Needs " + n.row * 2 + " points in " + T0.n}">${FX.skHtml(n.id)}<b>${n.n}</b> <i>${r}/${n.max}</i><br><small>${n.d}${n.max > 1 ? " per rank" : ""}</small>${open ? "" : `<br><small class="dim">🔒 ${n.row * 2} pts in ${T0.n}</small>`}</button>` }).join("") + `</div>` };
   const ids = Object.keys(me.shards);
   m.innerHTML = `<div class="shead"><p>Skill points: <b>${me.skp}</b> <small class="dim">· one per level · a node opens once its tree holds enough points</small></p><button class="btn small ghost" id="bSkReset">Reset (free)</button></div><div class="trees">${["w", "g", "b"].map(tree).join("")}</div>`
     + `<h4>Shards <small class="dim">· one from each guardian's first fall</small></h4><p class="dim bonus">Attune a Shard to a tree: Wrath makes its spell hit 25% harder, Gale cuts its cooldown by 30%, Bulwark shields you when you cast it. Each Shard also strengthens its tree a little (+2% damage, speed or protection).</p>`
-    + (ids.length ? ids.map(id => { const sp = RPG.SPELLS[id]; return `<div class="row"><span><b style="color:#5ae0ff">Shard of ${RPG.bossName(id)}</b><br><small class="dim">${sp ? "Spell: " + sp.n + " — " + sp.d : ""}</small></span><span class="att">${["w", "g", "b"].map(t => `<button class="btn small ${me.shards[id] === t ? "" : "ghost"}" data-at="${id}" data-t="${t}">${RPG.TREES[t].n}</button>`).join("")}</span></div>` }).join("") : `<p class="dim">No Shards yet. Fell a guardian.</p>`);
+    + (ids.length ? ids.map(id => { const sp = RPG.SPELLS[id]; return `<div class="row"><span>${FX.skHtml(id)}<b style="color:#5ae0ff">Shard of ${RPG.bossName(id)}</b><br><small class="dim">${sp ? "Spell: " + sp.n + " — " + sp.d : ""}</small></span><span class="att">${["w", "g", "b"].map(t => `<button class="btn small ${me.shards[id] === t ? "" : "ghost"}" data-at="${id}" data-t="${t}">${RPG.TREES[t].n}</button>`).join("")}</span></div>` }).join("") : `<p class="dim">No Shards yet. Fell a guardian.</p>`);
   m.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { if (RPG.learn(b.dataset.n)) tab("Skills") });
   m.querySelectorAll("[data-at]").forEach(b => b.onclick = () => { RPG.attune(b.dataset.at, b.dataset.t); tab("Skills") });
   $("#bSkReset").onclick = () => { if (RPG.respec("skills")) tab("Skills") };
@@ -189,8 +189,8 @@ let spellPick = 0;
 function spellsTab(m) {
   RPG.init(); const n = RPG.slotsAt(me.lv);
   m.innerHTML = `<p class="dim">Pick a slot, then a spell for it. ${TOUCH.on ? "The spell buttons" : "Z X C V"} cast them. More slots open at level 8 and 15.</p><div class="slots">`
-    + me.load.map((id, i) => { const s = RPG.SPELLS[id]; return `<button class="slot sslot${i === spellPick ? " sel" : ""}" data-sl="${i}" ${i < n ? "" : "disabled"}><kbd>${RPG.SLOTN[i]}</kbd><b>${i < n ? s ? s.n : "Empty" : "🔒 Lv " + (i === 2 ? 8 : 15)}</b>${s ? `<small class="dim">${s.mp} MP · ${s.cd} s</small>` : ""}</button>` }).join("") + `</div><h4>Known spells</h4>`
-    + me.spells.map(id => { const s = RPG.SPELLS[id]; if (!s) return ""; const at = me.shards[id]; return `<div class="row"><span><b>${s.n}</b> <small class="dim">${s.mp} MP · ${s.cd} s${at ? " · attuned: " + RPG.TREES[at].n : ""}</small><br><small>${s.d}</small></span><button class="btn small" data-sp="${id}">${me.load.indexOf(id) === spellPick ? "In " + RPG.SLOTN[spellPick] : "Set to " + RPG.SLOTN[spellPick]}</button></div>` }).join("")
+    + me.load.map((id, i) => { const s = RPG.SPELLS[id]; return `<button class="slot sslot${i === spellPick ? " sel" : ""}" data-sl="${i}" ${i < n ? "" : "disabled"}><kbd>${RPG.SLOTN[i]}</kbd>${s && i < n ? FX.skHtml(id) : ""}<b>${i < n ? s ? s.n : "Empty" : "🔒 Lv " + (i === 2 ? 8 : 15)}</b>${s ? `<small class="dim">${s.mp} MP · ${s.cd} s</small>` : ""}</button>` }).join("") + `</div><h4>Known spells</h4>`
+    + me.spells.map(id => { const s = RPG.SPELLS[id]; if (!s) return ""; const at = me.shards[id]; return `<div class="row"><span>${FX.skHtml(id)}<b>${s.n}</b> <small class="dim">${s.mp} MP · ${s.cd} s${at ? " · attuned: " + RPG.TREES[at].n : ""}</small><br><small>${s.d}</small></span><button class="btn small" data-sp="${id}">${me.load.indexOf(id) === spellPick ? "In " + RPG.SLOTN[spellPick] : "Set to " + RPG.SLOTN[spellPick]}</button></div>` }).join("")
     + (me.spells.length < 2 ? `<p class="dim">Each guardian's Shard teaches a new spell.</p>` : "") + `<p class="row"><span></span><button class="btn small ghost" data-sp="">Clear slot ${RPG.SLOTN[spellPick]}</button></p>`;
   m.querySelectorAll("[data-sl]").forEach(b => b.onclick = () => { spellPick = +b.dataset.sl; snd("ui-click"); tab("Spells") });
   m.querySelectorAll("[data-sp]").forEach(b => b.onclick = () => { RPG.setSlot(spellPick, b.dataset.sp || null); tab("Spells") });
@@ -537,12 +537,12 @@ function drawHUD(dt) {
     ["LMB", "⚔", c.w === "bow" || c.w === "staff" ? "Shoot" : "Attack", P.atkCd > 0 ? P.atkCd / (UI.atkMax = Math.max(UI.atkMax || 0, P.atkCd)) : (UI.atkMax = 0)], ["RMB", "◈", "Parry", P.parryCd / .42], ["Shift", "»", "Dash", P.charges < dmax ? 1 - P.chargeT / st.dashT : 0, P.charges],
     ["Space", "⤒", "Jump", 0], ["E", "✦", gear.skill().n, P.skillCd / gear.skill().cd, me.mp < gear.skill().mp], ["R", "🔥", "Fireball", P.fireCd / .45, me.mp < 12], ["Q", "★", gear.ult().n, 1 - me.ult / 100, 0, me.ult >= 100],
     ["1", "hp", "×" + me.items.hp], ["2", "mp", "×" + me.items.mp], ["3", "elixir", "×" + me.items.elixir],
-    ...RPG.slots().filter(q => q.open).map(q => [q.key, q.id ? "✧" : "·", q.n, q.cd, !!q.id && me.mp < q.mp]) // mana spells (js/rpg.js)
+    ...RPG.slots().filter(q => q.open).map(q => [q.key, q.id ? "sp:" + q.id : "·", q.n, q.cd, !!q.id && me.mp < q.mp]) // mana spells (js/rpg.js)
   ];
   const bw = 58, gap = 6, tw = slots.length * (bw + gap) - gap, bx = (W / s - tw) / 2, by = H / s - bw - 18;
   if (!TOUCH.on) slots.forEach((sl, i) => {
     const x = bx + i * (bw + gap), ready = sl[6]; rr(x, by, bw, bw, 10, ready ? `rgba(255,226,122,${.35 + .2 * Math.sin(T * 6)})` : "#241a3dd9", ready ? "#ffe27a" : "#0f0a1e", 3);
-    if (["hp", "mp", "elixir"].includes(sl[1])) { cx.save(); drawItemIcon(sl[1], x + 13, by + 8, 32); cx.restore() } else txt(sl[1], x + bw / 2, by + 36, 26, i === 6 ? "#ffe27a" : "#ffffff", "center");
+    if (["hp", "mp", "elixir"].includes(sl[1])) { cx.save(); drawItemIcon(sl[1], x + 13, by + 8, 32); cx.restore() } else if (String(sl[1]).startsWith("sp:")) { if (!FX.skIcon(cx, sl[1].slice(3), x + 13, by + 13, 32)) txt("✧", x + bw / 2, by + 36, 26, "#ffffff", "center") } else txt(sl[1], x + bw / 2, by + 36, 26, i === 6 ? "#ffe27a" : "#ffffff", "center");
     const cd = clamp(sl[3] || 0, 0, 1); if (cd > 0 && !["hp", "mp", "elixir"].includes(sl[1])) { cx.fillStyle = "#0f0a1eaa"; cx.beginPath(); cx.moveTo(x + bw / 2, by + bw / 2); cx.arc(x + bw / 2, by + bw / 2, bw * .7, -Math.PI / 2, -Math.PI / 2 + cd * 6.283); cx.save(); cx.clip(); cx.fillRect(x + 3, by + 3, bw - 6, bw - 6); cx.restore() }
     if (sl[4] === true) { cx.fillStyle = "#3a5ab855"; cx.fillRect(x + 3, by + 3, bw - 6, bw - 6) }
     if (sl[4] !== undefined && typeof sl[4] === "number") for (let k = 0; k < dmax; k++) { cx.fillStyle = k < sl[4] ? "#8affd0" : "#0f0a1e"; cx.fillRect(x + 7 + k * 11, by + bw - 10, 8, 5) }
