@@ -1,0 +1,182 @@
+{
+ "_note": "DRAFT, not packed: only golem-id exists (S 1.021, idle 190 px). Pack once the attack sheets exist; the live cinder-golem atlas stays until then.",
+ "_todo": [
+  "golem-atk-1: rows 1-2 atk-fist 12, rows 3-4 atk-ember 12",
+  "golem-atk-2: atk-slam3 12, atk-vent 12",
+  "golem-atk-3: atk-roll 12, atk-meteor 12",
+  "golem-atk-4: atk-core 6, atk-topple 6, atk-down 6, cool 4",
+  "old fx kept below at sc 2 (old art drawn at scale 2)"
+ ],
+ "out": "assets/sprites/bosses/cinder-golem",
+ "src": "~/er-local/art-raw/v2/bosses/golem",
+ "wpp": 1,
+ "keep": {
+  "atlas": "assets/sprites/bosses/cinder-golem",
+  "seqs": [
+   "fx-ember",
+   "fx-splat",
+   "fx-shockwave",
+   "fx-burst",
+   "fx-steam",
+   "fx-dust",
+   "fx-splash",
+   "fx-steamring",
+   "fx-crack",
+   "fx-soul",
+   "fx-meteor",
+   "fx-impact",
+   "fx-glob",
+   "fx-globsplat",
+   "fx-steamjet"
+  ],
+  "sc": 2
+ },
+ "sheets": [
+  {
+   "file": "golem-id.png",
+   "cell": 251,
+   "base": 221,
+   "rows": [
+    [
+     "idle",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      2,
+      1
+     ]
+    ],
+    [
+     "roar",
+     0,
+     [
+      5
+     ]
+    ],
+    [
+     "cast",
+     0,
+     [
+      4,
+      5
+     ]
+    ],
+    [
+     "phase",
+     0,
+     [
+      4,
+      5
+     ]
+    ],
+    [
+     "move",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    ],
+    [
+     "hurt",
+     2,
+     [
+      0,
+      1
+     ]
+    ],
+    [
+     "stagger",
+     2,
+     [
+      3,
+      4,
+      5,
+      4
+     ]
+    ],
+    [
+     "dormant",
+     3,
+     [
+      0,
+      1
+     ]
+    ],
+    [
+     "awaken",
+     3,
+     [
+      1,
+      2,
+      3
+     ]
+    ],
+    [
+     "death",
+     2,
+     [
+      0,
+      1
+     ]
+    ],
+    [
+     "death",
+     3,
+     [
+      4,
+      4,
+      5,
+      5,
+      5,
+      5
+     ]
+    ],
+    [
+     "remains",
+     3,
+     [
+      5
+     ]
+    ],
+    [
+     "e-idle",
+     0,
+     [
+      0,
+      1,
+      2,
+      3,
+      2,
+      1
+     ],
+     {
+      "hue": -12
+     }
+    ],
+    [
+     "e-move",
+     1,
+     [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     {
+      "hue": -12
+     }
+    ]
+   ]
+  }
+ ]
+}
